@@ -20,6 +20,7 @@ import type { CodeExportService } from '../export/CodeExportService';
 import type { CodeExportChooseRootInput, CodeExportChooseRootResult } from '../../shared/schemas/codeExport';
 import { isTrustedIpcSender, isTrustedRenderer } from '../windows/createMainWindow';
 import type { AttachmentApiContract } from '../../shared/contracts/app';
+import type { Memory, MemoryCreateInput, MemoryListInput, MemorySettings, MemoryUpdateInput, ProjectMemorySettings } from '../../shared/contracts/memory';
 
 /** R14: artifact reads and host writes; a file export asks Main's save dialog, owned by this window. */
 export type ArtifactIpcService = Pick<ArtifactService, 'list' | 'getVersion' | 'edit' | 'listCodeCandidates'> & {
@@ -30,11 +31,21 @@ export type CodeExportIpcService = Pick<CodeExportService, 'preview' | 'write'> 
   chooseRoot(window: BrowserWindow, input: CodeExportChooseRootInput): Promise<CodeExportChooseRootResult> };
 
 export type IpcDisposer = (() => void) & { drain(): Promise<void> };
+export type MemoryIpcService = {
+  getSettings(): MemorySettings;
+  setEnabled(enabled: boolean): MemorySettings;
+  getProjectSettings(projectRoomId: string): ProjectMemorySettings;
+  setProjectUseGlobalMemory(projectRoomId: string, useGlobalMemory: boolean): ProjectMemorySettings;
+  list(input?: MemoryListInput): Memory[];
+  create(input: MemoryCreateInput): Memory;
+  update(input: MemoryUpdateInput): Memory;
+  delete(id: string): void;
+};
 let currentDisposer: IpcDisposer | undefined;
 
 export function registerIpc(window: BrowserWindow, services: { run: RunService; rooms: RoomManagementApiContract; settings: ProviderSettingsApiContract; host: HostApiContract; usage: UsageIpcService;
-  artifacts?: ArtifactIpcService; codeExport?: CodeExportIpcService; attachments?: AttachmentApiContract }): IpcDisposer {
-  const { run: service, rooms, settings, host, usage, artifacts, codeExport, attachments } = services;
+  artifacts?: ArtifactIpcService; codeExport?: CodeExportIpcService; attachments?: AttachmentApiContract; memory?: MemoryIpcService }): IpcDisposer {
+  const { run: service, rooms, settings, host, usage, artifacts, codeExport, attachments, memory } = services;
   const unsupported = (): never => { throw new ContractError('unsupported'); };
   currentDisposer?.();
   let disposed = false;
@@ -118,6 +129,14 @@ export function registerIpc(window: BrowserWindow, services: { run: RunService; 
     'settings.testConnection': (input) => settings.testConnection(input),
     'settings.listModelReadiness': () => settings.listModelReadiness ? settings.listModelReadiness() : unsupported(),
     'settings.refreshModels': (input) => settings.refreshModels ? settings.refreshModels(input) : unsupported(),
+    'memory.getSettings': () => memory ? memory.getSettings() : unsupported(),
+    'memory.setEnabled': (input) => memory ? memory.setEnabled(input.enabled) : unsupported(),
+    'memory.getProjectSettings': (projectRoomId) => memory ? memory.getProjectSettings(projectRoomId) : unsupported(),
+    'memory.setProjectUseGlobalMemory': (input) => memory ? memory.setProjectUseGlobalMemory(input.projectRoomId, input.useGlobalMemory) : unsupported(),
+    'memory.list': (input) => memory ? memory.list(input) : unsupported(),
+    'memory.create': (input) => memory ? memory.create(input) : unsupported(),
+    'memory.update': (input) => memory ? memory.update(input) : unsupported(),
+    'memory.delete': (input) => memory ? memory.delete(input.id) : unsupported(),
   };
   const register = <C extends IpcChannel>(channel: C) => {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
@@ -139,7 +158,8 @@ export function registerIpc(window: BrowserWindow, services: { run: RunService; 
       })();
       if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion'
         || channel === 'usage.exportCsv' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke'
-        || channel === 'artifact.generate' || channel === 'artifact.edit' || channel === 'artifact.export' || channel === 'codeExport.write' || channel === 'attachment.addImage') {
+        || channel === 'artifact.generate' || channel === 'artifact.edit' || channel === 'artifact.export' || channel === 'codeExport.write' || channel === 'attachment.addImage'
+        || channel.startsWith('memory.')) {
         pendingConfiguration.add(operation);
         void operation.then(() => pendingConfiguration.delete(operation), () => pendingConfiguration.delete(operation));
       }

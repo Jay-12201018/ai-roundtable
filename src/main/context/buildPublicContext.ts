@@ -2,7 +2,7 @@ import { contextInputSchema } from './types';
 import type { ContextInput, ContextReport, ContextRejection, ContextResult, ContextSource, ModelTokenCounter } from './types';
 import type { ProviderMessage } from '../providers/types';
 import { selectHistory, type HistoryCandidate } from './selectHistory';
-import { agentBriefText, assembleDiscussion, boundaryText, contextFormatVersion, discussionRulesText, groupChatBoundaryText, groupChatBriefText, groupChatRulesText, hasRevisionNote, projectBriefText, withImages, type TranscriptEntry } from './transcript';
+import { agentBriefText, assembleDiscussion, boundaryText, contextFormatVersion, discussionRulesText, groupChatBoundaryText, groupChatBriefText, groupChatRulesText, hasRevisionNote, memoryText, projectBriefText, withImages, type TranscriptEntry } from './transcript';
 
 /** Main-only: accepts explicit safe projections, never a Renderer draft, database handle or SDK object. */
 export function buildPublicContext(input: ContextInput, counter?: ModelTokenCounter): ContextResult {
@@ -15,6 +15,12 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
     return { ok: false, reason: 'unknown_execution_metadata' };
   }
   const member = run.membersSnapshot.find(m => m.agentId === current.agentId);
+  const memories = input.memories ?? [];
+  const memoryIds = new Set<string>();
+  for (const memory of memories) {
+    if (memoryIds.has(memory.id) || memory.scope === 'project' && memory.projectRoomId !== run.roomId) return { ok: false, reason: 'invalid_identity' };
+    memoryIds.add(memory.id);
+  }
   const existing = input.snapshot.turns.find(t => t.id === current.turnId);
   const position = current.mode === 'regenerate'
     ? !!existing && existing.agentId === current.agentId && existing.turnIndex === current.turnIndex && current.turnIndex < run.nextTurnIndex
@@ -44,6 +50,7 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
   append({ role: 'system', content: rulesText(false) }, 'application', chat ? 'group-chat-rules-v1' : 'discussion-rules-v2');
   // D168: right after the rules and before anything that differs by day, stage or member, so members of one project share the longest prefix.
   if (input.projectBrief?.trim()) append({ role: 'system', content: projectBriefText(input.projectBrief.trim()) }, 'project', run.roomId);
+  for (const memory of memories) append({ role: 'system', content: memoryText(memory) }, 'memory', memory.id);
   for (const instruction of input.applicationInstructions) append({ role: 'system', content: instruction.content }, 'application', instruction.id);
   for (const instruction of input.hostInstructions) append({ role: 'system', content: instruction.content }, 'host', instruction.id);
   append({ role: 'system', content: chat ? groupChatBriefText(member, run.membersSnapshot) : agentBriefText(member, run.membersSnapshot) }, 'agent', member.agentId);

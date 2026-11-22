@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ContractError } from '../../shared/contracts/errors';
-import { memoryCreateInputSchema, memoryDeleteInputSchema, memoryListInputSchema, memoryUpdateInputSchema, type Memory, type MemoryCreateInput, type MemoryListInput, type MemorySettings, type ProjectMemorySettings } from '../../shared/schemas/memory';
+import { MEMORY_MAX_COUNT, memoryCreateInputSchema, memoryDeleteInputSchema, memoryListInputSchema, memoryUpdateInputSchema, type Memory, type MemoryCreateInput, type MemoryListInput, type MemorySettings, type ProjectMemorySettings } from '../../shared/schemas/memory';
 import type { Database } from '../database/Database';
 
 /** Main owns memory scope decisions. Renderer and model text never choose the room that a memory can enter. */
@@ -47,6 +47,13 @@ export class MemoryService {
   create(input: MemoryCreateInput): Memory {
     const parsed = memoryCreateInputSchema.parse(input);
     if (parsed.scope === 'project') this.getProjectSettings(parsed.projectRoomId!);
+    if (parsed.sourceType === 'message') {
+      if (parsed.scope === 'project' && parsed.sourceRoomId !== parsed.projectRoomId) throw new ContractError('invalid_input');
+      const source = this.database.getMessage(parsed.sourceMessageId!);
+      if (!source || source.roomId !== parsed.sourceRoomId || source.senderType !== 'user') throw new ContractError('invalid_input');
+    }
+    const existing = this.database.listMemories({ scope: parsed.scope, ...(parsed.scope === 'project' ? { projectRoomId: parsed.projectRoomId } : {}) });
+    if (existing.length >= MEMORY_MAX_COUNT) throw new ContractError('invalid_input');
     const created = this.database.insertMemory({
       id: randomUUID(), scope: parsed.scope, projectRoomId: parsed.projectRoomId ?? null, content: parsed.content,
       sourceType: parsed.sourceType, sourceRoomId: parsed.sourceRoomId ?? null, sourceMessageId: parsed.sourceMessageId ?? null,

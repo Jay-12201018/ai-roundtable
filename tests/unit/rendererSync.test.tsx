@@ -22,7 +22,7 @@ function configurationApis() {
   // The app opens on a new discussion; here that is the project's own, on free discussion, which is what these tests start.
   const project = { ...room('room', '现有房间'), defaultMode: 'free-chat' as const };
   vi.mocked(rooms.listRooms).mockResolvedValue([project]); vi.mocked(rooms.createStandalone).mockResolvedValue(project);
-  return { rooms, host: { command: vi.fn() }, summary: { preview: vi.fn(), generate: vi.fn(), confirm: vi.fn(), revoke: vi.fn() }, usage: { getReport: vi.fn(), writeOff: vi.fn(), exportCsv: vi.fn() }, settings: { confirmTarget: vi.fn(),
+  return { rooms, host: { command: vi.fn() }, memory: { getSettings: vi.fn(), setEnabled: vi.fn(), getProjectSettings: vi.fn(), setProjectUseGlobalMemory: vi.fn(), list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() }, summary: { preview: vi.fn(), generate: vi.fn(), confirm: vi.fn(), revoke: vi.fn() }, usage: { getReport: vi.fn(), writeOff: vi.fn(), exportCsv: vi.fn() }, settings: { confirmTarget: vi.fn(),
     createProvider: vi.fn(), updateProvider: vi.fn(), getProviderConfiguration: vi.fn(),
     listProviderSummaries: vi.fn().mockResolvedValue([]), deleteProvider: vi.fn(), setKey: vi.fn(), deleteKey: vi.fn(),
     getProviderKeyState: vi.fn(), getKeyStorageStatus: vi.fn(), listModels: vi.fn(), testConnection: vi.fn(),

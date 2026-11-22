@@ -22,7 +22,7 @@ import type { ProviderAdapter, StreamChatInput } from '../providers/types';
 import { summaryConfirmInputSchema, summaryGenerateInputSchema, summaryPreviewInputSchema, type ContextPressure, type ContextSummary,
   type SummaryCommandResult, type SummaryConfirmInput, type SummaryGenerateInput, type SummaryPreview, type SummaryPreviewInput } from '../../shared/schemas/summary';
 import { activeSummary, buildSummaryMessages, publicSlots, revisedCoveredSlots, summaryBasis, summaryRange, type ActiveSummary, type PublicSlot } from '../context/summary';
-import { measureContext, type ModelBudget } from '../context/wirePublicContext';
+import { measureContext, type MemoryReader, type ModelBudget } from '../context/wirePublicContext';
 import { countModelTokens } from '../context/buildPublicContext';
 import { mockModelBudget } from '../providers/mock/tokenBudget';
 import { artifactGenerateInputSchema, artifactPreviewInputSchema, MAX_ARTIFACT_ISSUES, type ArtifactCommandResult, type ArtifactGenerateInput, type ArtifactKind,
@@ -140,7 +140,8 @@ export class RunService {
     private readonly buildMessages: RunMessagesBuilder = (run,_member,_index,preparation) => preparation.repeat?.messages ?? [{ role: 'user', content: run.task! }],
     private readonly registry?: ProviderRegistry,
     /** R13B: a member's context window and token counter, for summary requests and the context-pressure hint. */
-    private readonly modelBudget: (member: MemberSnapshot) => ModelBudget | undefined = member => member.modelId === 'mock' ? mockModelBudget : undefined) {}
+    private readonly modelBudget: (member: MemberSnapshot) => ModelBudget | undefined = member => member.modelId === 'mock' ? mockModelBudget : undefined,
+    private readonly readMemories: MemoryReader = () => []) {}
   private readonly pressureCache = new Map<string, { key: string; value?: ContextPressure }>();
   /** D150: how long a scheduling request may take before the rules take over. */
   scheduleTimeoutMs = GROUP_CHAT_SCHEDULE_TIMEOUT_MS;
@@ -319,16 +320,18 @@ export class RunService {
     const { run } = data;
     const members = run.membersSnapshot;
     if (!members?.length || run.nextTurnIndex === null || run.task === null) return {};
+    let memories: ReturnType<MemoryReader> = [];
+    try { memories = this.readMemories(run.roomId); } catch { memories = []; }
     const key = JSON.stringify([data.versions.filter(version => version.active).map(version => version.messageId),
       data.messages.filter(message => message.status === 'completed').length, data.summaries.map(summary => summary.confirmedMessageIds),
-      data.instructions.length, run.nextTurnIndex, run.outputTokenLimit]);
+      data.instructions.length, run.nextTurnIndex, run.outputTokenLimit, memories]);
     const cached = this.pressureCache.get(run.id);
     if (cached?.key === key) return cached.value ? { contextPressure: cached.value } : {};
     let fullest: ContextPressure | undefined;
     const ratio = (pressure: ContextPressure) => pressure.level === 'over' ? Number.POSITIVE_INFINITY : pressure.usedTokens / Math.max(1, pressure.inputBudgetTokens);
     for (const member of members) {
       try {
-        const pressure = measureContext(run, member, data, this.modelBudget(member));
+        const pressure = measureContext(run, member, data, this.modelBudget(member), () => memories);
         if (pressure && (!fullest || ratio(pressure) > ratio(fullest))) fullest = pressure;
       } catch { /* A member whose model cannot be measured now gives no hint. */ }
     }

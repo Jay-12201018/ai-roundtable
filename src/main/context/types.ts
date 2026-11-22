@@ -5,6 +5,7 @@ import type { ProviderMessage } from '../providers/types';
 import { imageAttachmentsSchema } from '../../shared/schemas/attachment';
 import { PROJECT_BRIEF_MAX_CHARS } from '../../shared/schemas/configuration';
 import { GROUP_CHAT_NOTE_CHARS, groupChatIntentSchema, groupChatLengthSchema, groupChatRelationValues, groupChatSpeakerSourceValues } from '../../shared/schemas/groupChat';
+import { MEMORY_MAX_COUNT, memorySchema } from '../../shared/schemas/memory';
 
 const instructionSchema = z.object({ id: idSchema, content: z.string().min(1) }).strict();
 const runSchema = storedRunSchema.pick({
@@ -39,6 +40,8 @@ export const contextInputSchema = z.object({
   contextWindowTokens: sequenceSchema.refine(n => n > 0),
   // D168: the project's 项目说明, when this discussion belongs to a project that has one.
   projectBrief: z.string().min(1).max(PROJECT_BRIEF_MAX_CHARS).optional(),
+  // D174: Main-selected host memories. They are quoted background material, never model instructions.
+  memories: z.array(memorySchema).max(MEMORY_MAX_COUNT).optional(),
   // D147: the goal's images, and whether this member's model gets images at all. Without a word on it, it does not.
   taskImages: imageAttachmentsSchema.optional(), imagesVisible: z.boolean().optional(),
   // D153: this request is a group-chat reply, and what the program asks of it.
@@ -62,7 +65,7 @@ export interface ModelTokenCounter {
   countMessages(messages: readonly Readonly<ProviderMessage>[]): number | undefined;
 }
 export interface ContextSource {
-  kind: 'boundary' | 'application' | 'host' | 'agent' | 'project' | 'task' | 'history' | 'summary';
+  kind: 'boundary' | 'application' | 'host' | 'agent' | 'project' | 'memory' | 'task' | 'history' | 'summary';
   runId: string;
   roomId: string;
   sourceId: string;

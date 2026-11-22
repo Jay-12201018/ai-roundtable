@@ -21,6 +21,7 @@ import { UsageService } from './usage/UsageService';
 import { ArtifactService } from './artifact/ArtifactService';
 import { CodeExportService } from './export/CodeExportService';
 import { AttachmentStore } from './attachments/AttachmentStore';
+import { MemoryService } from './memory/MemoryService';
 import { handleImageRequests, registerImageScheme } from './attachments/imageProtocol';
 import { decideProfile, systemAppDataDirectory } from './profile';
 
@@ -36,6 +37,7 @@ let usageService: UsageService | undefined;
 let artifactService: ArtifactService | undefined;
 let codeExportService: CodeExportService | undefined;
 let attachmentStore: AttachmentStore | undefined;
+let memoryService: MemoryService | undefined;
 let shutdownRequested = false;
 let shutdownPromise: Promise<void> | undefined;
 let shutdownExitCode = 0;
@@ -94,12 +96,14 @@ if (!hasLock) {
       const keyService = new KeyService(database, createElectronKeyBackend());
       void keyService.getStatus();
       roomService = new RoomService(database);
+      memoryService = new MemoryService(database);
       const providers = new ProviderRegistry(database, keyService, { readImage: async id => (await attachments.read(id)).bytes });
       settingsService = new ProviderSettingsService(database, keyService, providers);
       const modelBudget = (modelId: string | null, member: { providerId: string | null }) =>
         member.providerId ? providers.budget(member.providerId, modelId!) : modelId === 'mock' ? mockModelBudget : undefined;
-      runService = new RunService(database, new MockProvider({ tokenDelayMs: 60 }), createPublicMessagesBuilder(modelBudget), providers,
-        member => { try { return modelBudget(member.modelId, member); } catch { return undefined; } });
+      const readMemories = (roomId: string) => memoryService!.listForContext(roomId);
+      runService = new RunService(database, new MockProvider({ tokenDelayMs: 60 }), createPublicMessagesBuilder(modelBudget, readMemories), providers,
+        member => { try { return modelBudget(member.modelId, member); } catch { return undefined; } }, readMemories);
       usageService = new UsageService(database);
       artifactService = new ArtifactService(database, runService);
       const artifactsForExport = artifactService;
@@ -128,15 +132,21 @@ if (!hasLock) {
 function createAppWindow(): void {
   if (shutdownRequested) return;
   try {
-    if (!runService || !roomService || !settingsService || !hostService || !usageService || !artifactService || !codeExportService || !attachmentStore) throw new Error('Run service is not initialized');
+    if (!runService || !roomService || !settingsService || !hostService || !usageService || !artifactService || !codeExportService || !attachmentStore || !memoryService) throw new Error('Run service is not initialized');
     const attachments = attachmentStore;
     const usage = usageService;
     const artifacts = artifactService;
     const codeExport = codeExportService;
+    const memories = memoryService;
     disposeCurrentIpc();
     const createdWindow = createMainWindow();
     window = createdWindow;
-    const dispose = registerIpc(createdWindow, { run: runService, rooms: roomService, settings: settingsService, host: hostService, attachments: { addImage: input => attachments.addImage(input) }, usage: {
+    const dispose = registerIpc(createdWindow, { run: runService, rooms: roomService, settings: settingsService, host: hostService, memory: {
+      getSettings: () => memories.getSettings(), setEnabled: enabled => memories.setEnabled(enabled),
+      getProjectSettings: projectRoomId => memories.getProjectSettings(projectRoomId),
+      setProjectUseGlobalMemory: (projectRoomId, useGlobalMemory) => memories.setProjectUseGlobalMemory(projectRoomId, useGlobalMemory),
+      list: input => memories.list(input), create: input => memories.create(input), update: input => memories.update(input), delete: id => memories.delete(id),
+    }, attachments: { addImage: input => attachments.addImage(input) }, usage: {
       getReport: range => usage.getReport(range),
       exportCsv: (owner, range) => usage.exportCsv(async defaultName => {
         const result = await dialog.showSaveDialog(owner, { title: '导出用量明细', defaultPath: join(app.getPath('documents'), defaultName), filters: [{ name: 'CSV', extensions: ['csv'] }] });

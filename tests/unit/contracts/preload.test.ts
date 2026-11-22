@@ -18,7 +18,7 @@ const emit = (value: unknown) => { for (const handler of fixture.handlers) handl
 beforeEach(() => { fixture.invoke.mockReset(); fixture.handlers.clear(); });
 describe('restricted Preload contract', () => {
   it('exposes only typed feature methods and sends one explicit undefined argument for no-input requests', async () => {
-    expect(Object.keys(fixture.api!).sort()).toEqual(['artifact', 'attachment', 'codeExport', 'host', 'room', 'rooms', 'run', 'settings', 'summary', 'usage']);
+    expect(Object.keys(fixture.api!).sort()).toEqual(['artifact', 'attachment', 'codeExport', 'host', 'memory', 'room', 'rooms', 'run', 'settings', 'summary', 'usage']);
     expect(Object.keys(fixture.api!.host)).toEqual(['command']);
     // D147: bytes go in; nothing reads a file or takes a path.
     expect(Object.keys(fixture.api!.attachment!)).toEqual(['addImage']);
@@ -29,6 +29,7 @@ describe('restricted Preload contract', () => {
     expect(Object.keys(fixture.api!.artifact!)).toEqual(['preview', 'generate', 'list', 'getVersion', 'edit', 'export', 'listCodeCandidates']);
     // R15: a folder reference from Main's dialog, a read-only preview and a write of ticked files; never a path from the page.
     expect(Object.keys(fixture.api!.codeExport!)).toEqual(['chooseRoot', 'preview', 'write']);
+    expect(Object.keys(fixture.api!.memory!)).toEqual(['getSettings', 'setEnabled', 'getProjectSettings', 'setProjectUseGlobalMemory', 'list', 'create', 'update', 'delete']);
     expect(fixture.api!.settings).not.toHaveProperty('resolveKey');
     fixture.invoke.mockResolvedValue({ version: 1, ok: true, data: [] });
     await fixture.api!.settings.listProviderSummaries();
@@ -36,6 +37,9 @@ describe('restricted Preload contract', () => {
     fixture.invoke.mockResolvedValue({ version: 1, ok: true, data: { mode: 'memory', backend: 'memory', persistent: false, message: '当前系统没有可靠的安全存储，密钥仅在本次会话有效。' } });
     await fixture.api!.settings.getKeyStorageStatus();
     expect(fixture.invoke).toHaveBeenLastCalledWith('settings.getKeyStorageStatus', undefined);
+    fixture.invoke.mockResolvedValue({ version: 1, ok: true, data: { enabled: true } });
+    await fixture.api!.memory!.getSettings();
+    expect(fixture.invoke).toHaveBeenLastCalledWith('memory.getSettings', undefined);
   });
 
   it('unwraps validated responses without exposing the IPC envelope', async () => {

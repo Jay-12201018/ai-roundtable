@@ -14,10 +14,12 @@ import type { ContextPressure } from '../../shared/schemas/summary';
 import type { RunRecord } from '../database/Database';
 import type { RequestPreparation } from '../services/RunService';
 import type { ImageSupport } from '../../shared/serviceCatalog';
+import type { Memory } from '../../shared/schemas/memory';
 
 type BuildInput={run:RunRecord;member:MemberSnapshot;turnIndex:number;preparation:RequestPreparation;budget:ModelBudget};
+export type MemoryReader = (roomId: string) => readonly Memory[];
 /** R13B: the R05 context for one request, with the latest confirmed summary standing in for what it covers. */
-function contextFor({run:frozen,member,turnIndex,preparation:{snapshot,current,workflowStep,regenerate,groupChat},budget}:BuildInput){
+function contextFor({run:frozen,member,turnIndex,preparation:{snapshot,current,workflowStep,regenerate,groupChat},budget}:BuildInput, readMemories: MemoryReader){
     // D134: a member's request reserves what that member's model can write, never more than the Run allows.
     const run={...frozen,outputTokenLimit:outputLimitOf(frozen,budget)};
     // R12: only effective versions are public history; a regenerated Turn sees only slots positioned before it.
@@ -30,12 +32,14 @@ function contextFor({run:frozen,member,turnIndex,preparation:{snapshot,current,w
     const visible=snapshot.messages.filter(m=>cutoff===undefined||(positions.get(slotOf.get(m.id)??m.id)??Infinity)<cutoff).map(m=>m.id);
     const hostInstructions=effectiveInstructions(snapshot.instructions??[]).map(i=>({id:i.id,content:i.content!,roomId:run.roomId,runId:i.runId}));
     const summary=snapshot.summaries?.length?activeSummary(snapshot,cutoff):undefined;
+    const memories = readMemories(run.roomId);
     return buildPublicContext({
       run:{id:run.id,roomId:run.roomId,task:run.task,membersSnapshot:run.membersSnapshot,nextTurnIndex:run.nextTurnIndex,elapsedExecutionMs:run.elapsedExecutionMs,maxTurns:run.maxTurns,maxDurationMs:run.maxDurationMs,outputTokenLimit:run.outputTokenLimit},
       current:{agentId:current.agentId,turnId:current.turnId,requestId:current.requestId,turnIndex,...(regenerate?{mode:'regenerate' as const}:{})},
       snapshot:{messages:snapshot.messages,turns:snapshot.turns.map(t=>({id:t.id,runId:t.runId,agentId:t.agentId,status:t.status,requestId:t.requestId,turnIndex:t.turnIndex})),attempts:snapshot.attempts.map(a=>({requestId:a.requestId,runId:a.runId,turnId:a.turnId,messageId:a.messageId,attemptIndex:a.attemptIndex,status:a.status,...(a.finishReason?{finishReason:a.finishReason}:{})})),
         ...(versions.length?{versions:versions.map(v=>({messageId:v.messageId,slotId:v.slotId,versionNumber:v.versionNumber,active:v.active,origin:v.origin,affected:(affected.get(v.messageId)?.length??0)>0}))}:{})},
       ...(snapshot.projectBrief?{projectBrief:snapshot.projectBrief}:{}),
+      ...(memories.length ? { memories: memories.map(memory => ({ ...memory })) } : {}),
       ...(snapshot.taskAttachments?{taskImages:snapshot.taskAttachments}:{}),imagesVisible:(budget.imageSupport??'no')!=='no',...(groupChat?{groupChat}:{}),
       visibleMessageIds:visible,applicationInstructions:groupChat?[{id:'group-chat-date',content:groupChatDateText(new Date())}]:workflowStep?[{id:`workflow-${workflowStep.stageId}`,content:workflowStageInstruction(workflowStep.kind)}]:[],hostInstructions,contextWindowTokens:budget.contextWindowTokens,
       ...(summary?{summary:{messageId:summary.message.id,content:summary.message.content,firstNumber:summary.firstNumber,lastNumber:summary.lastNumber,
@@ -48,10 +52,10 @@ function contextFor({run:frozen,member,turnIndex,preparation:{snapshot,current,w
  * R13B: how full a new request for this member would be now, so the host can decide when to summarize. This builds
  * the same context a real request would, but sends nothing and records nothing.
  */
-export function measureContext(run:RunRecord,member:MemberSnapshot,snapshot:RequestPreparation['snapshot'],budget:ModelBudget|undefined):ContextPressure|undefined{
+export function measureContext(run:RunRecord,member:MemberSnapshot,snapshot:RequestPreparation['snapshot'],budget:ModelBudget|undefined, readMemories: MemoryReader = () => []):ContextPressure|undefined{
   if(!budget||run.nextTurnIndex===null)return;
   const current={turnId:randomUUID(),requestId:randomUUID(),messageId:randomUUID(),agentId:member.agentId,turnIndex:run.nextTurnIndex};
-  const result=contextFor({run,member,turnIndex:run.nextTurnIndex,preparation:{snapshot,current},budget});
+  const result=contextFor({run,member,turnIndex:run.nextTurnIndex,preparation:{snapshot,current},budget}, readMemories);
   if(!result.report)return;
   const used=result.report.budget.inputTokens??0;const limit=result.report.budget.inputBudgetTokens;
   const omitted=result.report.history.filter(h=>h.reason==='input_budget').length;
@@ -62,7 +66,8 @@ export function measureContext(run:RunRecord,member:MemberSnapshot,snapshot:Requ
 
 const outputLimitOf=(run:{outputTokenLimit:number},budget:ModelBudget)=>Math.min(run.outputTokenLimit,budget.maxOutputTokens??run.outputTokenLimit);
 export type ModelBudget={contextWindowTokens:number;maxOutputTokens?:number;counter:ModelTokenCounter;imageSupport?:ImageSupport};
-export function createPublicMessagesBuilder(resolve:(modelId:string|null,member:MemberSnapshot)=>ModelBudget|undefined=id=>id==='mock'?mockModelBudget:undefined):RunMessagesBuilder{
+export function createPublicMessagesBuilder(resolve:(modelId:string|null,member:MemberSnapshot)=>ModelBudget|undefined=id=>id==='mock'?mockModelBudget:undefined,
+  readMemories: MemoryReader = () => []):RunMessagesBuilder{
   return (run,member,turnIndex,{snapshot,current,repeat,workflowStep,regenerate,groupChat})=>{
     const budget=resolve(member.modelId,member);
     if(!budget||!Number.isSafeInteger(budget.contextWindowTokens)||budget.contextWindowTokens<=0)throw new ContractError('unsupported');
@@ -84,7 +89,7 @@ export function createPublicMessagesBuilder(resolve:(modelId:string|null,member:
       if(count<previous||count+outputLimitOf(run,budget)>budget.contextWindowTokens)throw new ContractError('invalid_input');
       return messages;
     }
-    const result=contextFor({run,member,turnIndex,preparation:{snapshot,current,workflowStep,regenerate,groupChat},budget});
+    const result=contextFor({run,member,turnIndex,preparation:{snapshot,current,workflowStep,regenerate,groupChat},budget}, readMemories);
     if(!result.ok)throw new ContractError(result.reason==='token_count_unavailable'?'unsupported':'invalid_input');
     return result.messages;
   };

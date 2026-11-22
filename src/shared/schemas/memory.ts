@@ -4,6 +4,7 @@ import { idSchema, timestampSchema } from './common';
 export const memoryScopeSchema = z.enum(['global', 'project']);
 export const memorySourceTypeSchema = z.enum(['message', 'manual']);
 export const MEMORY_MAX_CHARS = 2000;
+export const MEMORY_MAX_COUNT = 128;
 
 export const memorySettingsSchema = z.object({ enabled: z.boolean() }).strict();
 export const projectMemorySettingsSchema = z.object({ projectRoomId: idSchema, useGlobalMemory: z.boolean() }).strict();

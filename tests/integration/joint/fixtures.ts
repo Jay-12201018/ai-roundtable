@@ -9,6 +9,7 @@ import type { RoundtableApiContract, RunSessionApiContract } from '../../../src/
 import type { RunService } from '../../../src/main/services/RunService';
 import { HostService } from '../../../src/main/host/HostService';
 import { publicError } from '../../../src/shared/schemas/error';
+import { MemoryService } from '../../../src/main/memory/MemoryService';
 
 export class PublicProvider extends MockProvider {
   inputs:Omit<StreamChatInput,'signal'>[]=[];
@@ -39,7 +40,11 @@ export function apiFor(service:RunService):RunSessionApiContract {
 
 export function appApiFor(service: RunService, database: Database): RoundtableApiContract {
   const usage = new UsageService(database);
+  const memory = new MemoryService(database);
   return { ...apiFor(service), host: new HostService(database, service), rooms: new RoomService(database), settings: new ProviderSettingsService(database, new KeyService(database, createMemoryKeyBackend())),
+    memory: { getSettings: async () => memory.getSettings(), setEnabled: async input => memory.setEnabled(input.enabled), getProjectSettings: async input => memory.getProjectSettings(input),
+      setProjectUseGlobalMemory: async input => memory.setProjectUseGlobalMemory(input.projectRoomId, input.useGlobalMemory), list: async input => memory.list(input), create: async input => memory.create(input),
+      update: async input => memory.update(input), delete: async input => memory.delete(input.id) },
     summary: { preview: async input => service.previewSummary(input), generate: async input => service.generateSummary(input), confirm: async input => service.confirmSummary(input), revoke: async input => service.revokeSummary(input) },
     usage: { getReport: async () => usage.getReport(), exportCsv: async () => ({ saved: false, rows: usage.csv().rows }) } };
 }

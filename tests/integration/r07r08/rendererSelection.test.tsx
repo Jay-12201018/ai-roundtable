@@ -20,7 +20,9 @@ function fixture() {
   const db = new Database(':memory:'); db.initialize(); databases.push(db);
   const fake = bridge();
   const api = { ...fake.api, host: { command: vi.fn(async () => { throw new Error('Host command not configured in fixture'); }) },
-    summary: { preview: vi.fn(), generate: vi.fn(), confirm: vi.fn(), revoke: vi.fn() }, usage: { getReport: vi.fn(), writeOff: vi.fn(), exportCsv: vi.fn() }, rooms: new RoomService(db), settings: new ProviderSettingsService(db, new KeyService(db, createMemoryKeyBackend())) };
+    summary: { preview: vi.fn(), generate: vi.fn(), confirm: vi.fn(), revoke: vi.fn() }, usage: { getReport: vi.fn(), writeOff: vi.fn(), exportCsv: vi.fn() },
+    memory: { getSettings: vi.fn(), setEnabled: vi.fn(), getProjectSettings: vi.fn(), setProjectUseGlobalMemory: vi.fn(), list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    rooms: new RoomService(db), settings: new ProviderSettingsService(db, new KeyService(db, createMemoryKeyBackend())) };
   window.roundtable = api;
   return { ...fake, db, api };
 }

@@ -66,6 +66,16 @@ const api: RoundtableApiContract = {
     getReport: (range) => invoke('usage.getReport', range ?? {}),
     exportCsv: (range) => invoke('usage.exportCsv', range ?? {}),
   },
+  memory: {
+    getSettings: () => invoke('memory.getSettings', undefined),
+    setEnabled: (input) => invoke('memory.setEnabled', input),
+    getProjectSettings: (projectRoomId) => invoke('memory.getProjectSettings', projectRoomId),
+    setProjectUseGlobalMemory: (input) => invoke('memory.setProjectUseGlobalMemory', input),
+    list: (input) => invoke('memory.list', input ?? {}),
+    create: (input) => invoke('memory.create', input),
+    update: (input) => invoke('memory.update', input),
+    delete: (input) => invoke('memory.delete', input),
+  },
   rooms: {
     createRoom: (input) => invoke('rooms.createRoom', input),
     updateRoom: (input) => invoke('rooms.updateRoom', input),

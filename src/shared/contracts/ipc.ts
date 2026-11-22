@@ -16,6 +16,7 @@ import { codeExportChooseRootInputSchema, codeExportChooseRootResultSchema, code
   codeExportWriteResultSchema } from '../schemas/codeExport';
 import { continuationPreviewInputSchema, continuationPreviewSchema, continueDiscussionInputSchema, continueDiscussionResultSchema } from '../schemas/continuation';
 import { addImageInputSchema, imageAttachmentSchema } from '../schemas/attachment';
+import { memoryContracts } from './memory';
 
 export function ipcResponseSchema<T extends z.ZodType>(data: T) {
   return z.discriminatedUnion('ok', [
@@ -94,6 +95,14 @@ export const ipcContracts = {
   // D114: per-model readiness as Main decides it.
   'settings.listModelReadiness': providerSettingsContracts.listModelReadiness,
   'settings.refreshModels': providerSettingsContracts.refreshModels,
+  'memory.getSettings': memoryContracts.getSettings,
+  'memory.setEnabled': memoryContracts.setEnabled,
+  'memory.getProjectSettings': memoryContracts.getProjectSettings,
+  'memory.setProjectUseGlobalMemory': memoryContracts.setProjectUseGlobalMemory,
+  'memory.list': memoryContracts.list,
+  'memory.create': memoryContracts.create,
+  'memory.update': memoryContracts.update,
+  'memory.delete': memoryContracts.delete,
 } as const;
 export type IpcChannel = keyof typeof ipcContracts;
 export type IpcInput<C extends IpcChannel> = z.input<(typeof ipcContracts)[C]['input']>;
@@ -153,7 +162,7 @@ export function parseIpcOutput<C extends IpcChannel>(channel: C, input: IpcInput
       && (channel !== 'codeExport.write' || result.previewId === request.previewId
         && request.files!.every(file => result.files!.some(item => item.path === file.path)));
   }
-  if (channel.startsWith('rooms.') || channel.startsWith('settings.')) matches = configurationMatches(channel, input, data);
+  if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel.startsWith('memory.')) matches = configurationMatches(channel, input, data);
   if (!matches) throw new ContractError('invalid_response');
   return data as IpcOutput<C>;
 }
@@ -186,6 +195,22 @@ function configurationMatches(channel: IpcChannel, input: unknown, data: unknown
       && (!request.cursor || compareRunPositions(item,request.cursor.after) > 0 && compareRunPositions(item,request.cursor.through) <= 0))
       && (!page.nextCursor || page.nextCursor.roomId === request.roomId && (!request.cursor
         || page.nextCursor.throughRowId === request.cursor.throughRowId && compareRunPositions(page.nextCursor.through,request.cursor.through) === 0));
+  }
+  if (channel === 'memory.getProjectSettings') return (data as { projectRoomId?: string }).projectRoomId === input;
+  if (channel === 'memory.setProjectUseGlobalMemory') {
+    return (data as { projectRoomId?: string }).projectRoomId === (request as { projectRoomId?: string }).projectRoomId;
+  }
+  if (channel === 'memory.create') {
+    const request = input as { scope: string; projectRoomId?: string };
+    const result = data as { scope?: string; projectRoomId?: string | null };
+    return result.scope === request.scope && (result.projectRoomId ?? undefined) === request.projectRoomId;
+  }
+  if (channel === 'memory.update') return (data as { id?: string }).id === (request as { id?: string }).id;
+  if (channel === 'memory.list') {
+    const request = input as { scope?: string; projectRoomId?: string };
+    const memories = data as Array<{ scope: string; projectRoomId?: string | null }>;
+    return memories.every(memory => (request.scope === undefined || memory.scope === request.scope)
+      && (request.projectRoomId === undefined || memory.projectRoomId === request.projectRoomId));
   }
   return true;
 }

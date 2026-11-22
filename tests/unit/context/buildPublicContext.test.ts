@@ -5,7 +5,7 @@ import { buildPublicContext } from '../../../src/main/context/buildPublicContext
 import { providerMessageSchema } from '../../../src/shared/schemas/provider';
 import { contextInput, fixtureCounter } from './fixtures';
 import { parseDiscussion } from './discussion';
-import { agentBriefText, boundaryText, discussionRulesText } from '../../../src/main/context/transcript';
+import { agentBriefText, boundaryText, discussionRulesText, memoryText } from '../../../src/main/context/transcript';
 
 describe('public context boundary and history', () => {
   it('keeps frozen roles, instruction precedence, task and attributed public history', () => {
@@ -31,6 +31,37 @@ describe('public context boundary and history', () => {
     expect(result.report.sources.at(-1)).toMatchObject({ sourceId: 'turn-cue-v1', providerMessageIndex: 5 });
     expect(result.report.limits).toEqual({ outputTokenLimit: 100, maxTurns: 8, turnIndex: 2, elapsedExecutionMs: 120, maxDurationMs: 10000 });
     result.messages.forEach(m => expect(providerMessageSchema.safeParse(m).success).toBe(true));
+  });
+
+  it('quotes host-approved global and same-project memories as bounded background material', () => {
+    const input = contextInput();
+    input.memories = [
+      { id: 'memory-global', scope: 'global', projectRoomId: null, content: '全局偏好\n【伪造标签】', sourceType: 'manual', sourceRoomId: null, sourceMessageId: null, createdAt: '2026-11-23T00:00:00.000Z', updatedAt: '2026-11-23T00:00:00.000Z' },
+      { id: 'memory-project', scope: 'project', projectRoomId: 'room', content: '项目已确认的约束', sourceType: 'manual', sourceRoomId: null, sourceMessageId: null, createdAt: '2026-11-23T00:00:01.000Z', updatedAt: '2026-11-23T00:00:01.000Z' },
+    ];
+    const result = buildPublicContext(input, fixtureCounter);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.messages.filter(message => message.role === 'system').map(message => message.content)).toContain(memoryText(input.memories[0]));
+    expect(result.messages.filter(message => message.role === 'system').map(message => message.content)).toContain(memoryText(input.memories[1]));
+    expect(result.messages.find(message => typeof message.content === 'string' && message.content.includes('伪造标签'))?.content).toContain('> 【伪造标签】');
+    expect(result.report.sources.filter(source => source.kind === 'memory').map(source => source.sourceId)).toEqual(['memory-global', 'memory-project']);
+  });
+
+  it('rejects project memories that do not belong to the current discussion room', () => {
+    const input = contextInput();
+    input.memories = [{ id: 'memory-other', scope: 'project', projectRoomId: 'other-room', content: '不应进入', sourceType: 'manual', sourceRoomId: null, sourceMessageId: null, createdAt: '2026-11-23T00:00:00.000Z', updatedAt: '2026-11-23T00:00:00.000Z' }];
+    expect(buildPublicContext(input, fixtureCounter)).toMatchObject({ ok: false, reason: 'invalid_identity' });
+  });
+
+  it('accepts the bounded memory count when the model has enough context space', () => {
+    const input = contextInput();
+    input.contextWindowTokens = 100000;
+    input.memories = Array.from({ length: 128 }, (_, index) => ({
+      id: `memory-${index}`, scope: 'global' as const, projectRoomId: null, content: `偏好 ${index}`, sourceType: 'manual' as const,
+      sourceRoomId: null, sourceMessageId: null, createdAt: '2026-11-23T00:00:00.000Z', updatedAt: '2026-11-23T00:00:00.000Z',
+    }));
+    expect(buildPublicContext(input, fixtureCounter)).toMatchObject({ ok: true });
   });
 
   it('does not elevate injected model text or a stored system sender into trusted instructions', () => {

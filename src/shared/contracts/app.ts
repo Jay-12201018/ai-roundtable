@@ -9,6 +9,7 @@ import type { ArtifactCommandResult, ArtifactEditInput, ArtifactExportInput, Art
 import type { CodeExportChooseRootInput, CodeExportChooseRootResult, CodeExportPreview, CodeExportPreviewInput, CodeExportWriteInput, CodeExportWriteResult } from '../schemas/codeExport';
 import type { UsageExportResult, UsageRange, UsageReport } from '../schemas/usage';
 import type { AddImageInput, ImageAttachment } from '../schemas/attachment';
+import type { MemoryApiContract } from './memory';
 
 export type RoomMessage = z.infer<typeof roomMessageSchema>;
 export type CreateDemoResult = z.infer<typeof createDemoResultSchema>;
@@ -71,6 +72,8 @@ export interface RoundtableApiContract {
   /** Optional for pages built before R15; Preload always provides it. */
   codeExport?: CodeExportApiContract;
   usage: UsageApiContract;
+  /** D174: host-managed global and project memory. Preload always provides it. */
+  memory: MemoryApiContract;
   run: RunApiContract;
   rooms: RoomManagementApiContract;
   settings: ProviderSettingsApiContract;

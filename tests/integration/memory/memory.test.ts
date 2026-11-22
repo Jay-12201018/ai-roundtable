@@ -62,4 +62,31 @@ describe('MemoryService', () => {
       expect(f.memory.list({ scope: 'global' })).toEqual([]);
     } finally { f.database.close(); }
   });
+
+  it('rejects a member message as provenance for a saved memory', () => {
+    const f = fixture();
+    try {
+      f.database.insertMessage({ id: 'agent-a', roomId: f.projectA, runId: 'run-a', senderType: 'agent', senderName: '成员', content: '成员说的话' });
+      expect(() => f.memory.create({ scope: 'global', content: '不应保存', sourceType: 'message', sourceRoomId: f.projectA, sourceMessageId: 'agent-a' }))
+        .toThrowError(expect.objectContaining({ code: 'invalid_input' }));
+    } finally { f.database.close(); }
+  });
+
+  it('rejects a project memory sourced from another project', () => {
+    const f = fixture();
+    try {
+      expect(() => f.memory.create({ scope: 'project', projectRoomId: f.projectA, content: '越界', sourceType: 'message', sourceRoomId: f.projectB, sourceMessageId: 'host-b' }))
+        .toThrowError(expect.objectContaining({ code: 'invalid_input' }));
+    } finally { f.database.close(); }
+  });
+
+  it('rejects the memory that would exceed the context count bound', () => {
+    const f = fixture();
+    try {
+      for (let index = 0; index < 128; index++) f.memory.create({ scope: 'global', content: `偏好 ${index}`, sourceType: 'manual' });
+      expect(() => f.memory.create({ scope: 'global', content: '第 129 条', sourceType: 'manual' }))
+        .toThrowError(expect.objectContaining({ code: 'invalid_input' }));
+      expect(f.memory.list({ scope: 'global' })).toHaveLength(128);
+    } finally { f.database.close(); }
+  });
 });
