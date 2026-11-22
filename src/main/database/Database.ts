@@ -40,6 +40,7 @@ import { idSchema, looksLikeApiKey, modelIdSchema, sequenceSchema } from '../../
 import { DEFAULT_OUTPUT_TOKEN_LIMIT, runEventSchema } from '../../shared/schemas/run';
 import { streamChatInputSchema } from '../../shared/schemas/provider';
 import { turnStatusValues } from '../../shared/types/run';
+import type { Memory, MemoryListInput, MemorySettings, ProjectMemorySettings } from '../../shared/schemas/memory';
 
 export type RoomRecord = {
   id: string;
@@ -359,6 +360,70 @@ export class Database {
   afterCommit(work: () => void): void {
     if (this.db.inTransaction) this.commitCallbacks.push(work);
     else work();
+  }
+
+  getMemorySettings(): MemorySettings {
+    this.assertInitialized();
+    const row = this.db.prepare('SELECT enabled FROM memory_settings WHERE id=1').get() as { enabled: number };
+    return { enabled: row.enabled === 1 };
+  }
+
+  setMemoryEnabled(enabled: boolean): MemorySettings {
+    this.assertInitialized();
+    this.db.prepare('UPDATE memory_settings SET enabled=?,updated_at=? WHERE id=1').run(enabled ? 1 : 0, now());
+    return this.getMemorySettings();
+  }
+
+  getProjectMemorySettings(projectRoomId: string): ProjectMemorySettings | undefined {
+    this.assertInitialized();
+    const row = this.db.prepare(`SELECT r.id AS projectRoomId,COALESCE(s.use_global_memory,1) AS useGlobalMemory
+      FROM rooms r LEFT JOIN project_memory_settings s ON s.project_room_id=r.id WHERE r.id=? AND r.kind='project'`).get(projectRoomId) as { projectRoomId: string; useGlobalMemory: number } | undefined;
+    return row && { projectRoomId: row.projectRoomId, useGlobalMemory: row.useGlobalMemory === 1 };
+  }
+
+  setProjectUseGlobalMemory(projectRoomId: string, useGlobalMemory: boolean): ProjectMemorySettings | undefined {
+    this.assertInitialized();
+    const timestamp = now();
+    this.db.prepare(`INSERT INTO project_memory_settings(project_room_id,use_global_memory,updated_at) VALUES(?,?,?)
+      ON CONFLICT(project_room_id) DO UPDATE SET use_global_memory=excluded.use_global_memory,updated_at=excluded.updated_at`).run(projectRoomId, useGlobalMemory ? 1 : 0, timestamp);
+    return this.getProjectMemorySettings(projectRoomId);
+  }
+
+  listMemories(input: MemoryListInput = {}): Memory[] {
+    this.assertInitialized();
+    const scope = input.scope;
+    const projectRoomId = input.projectRoomId;
+    const rows = this.db.prepare(`SELECT id,scope,project_room_id AS projectRoomId,content,source_type AS sourceType,
+      source_room_id AS sourceRoomId,source_message_id AS sourceMessageId,created_at AS createdAt,updated_at AS updatedAt
+      FROM memories WHERE (? IS NULL OR scope=?) AND (? IS NULL OR project_room_id=? )
+      ORDER BY CASE WHEN scope='global' THEN 0 ELSE 1 END,created_at,id`).all(scope ?? null, scope ?? null, projectRoomId ?? null, projectRoomId ?? null) as Array<Record<string, unknown>>;
+    return rows.map(row => ({ ...row, projectRoomId: row.projectRoomId ?? null, sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null })) as Memory[];
+  }
+
+  insertMemory(input: Omit<Memory, 'createdAt' | 'updatedAt'>): Memory {
+    this.assertInitialized();
+    const timestamp = now();
+    this.db.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?)`).run(input.id, input.scope, input.projectRoomId, input.content, input.sourceType, input.sourceRoomId, input.sourceMessageId, timestamp, timestamp);
+    return this.getMemory(input.id)!;
+  }
+
+  getMemory(id: string): Memory | undefined {
+    this.assertInitialized();
+    const row = this.db.prepare(`SELECT id,scope,project_room_id AS projectRoomId,content,source_type AS sourceType,
+      source_room_id AS sourceRoomId,source_message_id AS sourceMessageId,created_at AS createdAt,updated_at AS updatedAt FROM memories WHERE id=?`).get(id) as Record<string, unknown> | undefined;
+    return row && { ...row, projectRoomId: row.projectRoomId ?? null, sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null } as Memory;
+  }
+
+  updateMemoryContent(id: string, content: string): Memory | undefined {
+    this.assertInitialized();
+    this.db.prepare('UPDATE memories SET content=?,updated_at=? WHERE id=?').run(content, now(), id);
+    return this.getMemory(id);
+  }
+
+  deleteMemory(id: string): void {
+    this.assertInitialized();
+    this.db.prepare('DELETE FROM memories WHERE id=?').run(id);
   }
 
   insertRoom(room: RoomRecord): void {

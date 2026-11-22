@@ -531,3 +531,4 @@ D143 的目录和强制规则不受影响；它列出的“运行时长”默认
 | --- | --- | --- |
 | D173 | **migration 18 为记忆功能建立独立的持久化边界**。`memory_settings` 用单行记录全局记忆总开关；`project_memory_settings` 按 `rooms.id` 记录项目是否使用全局记忆；`memories` 用 `scope` 区分全局记忆和项目记忆，保留来源类型、来源房间和来源消息，内容最多 2000 字。数据库检查消息来源和项目房间的一致性，应用层继续负责判断主持人是否明确认可了成员发言。手动添加的记忆使用 `manual` 来源，不伪造讨论来源。 | `src/main/database/migrations/v18.ts`，`tests/integration/persistence/migrationV18.test.ts` |
 | D174 | **项目成果带入使用显式引用表**。`discussion_artifact_refs` 记录目标 Run、项目房间和成果版本。目标 Run 必须属于该项目，成果版本必须是同一项目中已经通过校验的有效版本，目标 Run 可以引用项目其他讨论生成的成果。引用写入后不可改，删除讨论会级联删除它的引用。 | `src/main/database/migrations/v18.ts`，`tests/integration/persistence/migrationV18.test.ts` |
+| D175 | **记忆使用查询由 Main 按讨论房间决定**。管理读取可以列出已保存的记忆；上下文读取先检查全局开关，再按房间种类返回内容。项目讨论最多得到全局记忆和本项目记忆，独立讨论只得到全局记忆，项目关闭“使用关于你的记忆”后只得到项目记忆。新增、修改、删除都由 `MemoryService` 校验项目种类和消息来源字段。 | `src/main/memory/MemoryService.ts`，`tests/integration/memory/memory.test.ts` |
