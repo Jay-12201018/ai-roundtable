@@ -524,3 +524,10 @@ D143 的目录和强制规则不受影响；它列出的“运行时长”默认
 | ID | 决定 | 理由与影响 | 验证边界 |
 | --- | --- | --- | --- |
 | D172 | **现行口径**：① 模型只来自 `serviceCatalog.ts` 的 8 家，共用一个兼容协议适配器；OpenAI、Anthropic、Gemini 适配器保持删除。「OpenAI 兼容」只指协议。② 许可证定为 MIT，根目录 `LICENSE` 与 `package.json` 的 `license` 一致；D045 的非商业方案作废。③ 不做 Apple Developer ID 签名，不做公证；`identity: "-"` 的 ad-hoc 封装保留，否则 Apple Silicon 上的捆绑包无法校验。仓库不增加公证脚本。④ 界面以 R16 及 2026-11-13 已合入的侧栏为准；2026-11-03 的方案 A/B/C 不在仓库里，不实施。⑤ 「大众化专项」待定义，从当前待办移出 | 导出记忆、2026-10-16 的许可方案、2026-10-20 的多厂商草案和现行仓库互相矛盾。保留 ad-hoc 是因为 D132 已经证明未封装的捆绑包通不过校验，删掉它会让现有打包方式失效 | 本条只改文档、许可证文件和包元数据，不改业务代码。历史验收记录里的当天事实没有改写 |
+
+## 项目与独立讨论第二期（2026-11-23 起）
+
+| 编号 | 决策 | 依据 |
+| --- | --- | --- |
+| D173 | **migration 18 为记忆功能建立独立的持久化边界**。`memory_settings` 用单行记录全局记忆总开关；`project_memory_settings` 按 `rooms.id` 记录项目是否使用全局记忆；`memories` 用 `scope` 区分全局记忆和项目记忆，保留来源类型、来源房间和来源消息，内容最多 2000 字。数据库检查消息来源和项目房间的一致性，应用层继续负责判断主持人是否明确认可了成员发言。手动添加的记忆使用 `manual` 来源，不伪造讨论来源。 | `src/main/database/migrations/v18.ts`，`tests/integration/persistence/migrationV18.test.ts` |
+| D174 | **项目成果带入使用显式引用表**。`discussion_artifact_refs` 记录目标 Run、项目房间和成果版本。目标 Run 必须属于该项目，成果版本必须是同一项目中已经通过校验的有效版本，目标 Run 可以引用项目其他讨论生成的成果。引用写入后不可改，删除讨论会级联删除它的引用。 | `src/main/database/migrations/v18.ts`，`tests/integration/persistence/migrationV18.test.ts` |

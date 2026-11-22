@@ -19,6 +19,7 @@ import { migration14 } from './migrations/v14';
 import { migration15 } from './migrations/v15';
 import { migration16 } from './migrations/v16';
 import { migration17 } from './migrations/v17';
+import { migration18 } from './migrations/v18';
 import type { GroupChatClassification, GroupChatIntent, GroupChatLength, GroupChatRoundState, GroupChatScheduleStatus, GroupChatSpeakerSource, GroupChatSpeakerState } from '../../shared/schemas/groupChat';
 import { attachmentIdsSchema, imageAttachmentSchema, type ImageAttachment } from '../../shared/schemas/attachment';
 import { requestUsageSchema, type RequestUsage, type UsageKind } from '../../shared/schemas/usage';
@@ -254,6 +255,7 @@ const migrations = [
   migration15,
   migration16,
   migration17,
+  migration18,
 ];
 
 export type ModelDiscovery = { modelIds: string[]; outcome: 'listed' | 'unsupported' | 'authentication_failed' | 'failed'; checkedAt: string; listedAt: string | null };

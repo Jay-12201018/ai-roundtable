@@ -327,6 +327,31 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
       assertNoRows(db, 'SELECT 1 FROM group_chat_speakers s JOIN group_chat_rounds r ON r.id=s.round_id JOIN turns t ON t.id=s.turn_id WHERE t.run_id<>r.run_id OR t.agent_id<>s.agent_id LIMIT 1', 'Group chat speaker does not match its Turn');
       assertNoRows(db, 'SELECT 1 FROM group_chat_schedule_requests q JOIN group_chat_rounds r ON r.id=q.round_id WHERE q.run_id<>r.run_id LIMIT 1', 'Schedule request does not match its round');
     }
+    if (version >= 18) {
+      for (const table of ['memory_settings', 'project_memory_settings', 'memories', 'discussion_artifact_refs']) {
+        if (!tables.includes(table)) throw new Error('Recovery v18 schema is incomplete');
+      }
+      for (const name of ['project_memory_settings_project_only_insert', 'project_memory_settings_project_only_update', 'memories_source_insert',
+        'memories_source_update', 'discussion_artifact_refs_insert', 'discussion_artifact_refs_update']) {
+        if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(name)) throw new Error('Missing memory and artifact protection');
+      }
+      const memorySetting = db.prepare('SELECT enabled FROM memory_settings WHERE id=1').pluck().get() as number | undefined;
+      if (memorySetting !== 0 && memorySetting !== 1) throw new Error('Invalid memory setting');
+      assertNoRows(db, "SELECT 1 FROM project_memory_settings s LEFT JOIN rooms r ON r.id=s.project_room_id WHERE r.kind<>'project' LIMIT 1", 'Project memory setting points outside a project');
+      assertNoRows(db, `SELECT 1 FROM memories m
+        LEFT JOIN messages source ON source.id=m.source_message_id
+        WHERE (m.scope='global' AND m.project_room_id IS NOT NULL)
+          OR (m.scope='project' AND m.project_room_id IS NULL)
+          OR (m.source_type='message' AND (source.id IS NULL OR source.room_id<>m.source_room_id))
+          OR (m.source_type='message' AND m.scope='project' AND (m.project_room_id<>m.source_room_id OR (SELECT kind FROM rooms WHERE id=m.source_room_id)<>'project'))
+          OR (m.source_type='manual' AND (m.source_room_id IS NOT NULL OR m.source_message_id IS NOT NULL)) LIMIT 1`, 'Invalid memory scope');
+      assertNoRows(db, `SELECT 1 FROM discussion_artifact_refs ref
+        LEFT JOIN workflow_runs target ON target.id=ref.run_id
+        LEFT JOIN rooms project ON project.id=ref.project_room_id
+        LEFT JOIN artifact_versions version ON version.id=ref.artifact_version_id
+        LEFT JOIN artifacts artifact ON artifact.id=version.artifact_id
+        WHERE target.room_id<>ref.project_room_id OR project.kind<>'project' OR version.validation<>'valid' OR artifact.room_id<>ref.project_room_id LIMIT 1`, 'Artifact reference points outside its project');
+    }
     hash.update(JSON.stringify(schema));
     for (const table of tables) {
       hash.update(JSON.stringify(table));
