@@ -73,6 +73,8 @@
 - `git diff --check`：退出码 0
 - `node_modules/.bin/playwright test tests/e2e/projects-phase2-memory.spec.ts --list`：退出码 0，确认 1 个 E2E 用例被发现
 
+本工作树直接运行 `pnpm test` 时，pnpm 自检把依赖目录识别为需要重新安装，随后因当前环境无法访问 npm registry 失败。实际验证使用仓库 `test` 脚本底层的 `node scripts/electron-node.cjs node_modules/vitest/vitest.mjs`，并在允许 loopback fixture 的隔离执行环境中完成全量测试。
+
 第一次在受限沙箱里执行全量测试和桌面 E2E 时，loopback fixture 监听 `127.0.0.1` 被系统返回 `EPERM`，导致网络相关测试超时。之后在允许本地 loopback 的隔离执行环境中重跑，全量测试和本任务 E2E 均通过。这个环境差异不涉及业务断言。
 
 ## 未验证项目
