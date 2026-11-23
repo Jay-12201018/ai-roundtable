@@ -13,6 +13,7 @@ import type { ProviderConfiguration, ProviderReadiness } from '../shared/contrac
 import { timelineSlots, useHostCommands, useSummaryCommands } from './features/host';
 import { UsagePage } from './features/usage';
 import { DiscussionTimeline, RunNotices, SummaryDialog, providerNamesFrom } from './features/timeline';
+import { MemoryUsage } from './features/memory';
 import { HostComposer, TaskComposer, interjectionBoxFor, type RunControls } from './features/composer/Composer';
 import { RunPanel, type PanelTab } from './features/runPanel/RunPanel';
 import { ArtifactReader, ArtifactsPanel, GenerateDialog, useArtifacts } from './features/artifacts';
@@ -506,10 +507,11 @@ export function App() {
     if (snapshot) return <DiscussionTimeline snapshot={snapshot} commands={hostCommands} providers={providerNames} summaries={summaryCommands}
       onRegenerateSummary={summaryId => void summarizeNow(summaryId)} onChooseSummary={openSummary} reveal={reveal}
       onRetryTurn={snapshot.groupChat ? retryChatTurn : undefined}
-      header={snapshot.groupChat ? <><div className="sys-line">{groupChatMode.label}{runMembers?.length ? ` · ${runMembers.join('、')}` : ''}</div>
+      header={<><MemoryUsage api={api.memory} roomId={snapshot.roomId} roomKind={room?.kind === 'project' ? 'project' : 'standalone'} />
+        {snapshot.groupChat ? <><div className="sys-line">{groupChatMode.label}{runMembers?.length ? ` · ${runMembers.join('、')}` : ''}</div>
         <article className="msg is-host" aria-label="主持人的第一条消息"><div className="host-label"><span>主持人</span></div><MessageImages images={snapshot.taskAttachments} /><div className="bubble">{snapshot.execution?.task}</div></article></>
         : <><div className="goal-card"><div className="label">讨论目标</div><p>{snapshot.execution?.task?.trim() || '历史任务（目标未记录）'}</p><MessageImages images={snapshot.taskAttachments} /></div>
-        <div className="sys-line">{snapshot.workflow ? workflowTemplateLabels[snapshot.workflow.templateId] : '按顺序轮流发言'}{runMembers?.length ? ` · ${runMembers.join(' → ')}` : ''}</div></>}
+        <div className="sys-line">{snapshot.workflow ? workflowTemplateLabels[snapshot.workflow.templateId] : '按顺序轮流发言'}{runMembers?.length ? ` · ${runMembers.join(' → ')}` : ''}</div></>}</>}
       footer={<RunNotices snapshot={snapshot} error={error} syncFailed={syncStatus === 'error'} onRetrySync={synchronizeHost}
         retry={{ enabled: retryEnabled, run: () => void session.repeat('retryTurn') }} resume={{ enabled: continueEnabled, run: () => void session.repeat('continueMessage') }}
         carryOn={{ enabled: resumeEnabled, run: () => void session.control('resumeRun') }}
@@ -561,7 +563,7 @@ export function App() {
     return `${stored.draft.phases.map(phase => `${phase.title}：${names(phase.participants)}`).join(' → ')} · ${limit}`;
   })() : chatting ? groupChatMode.description : `参与讨论的成员按顺序轮流发言，共 ${Math.max(3, enabledMembers?.length ?? 0)} 回合。`;
   const pageBody: Record<Exclude<Page, 'discussion' | 'settings'>, () => ReactNode> = {
-    rooms: () => room ? <RoomPage key={room.id} onEditMember={() => refreshStaleModels(settingsApi, providers)} api={api.rooms} room={room} providers={providers} readiness={readiness.rows} runs={directory.runs}
+    rooms: () => room ? <RoomPage key={room.id} onEditMember={() => refreshStaleModels(settingsApi, providers)} api={api.rooms} memory={api.memory} room={room} providers={providers} readiness={readiness.rows} runs={directory.runs}
       mode={{ value: roomMode, detail: modeDetail, onPick: pickMode, onCustomize: () => setWorkflowOpen(true) }}
       onNewDiscussion={() => newDiscussion(room.id)} onOpenRun={selectRun} onOpenSettings={() => openSettings()}
       onChanged={() => { void directory.reload(); setWorkflowVersion(version => version + 1); }}
@@ -600,7 +602,7 @@ export function App() {
         {composer}
       </> : page === 'settings' ? <>
         {(layout === 'narrow' || sidebarCollapsed) && pageTopbar('settings')}
-        <SettingsPage api={settingsApi} providers={providers} providerLoadState={providerLoadState} onProvidersChanged={() => { void reloadProviders(); void readiness.reload(); }}
+        <SettingsPage api={settingsApi} memory={api.memory} providers={providers} providerLoadState={providerLoadState} onProvidersChanged={() => { void reloadProviders(); void readiness.reload(); }}
           theme={theme} setTheme={setTheme} section={settingsSection} onSection={setSettingsSection} onConnected={createFirstRoom} rooms={api.rooms}
           onStart={made => { const target = made ?? roomId; if (target) newDiscussion(target); else goDiscussion(); }} />
       </> : page === 'rooms' ? <>

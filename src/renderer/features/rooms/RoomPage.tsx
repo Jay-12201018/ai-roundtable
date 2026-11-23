@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Archive, ArchiveRestore, CircleAlert, Ellipsis, GitBranch, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { AgentConfiguration, CreateAgentInput, ProviderReadiness, ProviderSummary, RoomConfiguration, RoomManagementApiContract, RunSummary } from '../../../shared/contracts/configuration';
+import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { PROJECT_BRIEF_MAX_CHARS, createRoomInputSchema } from '../../../shared/schemas/configuration';
 import { Avatar, Button, Field, IconButton, Modal, Pill, Switch, Tag, cx, useDismiss } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
@@ -8,6 +9,7 @@ import { delistedText, modelBlockText } from '../settings/model';
 import { groupChatMode, templates, type DiscussionMode } from '../workflows/model';
 import { MemberDialog } from './MemberDialog';
 import { agentInput as input, roleShown, roomErrorText } from './templates';
+import { ProjectMemorySection } from '../memory';
 import './rooms.css';
 
 const liveStatuses = ['running', 'pausing', 'paused', 'cancelling'];
@@ -54,7 +56,7 @@ export function memberLine(agent: AgentConfiguration, providers: readonly Provid
 export type RoomPageProps = {
   /** The member dialog shows the models: a moment a service's list may be looked at again. */
   onEditMember?: () => void;
-  api: RoomManagementApiContract; room: RoomConfiguration; providers: readonly ProviderSummary[]; readiness: readonly ProviderReadiness[] | undefined;
+  api: RoomManagementApiContract; memory?: MemoryApiContract; room: RoomConfiguration; providers: readonly ProviderSummary[]; readiness: readonly ProviderReadiness[] | undefined;
   runs: RunSummary[];
   /** D169: how this project's new discussions talk. Absent on the 常用阵容, which has no discussions. */
   mode?: { value: DiscussionMode; detail: string; onPick: (mode: DiscussionMode) => void; onCustomize: () => void };
@@ -71,7 +73,7 @@ export type RoomPageProps = {
  * 项目 (D167): one page — the project, its 项目说明, its members (order, on/off, menu), how its new discussions talk, its discussions,
  * and archive or delete. The same page with `variant="lineup"` is the 常用阵容 in 设置: members only.
  */
-export function RoomPage({ api, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember }: RoomPageProps) {
+export function RoomPage({ api, memory, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember }: RoomPageProps) {
   const lineup = variant === 'lineup';
   const [agents, setAgents] = useState<AgentConfiguration[]>(); const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -134,6 +136,8 @@ export function RoomPage({ api, room, providers, readiness, runs, mode, variant 
 
     {!lineup && <BriefSection key={room.brief} brief={room.brief} readOnly={archivedRoom} busy={busy}
       onSave={brief => act(() => api.updateRoom({ id: room.id, name: room.name, objective: room.objective, brief }), brief.trim() ? '已保存项目说明。之后每次发言都会带上它，正在进行的讨论也一样。' : '已清空项目说明。')} />}
+
+    {!lineup && memory && <ProjectMemorySection api={memory} projectRoomId={room.id} readOnly={archivedRoom} />}
 
     <section className="section" aria-labelledby="room-members"><h2 id="room-members"><span className="grow">成员</span>
       {!archivedRoom && <Button size="sm" icon={Plus} disabled={busy || !agents} onClick={() => { setError(''); setEditor('new'); }}>添加成员</Button>}</h2>
