@@ -56,8 +56,12 @@ describe('MemoryService', () => {
       const created = f.memory.create({ scope: 'global', content: '旧内容', sourceType: 'message', sourceRoomId: f.projectA, sourceMessageId: 'host-a' });
       expect(created.sourceType).toBe('message');
       expect(created.sourceMessageId).toBe('host-a');
+      expect(created.sourceContext).toEqual(expect.objectContaining({
+        discussionName: '项目 A', messageId: 'host-a', messagePreview: '项目 A 已定的事', messageCreatedAt: expect.any(String),
+      }));
       const updated = f.memory.update({ id: created.id, content: '新内容' });
       expect(updated).toMatchObject({ id: created.id, content: '新内容', sourceMessageId: 'host-a' });
+      expect(updated.sourceContext?.discussionName).toBe('项目 A');
       f.memory.delete(created.id);
       expect(f.memory.list({ scope: 'global' })).toEqual([]);
     } finally { f.database.close(); }

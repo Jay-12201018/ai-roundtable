@@ -58,6 +58,30 @@ describe('全局记忆管理', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '删除' }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith({ id: 'g1' }));
   });
+
+  it('makes manual and discussion provenance explicit', async () => {
+    const { api } = fixture({
+      list: vi.fn(async () => [
+        memory({ id: 'g1', scope: 'global', content: '回复保持简短。' }),
+        memory({ id: 'g2', scope: 'global', content: '项目采用两阶段试点。', sourceType: 'message', sourceRoomId: 'room-1', sourceMessageId: 'm1',
+          sourceContext: { discussionName: '招生试点', messageId: 'm1', messagePreview: '主持人：先做两所学校。', messageCreatedAt: '2026-11-23T12:34:00.000Z' } }),
+      ]),
+    });
+    render(<GlobalMemoryPanel api={api} />);
+    const panel = await screen.findByRole('region', { name: '全局记忆' });
+    expect(within(panel).getByText(/手动添加 · 没有讨论来源/u)).toBeTruthy();
+    expect(within(panel).getByText(/来源讨论：招生试点/u)).toBeTruthy();
+    expect(within(panel).getByText(/来源消息：主持人：先做两所学校。/u)).toBeTruthy();
+    expect(within(panel).getByText(/来源时间：/u)).toBeTruthy();
+  });
+
+  it('explains the global switch scope in its label and help text', async () => {
+    const { api } = fixture();
+    render(<GlobalMemoryPanel api={api} />);
+    const panel = await screen.findByRole('region', { name: '全局记忆' });
+    expect(within(panel).getByRole('switch', { name: '允许讨论使用记忆（全局开关）' })).toBeTruthy();
+    expect(within(panel).getByText(/关闭后所有讨论都不会带全局记忆或项目记忆/u)).toBeTruthy();
+  });
 });
 
 describe('项目记忆', () => {
@@ -66,7 +90,8 @@ describe('项目记忆', () => {
     render(<ProjectMemorySection api={api} projectRoomId="room-1" />);
     const panel = await screen.findByRole('region', { name: '项目记忆' });
     expect(within(panel).getByText('项目先做两所学校。')).toBeTruthy();
-    const toggle = within(panel).getByRole('switch', { name: '在本项目中使用关于你的记忆' });
+    expect(within(panel).getByText(/项目记忆只在当前项目的讨论中使用；全局记忆是否一起使用由下面开关决定/u)).toBeTruthy();
+    const toggle = within(panel).getByRole('switch', { name: '在本项目中使用全局记忆（项目开关）' });
     fireEvent.click(toggle);
     await waitFor(() => expect(api.setProjectUseGlobalMemory).toHaveBeenCalledWith({ projectRoomId: 'room-1', useGlobalMemory: false }));
     fireEvent.click(within(panel).getByRole('button', { name: '添加记忆' }));
@@ -74,6 +99,7 @@ describe('项目记忆', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: '记忆内容' }), { target: { value: '项目只在本地试点。' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
     await waitFor(() => expect(api.create).toHaveBeenCalledWith({ scope: 'project', projectRoomId: 'room-1', content: '项目只在本地试点。', sourceType: 'manual' }));
+    expect(within(panel).getByText(/本项目仍会使用项目记忆；其他项目不受影响/u)).toBeTruthy();
   });
 });
 
@@ -81,9 +107,11 @@ describe('讨论页记忆摘要', () => {
   it('counts the Main-selected memories and expands their contents', async () => {
     const { api } = fixture();
     render(<MemoryUsage api={api} roomId="room-1" roomKind="project" />);
-    const summary = await screen.findByText('本场使用了 2 条记忆');
+    const summary = await screen.findByRole('button', { name: /本场当前使用了 2 条记忆/u });
     expect(summary).toBeTruthy();
     fireEvent.click(summary);
+    expect(screen.getByText('全局记忆（1）')).toBeTruthy();
+    expect(screen.getByText('本项目记忆（1）')).toBeTruthy();
     expect(screen.getByText('回复保持简短。')).toBeTruthy();
     expect(screen.getByText('项目先做两所学校。')).toBeTruthy();
     expect(api.getProjectSettings).toHaveBeenCalledWith('room-1');
@@ -94,7 +122,7 @@ describe('讨论页记忆摘要', () => {
   it('shows zero when global memory is disabled', async () => {
     const { api } = fixture({ getSettings: vi.fn(async () => ({ enabled: false })) });
     render(<MemoryUsage api={api} roomId="room-1" roomKind="project" />);
-    expect(await screen.findByText('本场没有使用记忆')).toBeTruthy();
+    expect(await screen.findByText('本场当前没有使用记忆')).toBeTruthy();
     expect(api.list).not.toHaveBeenCalled();
   });
 });

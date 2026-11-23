@@ -3,6 +3,12 @@ import { idSchema, timestampSchema } from './common';
 
 export const memoryScopeSchema = z.enum(['global', 'project']);
 export const memorySourceTypeSchema = z.enum(['message', 'manual']);
+export const memorySourceContextSchema = z.object({
+  discussionName: z.string().trim().min(1),
+  messageId: idSchema,
+  messagePreview: z.string(),
+  messageCreatedAt: timestampSchema,
+}).strict();
 export const MEMORY_MAX_CHARS = 2000;
 export const MEMORY_MAX_COUNT = 128;
 
@@ -16,6 +22,7 @@ export const memorySchema = z.object({
   sourceType: memorySourceTypeSchema,
   sourceRoomId: idSchema.nullable(),
   sourceMessageId: idSchema.nullable(),
+  sourceContext: memorySourceContextSchema.optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 }).strict();

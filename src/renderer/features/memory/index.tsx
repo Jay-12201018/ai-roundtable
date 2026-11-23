@@ -9,10 +9,10 @@ import './memory.css';
 type MemoryScope = 'global' | 'project';
 
 const sourceText = (memory: Memory) => memory.sourceType === 'manual' ? '手动添加' : '来自主持人消息';
-const dateText = (value: string) => {
+const dateTimeText = (value: string) => {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric' });
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
 type ListState = { items: Memory[]; loading: boolean; failed: boolean };
@@ -109,7 +109,17 @@ function MemoryRows({ api, items, scope, projectRoomId, onChanged, disabled }: {
   return <>
     <ul className="memory-list">
       {items.map(item => <li className="memory-row" key={item.id}>
-        <div className="memory-copy"><p>{item.content}</p><small>{sourceText(item)}{item.updatedAt ? ` · ${dateText(item.updatedAt)}` : ''}</small></div>
+        <div className="memory-copy"><p>{item.content}</p>
+          <div className="memory-provenance">
+            <small>{sourceText(item)}{item.sourceType === 'manual' ? ' · 没有讨论来源' : ''}</small>
+            {item.sourceContext && <>
+              <small>来源讨论：{item.sourceContext.discussionName}</small>
+              <small>来源消息：{item.sourceContext.messagePreview}</small>
+              <small>来源时间：{dateTimeText(item.sourceContext.messageCreatedAt)}</small>
+            </>}
+            {item.updatedAt && <small>更新时间：{dateTimeText(item.updatedAt)}</small>}
+          </div>
+        </div>
         <div className="memory-actions">
           <Button size="sm" variant="quiet" disabled={disabled} icon={Pencil} aria-label={`编辑「${item.content}」`} onClick={() => setEditor(item)}>编辑</Button>
           <Button size="sm" variant="quiet" disabled={disabled} icon={Trash2} aria-label={`删除「${item.content}」`} onClick={() => setDeleting(item)}>删除</Button>
@@ -128,10 +138,10 @@ export function GlobalMemoryPanel({ api }: PanelProps) {
   const list = useMemoryList(api, useMemo(() => ({ scope: 'global' as const }), []));
   const [editor, setEditor] = useState(false);
   return <section className="section memory-panel" aria-label="全局记忆">
-    <div className="memory-panel-head"><div className="grow"><h2>关于你的记忆</h2><p className="lead">这些记忆可以用于所有项目和独立讨论。只记录你说过或认可的内容。</p></div>
+    <div className="memory-panel-head"><div className="grow"><h2>关于你的记忆</h2><p className="lead">全局记忆可以用于所有项目和独立讨论。只记录你说过或明确认可的内容。</p></div>
       <Button size="sm" icon={Plus} disabled={list.loading || setting.failed} onClick={() => setEditor(true)}>添加记忆</Button></div>
-    <div className="card memory-setting"><div className="card-row"><span className="grow"><b>在讨论中使用关于你的记忆</b><small>关闭后，记忆仍会保留，你可以随时重新打开。</small></span>
-      <Switch label="在讨论中使用关于你的记忆" checked={setting.enabled ?? false} disabled={setting.enabled === undefined || setting.failed} onChange={value => void setting.update(value)} /></div></div>
+    <div className="card memory-setting"><div className="card-row"><span className="grow"><b>允许讨论使用全局记忆</b><small>关闭后所有讨论都不会带全局记忆或项目记忆，已保存的记忆仍会保留。</small></span>
+      <Switch label="允许讨论使用记忆（全局开关）" checked={setting.enabled ?? false} disabled={setting.enabled === undefined || setting.failed} onChange={value => void setting.update(value)} /></div></div>
     {setting.failed && <p role="alert" className="field-error">记忆设置没有读出来，请稍后重试。</p>}
     {list.failed && <p role="alert" className="field-error">记忆没有读出来。<button type="button" className="link-btn" onClick={list.reload}>重试</button></p>}
     {list.loading ? <p role="status" className="muted">正在读取记忆…</p> : <div className="card"><MemoryRows api={api} items={list.items} scope="global" onChanged={list.reload} /></div>}
@@ -154,10 +164,10 @@ export function ProjectMemorySection({ api, projectRoomId, readOnly = false }: R
     catch { setFailed(true); }
   };
   return <section className="section memory-panel" aria-label="项目记忆">
-    <div className="memory-panel-head"><div className="grow"><h2>项目记忆</h2><p className="lead">这些记忆只在当前项目的讨论中使用。</p></div>
+    <div className="memory-panel-head"><div className="grow"><h2>项目记忆</h2><p className="lead">项目记忆只在当前项目的讨论中使用；全局记忆是否一起使用由下面开关决定。</p></div>
       <Button size="sm" icon={Plus} disabled={readOnly || list.loading || failed} onClick={() => setEditor(true)}>添加记忆</Button></div>
-    <div className="card memory-setting"><div className="card-row"><span className="grow"><b>使用关于你的记忆</b><small>打开后，本项目也会带入设置里保存的全局记忆。</small></span>
-      <Switch label="在本项目中使用关于你的记忆" checked={settings?.useGlobalMemory ?? false} disabled={readOnly || !settings || failed} onChange={value => void updateGlobal(value)} /></div></div>
+    <div className="card memory-setting"><div className="card-row"><span className="grow"><b>在本项目中使用全局记忆</b><small>关闭这个项目开关后，本项目仍会使用项目记忆；其他项目不受影响。全局开关关闭时，本项目也不会使用任何记忆。</small></span>
+      <Switch label="在本项目中使用全局记忆（项目开关）" checked={settings?.useGlobalMemory ?? false} disabled={readOnly || !settings || failed} onChange={value => void updateGlobal(value)} /></div></div>
     {failed && <p role="alert" className="field-error">项目记忆设置没有读出来。<button type="button" className="link-btn" onClick={() => void loadSettings()}>重试</button></p>}
     {list.failed && <p role="alert" className="field-error">项目记忆没有读出来。<button type="button" className="link-btn" onClick={list.reload}>重试</button></p>}
     {list.loading ? <p role="status" className="muted">正在读取项目记忆…</p> : <div className="card"><MemoryRows api={api} items={list.items} scope="project" projectRoomId={projectRoomId} disabled={readOnly} onChanged={list.reload} /></div>}
@@ -189,11 +199,14 @@ export function MemoryUsage({ api, roomId, roomKind }: { api: MemoryApiContract;
   useEffect(() => { void load(); }, [load]);
   if (loading) return <p className="memory-usage muted" role="status">正在读取本场记忆…</p>;
   if (failed) return <p className="memory-usage field-error" role="alert">本场记忆暂时无法读取。<button type="button" className="link-btn" onClick={() => void load()}>重试</button></p>;
-  if (!items.length) return <p className="memory-usage muted">本场没有使用记忆</p>;
+  if (!items.length) return <p className="memory-usage muted">本场当前没有使用记忆</p>;
+  const global = items.filter(item => item.scope === 'global');
+  const project = items.filter(item => item.scope === 'project');
+  const group = (label: string, values: Memory[]) => values.length ? <li key={label}><b>{label}（{values.length}）</b><ul>{values.map(item => <li key={item.id}>{item.content}</li>)}</ul></li> : null;
   return <div className={cx('memory-usage', open && 'is-open')}>
     <button type="button" className="memory-usage-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      <Brain aria-hidden size={15} />本场使用了 {items.length} 条记忆<span className="memory-usage-hint">{open ? '收起' : '展开查看'}</span>
+      <Brain aria-hidden size={15} />本场当前使用了 {items.length} 条记忆<span className="memory-usage-hint">{open ? '收起' : '展开查看'}</span>
     </button>
-    {open && <ul className="memory-usage-list">{items.map(item => <li key={item.id}>{item.content}</li>)}</ul>}
+    {open && <ul className="memory-usage-list">{group('全局记忆', global)}{group('本项目记忆', project)}</ul>}
   </div>;
 }

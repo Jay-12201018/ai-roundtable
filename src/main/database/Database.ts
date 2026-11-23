@@ -393,11 +393,25 @@ export class Database {
     this.assertInitialized();
     const scope = input.scope;
     const projectRoomId = input.projectRoomId;
-    const rows = this.db.prepare(`SELECT id,scope,project_room_id AS projectRoomId,content,source_type AS sourceType,
-      source_room_id AS sourceRoomId,source_message_id AS sourceMessageId,created_at AS createdAt,updated_at AS updatedAt
-      FROM memories WHERE (? IS NULL OR scope=?) AND (? IS NULL OR project_room_id=? )
-      ORDER BY CASE WHEN scope='global' THEN 0 ELSE 1 END,created_at,id`).all(scope ?? null, scope ?? null, projectRoomId ?? null, projectRoomId ?? null) as Array<Record<string, unknown>>;
-    return rows.map(row => ({ ...row, projectRoomId: row.projectRoomId ?? null, sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null })) as Memory[];
+    const rows = this.db.prepare(`SELECT m.id,m.scope,m.project_room_id AS projectRoomId,m.content,m.source_type AS sourceType,
+      m.source_room_id AS sourceRoomId,m.source_message_id AS sourceMessageId,m.created_at AS createdAt,m.updated_at AS updatedAt,
+      source_room.name AS sourceDiscussionName,source_message.content AS sourceMessageContent,source_message.created_at AS sourceMessageCreatedAt
+      FROM memories m
+      LEFT JOIN rooms source_room ON source_room.id=m.source_room_id
+      LEFT JOIN messages source_message ON source_message.id=m.source_message_id
+      WHERE (? IS NULL OR m.scope=?) AND (? IS NULL OR m.project_room_id=? )
+      ORDER BY CASE WHEN m.scope='global' THEN 0 ELSE 1 END,m.created_at,m.id`).all(scope ?? null, scope ?? null, projectRoomId ?? null, projectRoomId ?? null) as Array<Record<string, unknown>>;
+    return rows.map(row => {
+      const sourceContext = row.sourceMessageId === null ? undefined : {
+        discussionName: row.sourceDiscussionName,
+        messageId: row.sourceMessageId,
+        messagePreview: String(row.sourceMessageContent ?? '').slice(0, 240),
+        messageCreatedAt: row.sourceMessageCreatedAt,
+      };
+      return { id: row.id, scope: row.scope, projectRoomId: row.projectRoomId ?? null, content: row.content, sourceType: row.sourceType,
+        sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null, createdAt: row.createdAt, updatedAt: row.updatedAt,
+        ...(sourceContext ? { sourceContext } : {}) };
+    }) as Memory[];
   }
 
   insertMemory(input: Omit<Memory, 'createdAt' | 'updatedAt'>): Memory {
@@ -410,9 +424,21 @@ export class Database {
 
   getMemory(id: string): Memory | undefined {
     this.assertInitialized();
-    const row = this.db.prepare(`SELECT id,scope,project_room_id AS projectRoomId,content,source_type AS sourceType,
-      source_room_id AS sourceRoomId,source_message_id AS sourceMessageId,created_at AS createdAt,updated_at AS updatedAt FROM memories WHERE id=?`).get(id) as Record<string, unknown> | undefined;
-    return row && { ...row, projectRoomId: row.projectRoomId ?? null, sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null } as Memory;
+    const row = this.db.prepare(`SELECT m.id,m.scope,m.project_room_id AS projectRoomId,m.content,m.source_type AS sourceType,
+      m.source_room_id AS sourceRoomId,m.source_message_id AS sourceMessageId,m.created_at AS createdAt,m.updated_at AS updatedAt,
+      source_room.name AS sourceDiscussionName,source_message.content AS sourceMessageContent,source_message.created_at AS sourceMessageCreatedAt
+      FROM memories m LEFT JOIN rooms source_room ON source_room.id=m.source_room_id LEFT JOIN messages source_message ON source_message.id=m.source_message_id
+      WHERE m.id=?`).get(id) as Record<string, unknown> | undefined;
+    if (!row) return;
+    const sourceContext = row.sourceMessageId === null ? undefined : {
+      discussionName: row.sourceDiscussionName,
+      messageId: row.sourceMessageId,
+      messagePreview: String(row.sourceMessageContent ?? '').slice(0, 240),
+      messageCreatedAt: row.sourceMessageCreatedAt,
+    };
+    return { id: row.id, scope: row.scope, projectRoomId: row.projectRoomId ?? null, content: row.content, sourceType: row.sourceType,
+      sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null, createdAt: row.createdAt, updatedAt: row.updatedAt,
+      ...(sourceContext ? { sourceContext } : {}) } as Memory;
   }
 
   updateMemoryContent(id: string, content: string): Memory | undefined {

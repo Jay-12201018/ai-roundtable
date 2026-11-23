@@ -54,15 +54,15 @@ test('记忆管理: 设置、项目和讨论页都使用同一套 typed memory A
   await editor.getByRole('textbox', { name: '记忆内容' }).fill('项目只在本地试点。');
   await editor.getByRole('button', { name: '保存' }).click();
   await expect(projectMemory.getByText('项目只在本地试点。')).toBeVisible();
-  await projectMemory.getByRole('switch', { name: '在本项目中使用关于你的记忆' }).click();
+  await projectMemory.getByRole('switch', { name: '在本项目中使用全局记忆（项目开关）' }).click();
   await expect.poll(async () => (await running.api<{ useGlobalMemory: boolean }>('memory.getProjectSettings', project.id)).useGlobalMemory).toBe(false);
   await capture(running, 'project-memory');
 
   await page.locator('.sidebar .sb-new').click();
   await page.getByRole('textbox', { name: '第一条消息' }).fill('请记住这个讨论的目标');
   await page.getByRole('textbox', { name: '第一条消息' }).press('Enter');
-  await expect(page.getByText('本场使用了 1 条记忆')).toBeVisible();
-  await page.getByRole('button', { name: /本场使用了 1 条记忆/u }).click();
+  await expect(page.getByRole('button', { name: /本场当前使用了 1 条记忆/u })).toBeVisible();
+  await page.getByRole('button', { name: /本场当前使用了 1 条记忆/u }).click();
   await expect(page.getByText('主持人偏好短句。')).toBeVisible();
   await capture(running, 'discussion-memory-expanded');
   await running.expectNoNetwork();
