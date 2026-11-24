@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ArtifactApiContract, CodeExportApiContract } from '../../../shared/contracts/app';
-import type { ArtifactKind, ArtifactList, ArtifactPreview } from '../../../shared/schemas/artifact';
+import type { ArtifactKind, ArtifactList, ArtifactPreview, ProjectArtifactList } from '../../../shared/schemas/artifact';
 import { copyText } from '../../components/ui';
 import { commandErrorMessage } from '../usage';
 
@@ -70,3 +70,19 @@ export function useArtifacts(api: ArtifactApiContract | undefined, runId: string
   return { available: Boolean(api && runId), artifacts: current, loadFailed, reload: load, preview, generate, edit, getVersion, copy, save, pending, error, notice, codeExport };
 }
 export type ArtifactCommands = ReturnType<typeof useArtifacts>;
+
+/** D173: project page projection. Main decides which versions are effective and which discussion they came from. */
+export function useProjectArtifacts(api: ArtifactApiContract | undefined, projectRoomId: string | undefined, key = '') {
+  const [result, setResult] = useState<ProjectArtifactList>();
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(async () => {
+    if (!api || !projectRoomId) { setResult(undefined); return; }
+    setLoading(true);
+    try { const next = await api.listProject({ projectRoomId }); setResult(next); setFailed(false); }
+    catch { setFailed(true); }
+    finally { setLoading(false); }
+  }, [api, projectRoomId]);
+  useEffect(() => { void load(); }, [load, key]);
+  return { artifacts: result?.artifacts, loading, failed, reload: load };
+}

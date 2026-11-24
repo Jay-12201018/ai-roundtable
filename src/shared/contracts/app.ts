@@ -5,7 +5,7 @@ import type { RoomManagementApiContract, ProviderSettingsApiContract } from './c
 import type { HostCommand, HostCommandResult } from '../schemas/host';
 import type { SummaryCommandResult, SummaryConfirmInput, SummaryGenerateInput, SummaryPreview, SummaryPreviewInput } from '../schemas/summary';
 import type { ArtifactCommandResult, ArtifactEditInput, ArtifactExportInput, ArtifactExportResult, ArtifactGenerateInput, ArtifactList, ArtifactListInput,
-  ArtifactPreview, ArtifactPreviewInput, ArtifactVersionDetail, ArtifactVersionInput, CodeCandidateList } from '../schemas/artifact';
+  ArtifactPreview, ArtifactPreviewInput, ArtifactVersionDetail, ArtifactVersionInput, CodeCandidateList, ProjectArtifactList, ProjectArtifactListInput } from '../schemas/artifact';
 import type { CodeExportChooseRootInput, CodeExportChooseRootResult, CodeExportPreview, CodeExportPreviewInput, CodeExportWriteInput, CodeExportWriteResult } from '../schemas/codeExport';
 import type { UsageExportResult, UsageRange, UsageReport } from '../schemas/usage';
 import type { AddImageInput, ImageAttachment } from '../schemas/attachment';
@@ -45,6 +45,7 @@ export interface ArtifactApiContract {
   preview(input: ArtifactPreviewInput): Promise<ArtifactPreview>;
   generate(input: ArtifactGenerateInput): Promise<ArtifactCommandResult>;
   list(input: ArtifactListInput): Promise<ArtifactList>;
+  listProject(input: ProjectArtifactListInput): Promise<ProjectArtifactList>;
   getVersion(input: ArtifactVersionInput): Promise<ArtifactVersionDetail>;
   edit(input: ArtifactEditInput): Promise<ArtifactCommandResult>;
   /** Clipboard returns the text to copy; a file is saved by Main to the path the host picks (never for code). */

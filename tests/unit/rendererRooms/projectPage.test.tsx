@@ -82,6 +82,20 @@ describe('项目页 › 默认讨论方式 (D169)', () => {
   });
 });
 
+describe('项目页 › 项目成果 (D173)', () => {
+  it('shows effective results and opens the existing reader at the source discussion', () => {
+    const onOpenArtifact = vi.fn();
+    const artifact = { artifactId: 'a1', runId: 'run-a', roomId: 'r1', versionId: 'v1', kind: 'minutes' as const, versionNumber: 2, title: '登录方案', createdAt: '2026-11-24T00:00:00.000Z', sourceDiscussion: { runId: 'run-a', name: '跑腿项目', task: '讨论登录', createdAt: '2026-11-23T00:00:00.000Z' } };
+    show({}, { projectArtifacts: [artifact], onOpenArtifact });
+    const panel = section('项目成果');
+    expect(panel.textContent).toContain('登录方案');
+    expect(panel.textContent).toContain('会议纪要');
+    expect(panel.textContent).toContain('来源讨论：讨论登录');
+    fireEvent.click(within(panel).getByRole('button', { name: '登录方案' }));
+    expect(onOpenArtifact).toHaveBeenCalledWith(artifact);
+  });
+});
+
 describe('常用阵容 in 设置 is the same member list with nothing else around it (D167)', () => {
   it('shows only the members, and a member without a model is not a fault there', async () => {
     const api = roomProps().api;

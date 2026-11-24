@@ -6,6 +6,7 @@ import { imageAttachmentsSchema } from '../../shared/schemas/attachment';
 import { PROJECT_BRIEF_MAX_CHARS } from '../../shared/schemas/configuration';
 import { GROUP_CHAT_NOTE_CHARS, groupChatIntentSchema, groupChatLengthSchema, groupChatRelationValues, groupChatSpeakerSourceValues } from '../../shared/schemas/groupChat';
 import { MEMORY_MAX_COUNT, memorySchema } from '../../shared/schemas/memory';
+import { artifactReferenceSchema, MAX_ARTIFACT_REFERENCES, MAX_ARTIFACT_REFERENCE_TOTAL_CHARS } from '../../shared/schemas/artifact';
 
 const instructionSchema = z.object({ id: idSchema, content: z.string().min(1) }).strict();
 const runSchema = storedRunSchema.pick({
@@ -42,6 +43,12 @@ export const contextInputSchema = z.object({
   projectBrief: z.string().min(1).max(PROJECT_BRIEF_MAX_CHARS).optional(),
   // D174: Main-selected host memories. They are quoted background material, never model instructions.
   memories: z.array(memorySchema).max(MEMORY_MAX_COUNT).optional(),
+  /** D174: Main-selected effective project artifacts, never a Renderer-provided prompt. */
+  artifacts: z.array(artifactReferenceSchema).max(MAX_ARTIFACT_REFERENCES).optional().superRefine((items, ctx) => {
+    if (!items) return;
+    if (new Set(items.map(item => item.versionId)).size !== items.length) ctx.addIssue({ code: 'custom', message: '成果不能重复' });
+    if (items.reduce((total, item) => total + item.content.length, 0) > MAX_ARTIFACT_REFERENCE_TOTAL_CHARS) ctx.addIssue({ code: 'custom', message: '成果材料过长' });
+  }),
   // D147: the goal's images, and whether this member's model gets images at all. Without a word on it, it does not.
   taskImages: imageAttachmentsSchema.optional(), imagesVisible: z.boolean().optional(),
   // D153: this request is a group-chat reply, and what the program asks of it.
@@ -65,7 +72,7 @@ export interface ModelTokenCounter {
   countMessages(messages: readonly Readonly<ProviderMessage>[]): number | undefined;
 }
 export interface ContextSource {
-  kind: 'boundary' | 'application' | 'host' | 'agent' | 'project' | 'memory' | 'task' | 'history' | 'summary';
+  kind: 'boundary' | 'application' | 'host' | 'agent' | 'project' | 'memory' | 'artifact' | 'task' | 'history' | 'summary';
   runId: string;
   roomId: string;
   sourceId: string;

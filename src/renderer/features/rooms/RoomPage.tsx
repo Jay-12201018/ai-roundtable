@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { Archive, ArchiveRestore, CircleAlert, Ellipsis, GitBranch, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { AgentConfiguration, CreateAgentInput, ProviderReadiness, ProviderSummary, RoomConfiguration, RoomManagementApiContract, RunSummary } from '../../../shared/contracts/configuration';
 import type { MemoryApiContract } from '../../../shared/contracts/memory';
+import { artifactKindLabels, type ProjectArtifact } from '../../../shared/schemas/artifact';
 import { PROJECT_BRIEF_MAX_CHARS, createRoomInputSchema } from '../../../shared/schemas/configuration';
 import { Avatar, Button, Field, IconButton, Modal, Pill, Switch, Tag, cx, useDismiss } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
@@ -67,13 +68,17 @@ export type RoomPageProps = {
   onNewDiscussion: () => void; onOpenRun: (runId: string) => void; onOpenSettings: () => void;
   /** Members, names or archive state changed: the sidebar and discussion header reload. */
   onChanged: () => void; onDeleted: () => void;
+  /** D173: effective project results, supplied by Main through the artifact API. */
+  projectArtifacts?: readonly ProjectArtifact[]; projectArtifactsLoading?: boolean; projectArtifactsFailed?: boolean; onReloadProjectArtifacts?: () => void;
+  /** Opens the existing R14 reader at the result's source discussion/version. */
+  onOpenArtifact?: (artifact: ProjectArtifact) => void;
 };
 
 /**
  * 项目 (D167): one page — the project, its 项目说明, its members (order, on/off, menu), how its new discussions talk, its discussions,
  * and archive or delete. The same page with `variant="lineup"` is the 常用阵容 in 设置: members only.
  */
-export function RoomPage({ api, memory, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember }: RoomPageProps) {
+export function RoomPage({ api, memory, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember, projectArtifacts, projectArtifactsLoading, projectArtifactsFailed, onReloadProjectArtifacts, onOpenArtifact }: RoomPageProps) {
   const lineup = variant === 'lineup';
   const [agents, setAgents] = useState<AgentConfiguration[]>(); const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -138,6 +143,18 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
       onSave={brief => act(() => api.updateRoom({ id: room.id, name: room.name, objective: room.objective, brief }), brief.trim() ? '已保存项目说明。之后每次发言都会带上它，正在进行的讨论也一样。' : '已清空项目说明。')} />}
 
     {!lineup && memory && <ProjectMemorySection api={memory} projectRoomId={room.id} readOnly={archivedRoom} />}
+
+    {!lineup && <section className="section project-artifacts" aria-labelledby="project-artifacts"><h2 id="project-artifacts"><span className="grow">项目成果</span></h2>
+      <p className="lead">这里汇总这个项目各场讨论产生的有效成果。新讨论默认不带入，开始前可按需勾选。</p>
+      {projectArtifactsLoading && !projectArtifacts && <p role="status" className="muted small">正在读取项目成果…</p>}
+      {projectArtifactsFailed && <p role="alert" className="field-error small">项目成果没有读出来。<button type="button" className="link-btn" onClick={() => onReloadProjectArtifacts?.()}>重试</button></p>}
+      {projectArtifacts && projectArtifacts.length === 0 && <p className="muted small">这个项目还没有有效成果。</p>}
+      {projectArtifacts && projectArtifacts.length > 0 && <ul className="card project-artifact-list" aria-label="项目成果">{projectArtifacts.map(artifact => <li key={artifact.artifactId} className="card-row">
+        <div className="grow"><button type="button" className="project-artifact-link" onClick={() => onOpenArtifact?.(artifact)} disabled={!onOpenArtifact}><b>{artifact.title}</b></button>
+          <small>{artifactKindLabels[artifact.kind]} · 来源讨论：{artifact.sourceDiscussion.task || artifact.sourceDiscussion.name} · {when(artifact.createdAt)}</small></div>
+        <span className="small muted">第 {artifact.versionNumber} 版</span>
+      </li>)}</ul>}
+    </section>}
 
     <section className="section" aria-labelledby="room-members"><h2 id="room-members"><span className="grow">成员</span>
       {!archivedRoom && <Button size="sm" icon={Plus} disabled={busy || !agents} onClick={() => { setError(''); setEditor('new'); }}>添加成员</Button>}</h2>

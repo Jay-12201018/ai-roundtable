@@ -16,8 +16,8 @@ import { DiscussionTimeline, RunNotices, SummaryDialog, providerNamesFrom } from
 import { MemoryUsage } from './features/memory';
 import { HostComposer, TaskComposer, interjectionBoxFor, type RunControls } from './features/composer/Composer';
 import { RunPanel, type PanelTab } from './features/runPanel/RunPanel';
-import { ArtifactReader, ArtifactsPanel, GenerateDialog, useArtifacts } from './features/artifacts';
-import type { ArtifactKind } from '../shared/schemas/artifact';
+import { ArtifactReader, ArtifactsPanel, GenerateDialog, useArtifacts, useProjectArtifacts } from './features/artifacts';
+import type { ArtifactKind, ProjectArtifact } from '../shared/schemas/artifact';
 import { Sidebar, useRoomDirectory } from './features/shell/Sidebar';
 import { Topbar } from './features/shell/Topbar';
 import { Avatar, Button, Drawer, Pill } from './components/ui';
@@ -96,6 +96,7 @@ export function App() {
   const [modeOverride, setModeOverride] = useState<{ roomId: string; mode: DiscussionMode }>();
   // D167: a new 独立讨论 could not be made; the page says so instead of trying again on its own.
   const [landingFailed, setLandingFailed] = useState(false);
+  const [selectedArtifactVersionIds, setSelectedArtifactVersionIds] = useState<string[]>([]);
   const landing = useRef(false);
   const [madeRoom, setMadeRoom] = useState<RoomConfiguration>();
   const [startChecking, setStartChecking] = useState(false);
@@ -229,7 +230,7 @@ export function App() {
   };
   const pickMode = (mode: DiscussionMode) => { saveWorkflow(nextDraft({ template: mode, previous: stored.draft, previousMembers: modeMembers, members: modeMembers }).draft, mode); };
   /** Starts the discussion in `target`: Main checks the flow against the members as they are now, and says why when it no longer fits. */
-  const launch = async (target: string, task: string, mode: DiscussionMode, flow: WorkflowDraft | undefined, members: readonly WorkflowMember[]) => {
+  const launch = async (target: string, task: string, mode: DiscussionMode, flow: WorkflowDraft | undefined, members: readonly WorkflowMember[], artifactVersionIds: readonly string[] = []) => {
     let workflow: { workflowConfig: ReturnType<typeof workflowConfigFromDraft>; workflowPreviewId: string } | undefined;
     if (flow) {
       const problems = draftProblems(flow, members);
@@ -244,7 +245,7 @@ export function App() {
       if (session.store.getState().roomId !== target) return;
     }
     const groupChat = !flow && mode === 'group-chat';
-    void session.startRun(workflow, { outputTokenLimit, mode: stepMode && !groupChat ? 'step' : 'automatic', attachmentIds: taskImages.attachmentIds, groupChat })
+    void session.startRun(workflow, { outputTokenLimit, mode: stepMode && !groupChat ? 'step' : 'automatic', attachmentIds: taskImages.attachmentIds, artifactVersionIds: [...artifactVersionIds], groupChat })
       .then(() => {
         // Once the goal has become a Run, the box is empty for the next one, so a finished discussion is not restarted by accident.
         const state = session.store.getState();
@@ -270,7 +271,7 @@ export function App() {
       return;
     }
     if (flowNeedsMembers && !membersRead) return;
-    await launch(roomId, task, roomMode, stored.draft, modeMembers);
+    await launch(roomId, task, roomMode, stored.draft, modeMembers, room?.kind === 'project' ? selectedArtifactVersionIds : []);
   };
 
   const goDiscussion = useCallback(() => { setPage('discussion'); setNavOpen(false); }, []);
@@ -313,6 +314,7 @@ export function App() {
     // A room's default goal pre-fills an empty box; the host can change it before starting.
     const objective = (knownObjective ?? [...(directory.rooms ?? []), ...directory.archived].find(room => room.id === id)?.objective)?.trim();
     if (objective && (knownObjective !== undefined || !session.store.getState().draft.trim())) session.store.getState().setDraft(objective);
+    setSelectedArtifactVersionIds([]);
     setPage('discussion'); setNavOpen(false);
   };
 
@@ -338,10 +340,18 @@ export function App() {
   }, [summaryCommands]);
   // R14: artifacts of the selected Run — the generate dialog, the reader, and going back to a message it cites.
   const artifactCommands = useArtifacts(api.artifact, snapshot?.runId, snapshot?.sequence, api.codeExport);
+  const projectArtifactDirectory = useProjectArtifacts(api.artifact, room?.kind === 'project' ? room.id : undefined, directoryKey);
   const [generateTarget, setGenerateTarget] = useState<{ kind: ArtifactKind; artifactId?: string }>();
   const [readerTarget, setReaderTarget] = useState<{ artifactId: string; versionId?: string }>();
+  const [projectReaderTarget, setProjectReaderTarget] = useState<ProjectArtifact>();
   const [reveal, setReveal] = useState<{ key: string; nonce: number }>();
   useEffect(() => { setGenerateTarget(undefined); setReaderTarget(undefined); setReveal(undefined); }, [snapshot?.runId]);
+  useEffect(() => {
+    if (projectReaderTarget && snapshot?.runId === projectReaderTarget.runId) {
+      setReaderTarget({ artifactId: projectReaderTarget.artifactId, versionId: projectReaderTarget.versionId });
+      setProjectReaderTarget(undefined);
+    }
+  }, [projectReaderTarget, snapshot?.runId]);
   const generateNow = useCallback(async (kind: ArtifactKind, artifactId?: string) => {
     setPanelDrawer(false);
     try {
@@ -530,7 +540,8 @@ export function App() {
       {!roomMembers && <p>正在读取成员…</p>}
       {roomMembers && <NewDiscussionSetup api={api.rooms} roomId={roomId} members={roomMembers} draft={stored.draft} mode={roomMode} providers={providers} readiness={readiness.rows} readOnly={Boolean(room?.archivedAt)}
         reload={reloadRoomMembers} onDraft={saveWorkflow} onCustomFlow={() => setWorkflowOpen(true)} onOpenSettings={() => openSettings()} onConnectMore={() => { setConnectKeepsRoom(true); setConnectOpen(true); }}
-        onShown={() => refreshStaleModels(settingsApi, providers)} standalone={standalone} onOpenLineup={() => openSettings('lineup')} />}
+        onShown={() => refreshStaleModels(settingsApi, providers)} standalone={standalone} onOpenLineup={() => openSettings('lineup')}
+        projectArtifacts={room?.kind === 'project' ? projectArtifactDirectory.artifacts : undefined} selectedArtifactVersionIds={selectedArtifactVersionIds} onArtifactSelectionChange={setSelectedArtifactVersionIds} />}
       {recentTasks.length > 0 && <div className="suggest" aria-label="最近的讨论目标">{recentTasks.map(task => <button key={task} type="button" title={`填入：${task}`} onClick={() => session.store.getState().setDraft(task)}>{task}</button>)}</div>}
     </div></div>;
   })();
@@ -564,6 +575,8 @@ export function App() {
   })() : chatting ? groupChatMode.description : `参与讨论的成员按顺序轮流发言，共 ${Math.max(3, enabledMembers?.length ?? 0)} 回合。`;
   const pageBody: Record<Exclude<Page, 'discussion' | 'settings'>, () => ReactNode> = {
     rooms: () => room ? <RoomPage key={room.id} onEditMember={() => refreshStaleModels(settingsApi, providers)} api={api.rooms} memory={api.memory} room={room} providers={providers} readiness={readiness.rows} runs={directory.runs}
+      projectArtifacts={projectArtifactDirectory.artifacts} projectArtifactsLoading={projectArtifactDirectory.loading} projectArtifactsFailed={projectArtifactDirectory.failed} onReloadProjectArtifacts={() => void projectArtifactDirectory.reload()}
+      onOpenArtifact={artifact => { setPage('discussion'); setProjectReaderTarget(artifact); void session.selectRun(artifact.runId); }}
       mode={{ value: roomMode, detail: modeDetail, onPick: pickMode, onCustomize: () => setWorkflowOpen(true) }}
       onNewDiscussion={() => newDiscussion(room.id)} onOpenRun={selectRun} onOpenSettings={() => openSettings()}
       onChanged={() => { void directory.reload(); setWorkflowVersion(version => version + 1); }}

@@ -22,7 +22,7 @@ import type { ProviderAdapter, StreamChatInput } from '../providers/types';
 import { summaryConfirmInputSchema, summaryGenerateInputSchema, summaryPreviewInputSchema, type ContextPressure, type ContextSummary,
   type SummaryCommandResult, type SummaryConfirmInput, type SummaryGenerateInput, type SummaryPreview, type SummaryPreviewInput } from '../../shared/schemas/summary';
 import { activeSummary, buildSummaryMessages, publicSlots, revisedCoveredSlots, summaryBasis, summaryRange, type ActiveSummary, type PublicSlot } from '../context/summary';
-import { measureContext, type MemoryReader, type ModelBudget } from '../context/wirePublicContext';
+import { measureContext, type ArtifactReader, type MemoryReader, type ModelBudget } from '../context/wirePublicContext';
 import { countModelTokens } from '../context/buildPublicContext';
 import { mockModelBudget } from '../providers/mock/tokenBudget';
 import { artifactGenerateInputSchema, artifactPreviewInputSchema, MAX_ARTIFACT_ISSUES, type ArtifactCommandResult, type ArtifactGenerateInput, type ArtifactKind,
@@ -141,7 +141,7 @@ export class RunService {
     private readonly registry?: ProviderRegistry,
     /** R13B: a member's context window and token counter, for summary requests and the context-pressure hint. */
     private readonly modelBudget: (member: MemberSnapshot) => ModelBudget | undefined = member => member.modelId === 'mock' ? mockModelBudget : undefined,
-    private readonly readMemories: MemoryReader = () => []) {}
+    private readonly readMemories: MemoryReader = () => [], private readonly readArtifacts: ArtifactReader = () => []) {}
   private readonly pressureCache = new Map<string, { key: string; value?: ContextPressure }>();
   /** D150: how long a scheduling request may take before the rules take over. */
   scheduleTimeoutMs = GROUP_CHAT_SCHEDULE_TIMEOUT_MS;
@@ -185,6 +185,7 @@ export class RunService {
     input = parsed.data;
     this.assertAvailable();
     if (!this.database.getRoom(input.roomId)) throw new ContractError('not_found');
+    this.database.assertProjectArtifactVersionsForRoom(input.roomId, input.artifactVersionIds ?? []);
     const taskAttachmentIds = this.database.assertAttachmentIds(input.attachmentIds);
     let workflow: WorkflowSnapshot | undefined;
     if (input.workflowConfig) {
@@ -210,7 +211,7 @@ export class RunService {
       abortController: new AbortController(), stopRequested: false, timedOut: false, promise: Promise.resolve(), elapsedBefore: 0, executing: false };
     this.schedule(context, () => {
       this.database.insertRun({ id: runId, roomId: input.roomId, status: 'idle', workflowSnapshot: workflow ?? input.workflowSnapshot ?? {}, mode: context.mode, maxTurns: context.maxTurns, maxDurationMs: context.maxDurationMs, outputTokenLimit: context.outputTokenLimit,
-        task: input.task, membersSnapshot: members, nextTurnIndex: 0, elapsedExecutionMs: 0 }, taskAttachmentIds);
+        task: input.task, membersSnapshot: members, nextTurnIndex: 0, elapsedExecutionMs: 0 }, taskAttachmentIds, input.artifactVersionIds ?? []);
       this.setRunState(runId, { status: 'running', startedAt: new Date().toISOString() }, { status: 'running' });
       if (groupChat) this.openRound(context, input.task, undefined, runId, taskAttachmentIds.length > 0);
     });
@@ -331,7 +332,7 @@ export class RunService {
     const ratio = (pressure: ContextPressure) => pressure.level === 'over' ? Number.POSITIVE_INFINITY : pressure.usedTokens / Math.max(1, pressure.inputBudgetTokens);
     for (const member of members) {
       try {
-        const pressure = measureContext(run, member, data, this.modelBudget(member), () => memories);
+        const pressure = measureContext(run, member, data, this.modelBudget(member), () => memories, this.readArtifacts);
         if (pressure && (!fullest || ratio(pressure) > ratio(fullest))) fullest = pressure;
       } catch { /* A member whose model cannot be measured now gives no hint. */ }
     }

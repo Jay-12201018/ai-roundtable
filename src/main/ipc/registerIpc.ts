@@ -24,6 +24,7 @@ import type { Memory, MemoryCreateInput, MemoryListInput, MemorySettings, Memory
 
 /** R14: artifact reads and host writes; a file export asks Main's save dialog, owned by this window. */
 export type ArtifactIpcService = Pick<ArtifactService, 'list' | 'getVersion' | 'edit' | 'listCodeCandidates'> & {
+  listProject(input: { projectRoomId: string }): ReturnType<ArtifactService['listProject']>;
   export(window: BrowserWindow, input: ArtifactExportInput): Promise<ArtifactExportResult> };
 
 /** R15: the folder dialog belongs to this window; preview and write are the service's two narrow file operations. */
@@ -91,6 +92,7 @@ export function registerIpc(window: BrowserWindow, services: { run: RunService; 
     'artifact.preview': (input) => service.previewArtifact(input),
     'artifact.generate': (input) => service.generateArtifact(input),
     'artifact.list': (input) => artifacts ? artifacts.list(input) : unsupported(),
+    'artifact.listProject': (input) => artifacts ? artifacts.listProject(input) : unsupported(),
     'artifact.getVersion': (input) => artifacts ? artifacts.getVersion(input) : unsupported(),
     'artifact.edit': (input) => artifacts ? artifacts.edit(input) : unsupported(),
     'artifact.export': (input) => artifacts ? artifacts.export(window, input) : unsupported(),

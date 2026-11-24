@@ -8,6 +8,7 @@ import { MemberDialog, ModelOptions, modelChoice, modelOptions, modelValue } fro
 import { memberLine } from './RoomPage';
 import { agentInput, defaultModelFor, nextMemberInput, roleShown, roomErrorText } from './templates';
 import { imageSupportLabels, memberImageSupport } from '../attachments/support';
+import { artifactKindLabels, type ProjectArtifact } from '../../../shared/schemas/artifact';
 import '../attachments/images.css';
 
 export type NewDiscussionSetupProps = {
@@ -28,6 +29,8 @@ export type NewDiscussionSetupProps = {
   onShown?: () => void;
   /** D167: a 独立讨论. Its members are its own copy of the 常用阵容, so what is changed here stays in this discussion. */
   standalone?: boolean; onOpenLineup?: () => void;
+  /** D173: optional project results. An empty selection is intentional and is the default. */
+  projectArtifacts?: readonly ProjectArtifact[]; selectedArtifactVersionIds?: readonly string[]; onArtifactSelectionChange?: (ids: string[]) => void;
 };
 
 const byOrder = (members: readonly AgentConfiguration[]) => [...members].sort((a, b) => a.displayOrder - b.displayOrder);
@@ -37,7 +40,7 @@ const asWorkflowMembers = (members: readonly AgentConfiguration[]) => members.ma
  * 新讨论: how it runs, how many take part, and each one's model, right above the goal. Saved as it changes. A discussion takes
  * its members when it starts, so this applies to the next one and those after it, never to one that already ran.
  */
-export function NewDiscussionSetup({ api, roomId, members, draft, mode, providers, readiness, readOnly, reload, onDraft, onOpenSettings, onConnectMore, onCustomFlow, onShown, standalone, onOpenLineup }: NewDiscussionSetupProps) {
+export function NewDiscussionSetup({ api, roomId, members, draft, mode, providers, readiness, readOnly, reload, onDraft, onOpenSettings, onConnectMore, onCustomFlow, onShown, standalone, onOpenLineup, projectArtifacts, selectedArtifactVersionIds = [], onArtifactSelectionChange }: NewDiscussionSetupProps) {
   const [changing, setChanging] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState<Record<string, Partial<AgentInput>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -131,6 +134,15 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
           </li>;
         })}</ol>}
     </div>
+    {!standalone && projectArtifacts && <fieldset className="setup-artifacts"><legend>带入项目成果</legend>
+      <p className="small muted">只会把你勾选的有效成果作为参考材料附给每位成员，不会当作指令。默认不勾选。</p>
+      {projectArtifacts.length === 0 ? <p className="small muted">当前项目没有有效成果。</p> : <div className="setup-artifact-options">{projectArtifacts.map(artifact => <label key={artifact.versionId} className="setup-artifact-option">
+        <input type="checkbox" checked={selectedArtifactVersionIds.includes(artifact.versionId)} disabled={disabled} onChange={event => {
+          const next = new Set(selectedArtifactVersionIds); if (event.target.checked) next.add(artifact.versionId); else next.delete(artifact.versionId); onArtifactSelectionChange?.([...next]);
+        }} />
+        <span><b>{artifact.title}</b><small>{artifactKindLabels[artifact.kind]} · {artifact.sourceDiscussion.task || artifact.sourceDiscussion.name}</small></span>
+      </label>)}</div>}
+    </fieldset>}
     {error && <p className="field-error setup-message" role="alert">{error}</p>}
     {notice && <p className="small muted setup-message" role="status">{notice}</p>}
     <p className="small muted setup-foot">{standalone ? <>成员来自常用阵容，这里的改动只用于这一场。{onOpenLineup && <button type="button" className="link-btn setup-link setup-link-first" onClick={onOpenLineup}>修改常用阵容</button>}</>

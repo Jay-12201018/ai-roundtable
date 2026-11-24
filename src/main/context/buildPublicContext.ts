@@ -1,8 +1,9 @@
 import { contextInputSchema } from './types';
 import type { ContextInput, ContextReport, ContextRejection, ContextResult, ContextSource, ModelTokenCounter } from './types';
 import type { ProviderMessage } from '../providers/types';
+import { MAX_ARTIFACT_REFERENCE_TOTAL_CHARS } from '../../shared/schemas/artifact';
 import { selectHistory, type HistoryCandidate } from './selectHistory';
-import { agentBriefText, assembleDiscussion, boundaryText, contextFormatVersion, discussionRulesText, groupChatBoundaryText, groupChatBriefText, groupChatRulesText, hasRevisionNote, memoryText, projectBriefText, withImages, type TranscriptEntry } from './transcript';
+import { agentBriefText, artifactReferenceText, assembleDiscussion, boundaryText, contextFormatVersion, discussionRulesText, groupChatBoundaryText, groupChatBriefText, groupChatRulesText, hasRevisionNote, memoryText, projectBriefText, withImages, type TranscriptEntry } from './transcript';
 
 /** Main-only: accepts explicit safe projections, never a Renderer draft, database handle or SDK object. */
 export function buildPublicContext(input: ContextInput, counter?: ModelTokenCounter): ContextResult {
@@ -21,6 +22,15 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
     if (memoryIds.has(memory.id) || memory.scope === 'project' && memory.projectRoomId !== run.roomId) return { ok: false, reason: 'invalid_identity' };
     memoryIds.add(memory.id);
   }
+  const artifacts = input.artifacts ?? [];
+  const artifactIds = new Set<string>();
+  let artifactChars = 0;
+  for (const artifact of artifacts) {
+    if (artifactIds.has(artifact.versionId) || artifact.projectRoomId !== run.roomId) return { ok: false, reason: 'invalid_identity' };
+    artifactIds.add(artifact.versionId);
+    artifactChars += artifact.content.length;
+  }
+  if (artifactChars > MAX_ARTIFACT_REFERENCE_TOTAL_CHARS) return { ok: false, reason: 'invalid_identity' };
   const existing = input.snapshot.turns.find(t => t.id === current.turnId);
   const position = current.mode === 'regenerate'
     ? !!existing && existing.agentId === current.agentId && existing.turnIndex === current.turnIndex && current.turnIndex < run.nextTurnIndex
@@ -51,6 +61,7 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
   // D168: right after the rules and before anything that differs by day, stage or member, so members of one project share the longest prefix.
   if (input.projectBrief?.trim()) append({ role: 'system', content: projectBriefText(input.projectBrief.trim()) }, 'project', run.roomId);
   for (const memory of memories) append({ role: 'system', content: memoryText(memory) }, 'memory', memory.id);
+  for (const artifact of artifacts) append({ role: 'system', content: artifactReferenceText(artifact) }, 'artifact', artifact.versionId);
   for (const instruction of input.applicationInstructions) append({ role: 'system', content: instruction.content }, 'application', instruction.id);
   for (const instruction of input.hostInstructions) append({ role: 'system', content: instruction.content }, 'host', instruction.id);
   append({ role: 'system', content: chat ? groupChatBriefText(member, run.membersSnapshot) : agentBriefText(member, run.membersSnapshot) }, 'agent', member.agentId);

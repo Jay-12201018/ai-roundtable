@@ -102,8 +102,9 @@ if (!hasLock) {
       const modelBudget = (modelId: string | null, member: { providerId: string | null }) =>
         member.providerId ? providers.budget(member.providerId, modelId!) : modelId === 'mock' ? mockModelBudget : undefined;
       const readMemories = (roomId: string) => memoryService!.listForContext(roomId);
-      runService = new RunService(database, new MockProvider({ tokenDelayMs: 60 }), createPublicMessagesBuilder(modelBudget, readMemories), providers,
-        member => { try { return modelBudget(member.modelId, member); } catch { return undefined; } }, readMemories);
+      const readArtifacts = (runId: string) => database!.listDiscussionArtifacts(runId);
+      runService = new RunService(database, new MockProvider({ tokenDelayMs: 60 }), createPublicMessagesBuilder(modelBudget, readMemories, readArtifacts), providers,
+        member => { try { return modelBudget(member.modelId, member); } catch { return undefined; } }, readMemories, readArtifacts);
       usageService = new UsageService(database);
       artifactService = new ArtifactService(database, runService);
       const artifactsForExport = artifactService;
@@ -153,7 +154,7 @@ function createAppWindow(): void {
         return result.canceled || !result.filePath ? undefined : result.filePath;
       }, range),
     }, artifacts: {
-      list: input => artifacts.list(input), getVersion: input => artifacts.getVersion(input), edit: input => artifacts.edit(input),
+      list: input => artifacts.list(input), listProject: input => artifacts.listProject(input), getVersion: input => artifacts.getVersion(input), edit: input => artifacts.edit(input),
       listCodeCandidates: input => artifacts.listCodeCandidates(input),
       // R14: only the file the host picks in this dialog is written; a code candidate is never saved here (R15).
       export: (owner, input) => artifacts.export(input, async (defaultName, format) => {

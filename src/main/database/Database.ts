@@ -25,7 +25,7 @@ import { attachmentIdsSchema, imageAttachmentSchema, type ImageAttachment } from
 import { requestUsageSchema, type RequestUsage, type UsageKind } from '../../shared/schemas/usage';
 import type { StreamChatInput as StreamChatInputRecord } from '../../shared/contracts/provider';
 import { ContractError } from '../../shared/contracts/errors';
-import type { ArtifactIssue, ArtifactKind } from '../../shared/schemas/artifact';
+import { artifactContentSchemas, MAX_ARTIFACT_REFERENCE_CHARS, MAX_ARTIFACT_REFERENCE_TOTAL_CHARS, MAX_ARTIFACT_REFERENCES, type ArtifactIssue, type ArtifactKind, type ArtifactReference } from '../../shared/schemas/artifact';
 import { apiErrorSchema, errorCodeSchema, type ApiError, type ErrorCode } from '../../shared/schemas/error';
 import { roomInputSchema,roomConfigurationSchema,agentInputSchema,agentConfigurationSchema,providerInputSchema,providerConfigurationSchema,providerSummarySchema,listRoomsInputSchema,reorderAgentsInputSchema,roomMessagePageInputSchema,roomMessagePageSchema,roomRunPageInputSchema,roomRunPageSchema, compareRunPositions, createStandaloneInputSchema, standaloneDiscussionsSchema } from '../../shared/schemas/configuration';
 import type { RoomInput,RoomConfiguration,AgentInput,AgentConfiguration,ProviderInput,ProviderConfiguration,ProviderSummary,RoomMessagePageInput,RoomMessagePage,RoomRunPageInput,RoomRunPage,CreateStandaloneInput,StandaloneDiscussion } from '../../shared/contracts/configuration';
@@ -115,6 +115,8 @@ export type ArtifactVersionRecord = { id: string; artifactId: string; runId: str
 export type CodeExportFileRecord = { path: string; action: 'create' | 'overwrite' | 'none'; outcome: 'written' | 'skipped' | 'failed'; reason?: string; contentSha256: string; bytes: number };
 export type CodeExportRecord = { id: string; versionId: string; runId: string; clientRequestId: string; rootPath: string; createdAt: string; files: CodeExportFileRecord[] };
 export type ArtifactRecord = { id: string; runId: string; roomId: string; kind: ArtifactKind; clientRequestId: string; createdAt: string; versions: ArtifactVersionRecord[] };
+export type ProjectArtifactRecord = { artifactId: string; runId: string; roomId: string; versionId: string; kind: ArtifactKind; versionNumber: number; title: string; createdAt: string;
+  sourceDiscussion: { runId: string; name: string; task: string; createdAt: string } };
 type RawArtifactVersion = Omit<ArtifactVersionRecord, 'parentVersionId' | 'agentId' | 'request' | 'sources' | 'exports' | 'codeWrites'> & { parentVersionId: string | null; agentId: string | null };
 
 export type RunEventRecord = {
@@ -487,7 +489,7 @@ export class Database {
     return rows.map((row) => ({ id: row.id, roomId: row.room_id, displayName: row.display_name, roleTemplateId: row.role_template_id, displayOrder: row.display_order, systemPrompt: row.system_prompt, providerId: row.provider_id, modelId: row.model_id }));
   }
 
-  insertRun(run: Omit<Pick<RunRecord,'id'|'roomId'|'status'|'workflowSnapshot'>,'status'> & {status:string} & Partial<ExecutionMetadata>, attachmentIds: readonly string[] = []): void {
+  insertRun(run: Omit<Pick<RunRecord,'id'|'roomId'|'status'|'workflowSnapshot'>,'status'> & {status:string} & Partial<ExecutionMetadata>, attachmentIds: readonly string[] = [], artifactVersionIds: readonly string[] = []): void {
     this.assertInitialized();
     const timestamp = now();
     const value=storedRunSchema.parse({id:run.id,roomId:run.roomId,status:run.status,workflowSnapshot:run.workflowSnapshot,lastError:null,
@@ -497,6 +499,101 @@ export class Database {
     this.db.prepare('INSERT INTO workflow_runs(id,room_id,status,mode,workflow_snapshot,max_turns,max_duration_ms,output_token_limit,created_at,updated_at,task,members_snapshot,next_turn_index,elapsed_execution_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(value.id,value.roomId,value.status,value.mode,JSON.stringify(value.workflowSnapshot),value.maxTurns,value.maxDurationMs,value.outputTokenLimit,timestamp,timestamp,value.task,value.membersSnapshot===null?null:JSON.stringify(value.membersSnapshot),value.nextTurnIndex,value.elapsedExecutionMs);
     attachmentIds.forEach((id,position)=>this.db.prepare('INSERT INTO run_task_attachments(run_id,position,sha256) VALUES(?,?,?)').run(value.id,position,id));
+    this.insertDiscussionArtifactRefs(value.id, artifactVersionIds);
+  }
+
+  /** D173: validate and persist the host's selected project results in the same transaction as the new Run. */
+  assertDiscussionArtifactVersions(runId: string, versionIds: readonly string[]): void {
+    this.assertInitialized();
+    const ids = z.array(idSchema).max(MAX_ARTIFACT_REFERENCES).parse(versionIds);
+    if (new Set(ids).size !== ids.length) throw new ContractError('invalid_input');
+    const run = this.getRun(runId);
+    if (!run) {
+      if (ids.length) throw new ContractError('invalid_input');
+      return;
+    }
+    this.assertProjectArtifactVersionsForRoom(run.roomId, ids);
+  }
+
+  assertProjectArtifactVersionsForRoom(projectRoomId: string, versionIds: readonly string[]): void {
+    this.assertInitialized();
+    const ids = z.array(idSchema).max(MAX_ARTIFACT_REFERENCES).parse(versionIds);
+    if (new Set(ids).size !== ids.length) throw new ContractError('invalid_input');
+    const room = this.getRoomConfiguration(projectRoomId);
+    if (room?.kind !== 'project') {
+      if (ids.length) throw new ContractError('invalid_input');
+      return;
+    }
+    if (!ids.length) return;
+    const rows = this.db.prepare(`SELECT v.id AS versionId,a.kind,v.content_json AS contentJson FROM artifact_versions v JOIN artifacts a ON a.id=v.artifact_id
+      WHERE v.validation='valid' AND a.room_id=? AND v.id IN (${ids.map(() => '?').join(',')})`).all(projectRoomId, ...ids) as Array<{ versionId: string; kind: ArtifactKind; contentJson: string }>;
+    if (rows.length !== ids.length) throw new ContractError('invalid_input');
+    let total = 0;
+    for (const row of rows) {
+      const parsed = artifactContentSchemas[row.kind].safeParse(JSON.parse(row.contentJson) as unknown);
+      if (!parsed.success) throw new ContractError('invalid_input');
+      const content = JSON.stringify(parsed.data, null, 2);
+      total += content.length;
+      if (content.length > MAX_ARTIFACT_REFERENCE_CHARS || total > MAX_ARTIFACT_REFERENCE_TOTAL_CHARS) throw new ContractError('invalid_input');
+    }
+  }
+
+  insertDiscussionArtifactRefs(runId: string, versionIds: readonly string[]): void {
+    this.assertDiscussionArtifactVersions(runId, versionIds);
+    if (!versionIds.length) return;
+    const run = this.getRun(runId)!;
+    const insert = this.db.prepare('INSERT INTO discussion_artifact_refs(run_id,project_room_id,artifact_version_id,created_at) VALUES(?,?,?,?)');
+    const timestamp = now();
+    versionIds.forEach(versionId => insert.run(runId, run.roomId, versionId, timestamp));
+  }
+
+  /** D173: one current valid version per artifact, across every discussion in the project. */
+  listProjectArtifacts(projectRoomId: string): ProjectArtifactRecord[] {
+    this.assertInitialized();
+    const room = this.getRoomConfiguration(projectRoomId);
+    if (!room || room.kind !== 'project') throw new ContractError('invalid_input');
+    const rows = this.db.prepare(`SELECT a.id AS artifactId,a.run_id AS runId,a.room_id AS roomId,v.id AS versionId,
+        a.kind,v.version_number AS versionNumber,v.content_json AS contentJson,v.created_at AS createdAt,
+        source.id AS sourceRunId,source.task AS sourceTask,source.created_at AS sourceCreatedAt,sourceRoom.name AS sourceName
+      FROM artifacts a JOIN artifact_versions v ON v.artifact_id=a.id
+      JOIN workflow_runs source ON source.id=a.run_id JOIN rooms sourceRoom ON sourceRoom.id=source.room_id
+      WHERE a.room_id=? AND v.validation='valid'
+        AND v.version_number=(SELECT MAX(latest.version_number) FROM artifact_versions latest WHERE latest.artifact_id=a.id AND latest.validation='valid')
+      ORDER BY v.created_at DESC,v.id DESC`).all(projectRoomId) as Array<{ artifactId: string; runId: string; roomId: string; versionId: string; kind: ArtifactKind; versionNumber: number; contentJson: string; createdAt: string; sourceRunId: string; sourceTask: string | null; sourceCreatedAt: string; sourceName: string }>;
+    return rows.flatMap(row => {
+      const schema = artifactContentSchemas[row.kind];
+      const parsed = schema.safeParse(JSON.parse(row.contentJson) as unknown);
+      if (!parsed.success) return [];
+      const title = parsed.data.title;
+      return [{ artifactId: row.artifactId, runId: row.runId, roomId: row.roomId, versionId: row.versionId, kind: row.kind,
+        versionNumber: row.versionNumber, title, createdAt: row.createdAt,
+        sourceDiscussion: { runId: row.sourceRunId, name: row.sourceName, task: row.sourceTask ?? '', createdAt: row.sourceCreatedAt } }];
+    });
+  }
+
+  /** D174: read the references Main stored for this Run. The caller never supplies content or provenance. */
+  listDiscussionArtifacts(runId: string): ArtifactReference[] {
+    this.assertInitialized();
+    const run = this.getRun(runId);
+    if (!run) throw new ContractError('not_found');
+    const rows = this.db.prepare(`SELECT a.id AS artifactId,v.id AS versionId,a.kind,v.content_json AS contentJson,
+        a.room_id AS projectRoomId,source.id AS sourceRunId,sourceRoom.name AS sourceName,source.created_at AS sourceCreatedAt
+      FROM discussion_artifact_refs ref JOIN artifact_versions v ON v.id=ref.artifact_version_id
+      JOIN artifacts a ON a.id=v.artifact_id JOIN workflow_runs source ON source.id=a.run_id JOIN rooms sourceRoom ON sourceRoom.id=source.room_id
+      WHERE ref.run_id=? AND ref.project_room_id=? AND v.validation='valid' ORDER BY ref.created_at,ref.artifact_version_id`).all(runId, run.roomId) as Array<{ artifactId: string; versionId: string; kind: ArtifactKind; contentJson: string; projectRoomId: string; sourceRunId: string; sourceName: string; sourceCreatedAt: string }>;
+    const references: ArtifactReference[] = [];
+    let total = 0;
+    for (const row of rows) {
+      const schema = artifactContentSchemas[row.kind];
+      const parsed = schema.safeParse(JSON.parse(row.contentJson) as unknown);
+      if (!parsed.success) throw new ContractError('invalid_state');
+      const content = JSON.stringify(parsed.data, null, 2);
+      total += content.length;
+      if (content.length > MAX_ARTIFACT_REFERENCE_CHARS || total > MAX_ARTIFACT_REFERENCE_TOTAL_CHARS) throw new ContractError('invalid_input');
+      references.push({ artifactId: row.artifactId, versionId: row.versionId, kind: row.kind, title: parsed.data.title,
+        projectRoomId: row.projectRoomId, sourceRunId: row.sourceRunId, sourceDiscussion: row.sourceName, sourceCreatedAt: row.sourceCreatedAt, content });
+    }
+    return references;
   }
 
   // D147: images. The bytes are in AttachmentStore's files; this is what they are and who uses them.

@@ -19,7 +19,7 @@ const member = (id: string, displayName: string, role: string, order: number, ex
 const starters = () => [member('a', '起草者', '起草', 0), member('b', '审查者', '审查', 1), member('c', '综合者', '综合', 2)];
 
 /** The page with a room that really changes: what is written is what the next read returns. */
-function Room({ initial, initialDraft, initialMode = 'free-chat', fail, spy, providers, rows, onDraft }: { initial: AgentConfiguration[]; initialDraft?: WorkflowDraft; initialMode?: DiscussionMode; fail?: () => boolean; spy: { update: (input: unknown) => void; create: (input: unknown) => void }; providers?: ProviderSummary[]; rows?: ProviderReadiness[]; onDraft?: NewDiscussionSetupProps['onDraft'] }) {
+function Room({ initial, initialDraft, initialMode = 'free-chat', fail, spy, providers, rows, onDraft, projectArtifacts, onArtifactSelectionChange }: { initial: AgentConfiguration[]; initialDraft?: WorkflowDraft; initialMode?: DiscussionMode; fail?: () => boolean; spy: { update: (input: unknown) => void; create: (input: unknown) => void }; providers?: ProviderSummary[]; rows?: ProviderReadiness[]; onDraft?: NewDiscussionSetupProps['onDraft']; projectArtifacts?: NewDiscussionSetupProps['projectArtifacts']; onArtifactSelectionChange?: NewDiscussionSetupProps['onArtifactSelectionChange'] }) {
   const [members, setMembers] = useState(initial); const [draft, setDraft] = useState(initialDraft); const [discussionMode, setMode] = useState<DiscussionMode>(initialMode);
   const store = { current: members };
   const api: NewDiscussionSetupProps['api'] = {
@@ -27,7 +27,8 @@ function Room({ initial, initialDraft, initialMode = 'free-chat', fail, spy, pro
     createAgent: async (input: CreateAgentInput) => { spy.create(input); const made = { ...input, id: `new-${store.current.length}`, archivedAt: null, createdAt: at, updatedAt: at } as AgentConfiguration; store.current = [...store.current, made]; setMembers(store.current); return made; },
   };
   return <NewDiscussionSetup api={api} roomId="r" members={members} draft={draft} mode={discussionMode} providers={providers ?? [ds, km]} readiness={rows ?? readiness} reload={async () => store.current}
-    onDraft={(value, next) => { setDraft(value ?? undefined); setMode(next); onDraft?.(value, next); return true; }} onOpenSettings={vi.fn()} onConnectMore={vi.fn()} onCustomFlow={vi.fn()} />;
+    onDraft={(value, next) => { setDraft(value ?? undefined); setMode(next); onDraft?.(value, next); return true; }} onOpenSettings={vi.fn()} onConnectMore={vi.fn()} onCustomFlow={vi.fn()}
+    projectArtifacts={projectArtifacts} onArtifactSelectionChange={onArtifactSelectionChange} />;
 }
 function show(props: Partial<Parameters<typeof Room>[0]> = {}) {
   const spy = { update: vi.fn(), create: vi.fn() };
@@ -48,6 +49,15 @@ describe('新讨论 › 三步', () => {
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getByRole('button', { name: '编辑「审查者」' })).toBeTruthy();
     expect(document.body.textContent).toContain('每位成员可以用不同的模型。这里改的是项目的成员和默认讨论方式，对这场和之后的讨论生效，已有讨论不变。');
+  });
+
+  it('leaves project results unchecked by default and reports only explicit selections', () => {
+    const onSelection = vi.fn();
+    show({ projectArtifacts: [{ artifactId: 'a1', runId: 'run-a', roomId: 'r', versionId: 'v1', kind: 'minutes', versionNumber: 1, title: '会议纪要', createdAt: at, sourceDiscussion: { runId: 'run-a', name: '项目', task: '上场讨论', createdAt: at } }], onArtifactSelectionChange: onSelection });
+    const checkbox = screen.getByRole('checkbox', { name: /会议纪要/u }) as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    fireEvent.click(checkbox);
+    expect(onSelection).toHaveBeenCalledWith(['v1']);
   });
   it('fewer members steps the last out and keeps its settings; coming back restores them', async () => {
     const spy = show({ initial: [...starters().slice(0, 2), member('c', '综合者', '综合', 2, { modelId: 'deepseek-v4-pro', systemPrompt: '我的设定' })] });

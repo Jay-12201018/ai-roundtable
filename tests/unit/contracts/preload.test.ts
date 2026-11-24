@@ -26,7 +26,7 @@ describe('restricted Preload contract', () => {
     expect(Object.keys(fixture.api!.summary)).toEqual(['preview', 'generate', 'confirm', 'revoke']);
     expect(Object.keys(fixture.api!.usage)).toEqual(['getReport', 'exportCsv']);
     // R14: typed artifact commands only; a file export goes through Main's save dialog, never a path from the page.
-    expect(Object.keys(fixture.api!.artifact!)).toEqual(['preview', 'generate', 'list', 'getVersion', 'edit', 'export', 'listCodeCandidates']);
+    expect(Object.keys(fixture.api!.artifact!)).toEqual(['preview', 'generate', 'list', 'listProject', 'getVersion', 'edit', 'export', 'listCodeCandidates']);
     // R15: a folder reference from Main's dialog, a read-only preview and a write of ticked files; never a path from the page.
     expect(Object.keys(fixture.api!.codeExport!)).toEqual(['chooseRoot', 'preview', 'write']);
     expect(Object.keys(fixture.api!.memory!)).toEqual(['getSettings', 'setEnabled', 'getProjectSettings', 'setProjectUseGlobalMemory', 'list', 'create', 'update', 'delete']);

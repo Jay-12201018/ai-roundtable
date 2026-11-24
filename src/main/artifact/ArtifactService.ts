@@ -3,9 +3,9 @@ import { writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { Database } from '../database/Database';
 import { ContractError } from '../../shared/contracts/errors';
-import { artifactEditInputSchema, artifactExportInputSchema, artifactListInputSchema, artifactVersionInputSchema, artifactKindLabels,
+import { artifactEditInputSchema, artifactExportInputSchema, artifactListInputSchema, artifactVersionInputSchema, artifactKindLabels, projectArtifactListInputSchema, projectArtifactListSchema,
   type ArtifactCommandResult, type ArtifactEditInput, type ArtifactExportInput, type ArtifactExportResult, type ArtifactList, type ArtifactListInput,
-  type ArtifactVersionDetail, type ArtifactVersionInput, type CodeCandidateList, type CodeContent } from '../../shared/schemas/artifact';
+  type ArtifactVersionDetail, type ArtifactVersionInput, type CodeCandidateList, type CodeContent, type ProjectArtifactList } from '../../shared/schemas/artifact';
 import { parseArtifact } from '../../shared/schemas/artifactParse';
 import { affectedNumbers, artifactView, contentOf, isEffective, lastExportAt, rebasedSources, represented, sourceViews, versionView } from './view';
 import { jsonExport, markdownExport, type ExportMeta } from './exportText';
@@ -35,6 +35,11 @@ export class ArtifactService {
     this.requireRun(runId);
     const snapshot = this.database.readRunSnapshot(runId);
     return { runId, artifacts: this.database.listArtifacts(runId).map(artifact => artifactView(artifact, snapshot)) };
+  }
+
+  listProject(input: { projectRoomId: string }): ProjectArtifactList {
+    const { projectRoomId } = parse(projectArtifactListInputSchema, input);
+    return projectArtifactListSchema.parse({ projectRoomId, artifacts: this.database.listProjectArtifacts(projectRoomId) });
   }
 
   getVersion(input: ArtifactVersionInput): ArtifactVersionDetail {

@@ -49,6 +49,7 @@ const api: RoundtableApiContract = {
     preview: (input) => invoke('artifact.preview', input),
     generate: (input) => invoke('artifact.generate', input),
     list: (input) => invoke('artifact.list', input),
+    listProject: (input) => invoke('artifact.listProject', input),
     getVersion: (input) => invoke('artifact.getVersion', input),
     edit: (input) => invoke('artifact.edit', input),
     export: (input) => invoke('artifact.export', input),

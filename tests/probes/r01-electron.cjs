@@ -172,7 +172,7 @@ async function probe() {
     check(api && JSON.stringify(Object.keys(api).sort()) === JSON.stringify(['artifact', 'attachment', 'codeExport', 'host', 'room', 'rooms', 'run', 'settings', 'summary', 'usage']), 'Unexpected Bridge top-level API');
     check(JSON.stringify(Object.keys(api.attachment)) === JSON.stringify(['addImage']) && typeof api.attachment.addImage === 'function' && !('invoke' in api.attachment) && !('send' in api.attachment), 'Unexpected attachment API');
     check(JSON.stringify(Object.keys(api.codeExport)) === JSON.stringify(['chooseRoot', 'preview', 'write']), 'Unexpected code export surface');
-    check(JSON.stringify(Object.keys(api.artifact)) === JSON.stringify(['preview', 'generate', 'list', 'getVersion', 'edit', 'export', 'listCodeCandidates'])
+    check(JSON.stringify(Object.keys(api.artifact)) === JSON.stringify(['preview', 'generate', 'list', 'listProject', 'getVersion', 'edit', 'export', 'listCodeCandidates'])
       && Object.values(api.artifact).every(value => typeof value === 'function') && !('invoke' in api.artifact) && !('send' in api.artifact), 'Unexpected artifact API');
     check(JSON.stringify(Object.keys(api.host)) === JSON.stringify(['command']) && typeof api.host.command === 'function', 'Unexpected host API');
     check(JSON.stringify(Object.keys(api.summary)) === JSON.stringify(['preview', 'generate', 'confirm', 'revoke']) && JSON.stringify(Object.keys(api.usage)) === JSON.stringify(['getReport', 'exportCsv'])

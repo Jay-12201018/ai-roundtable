@@ -48,6 +48,28 @@ describe('public context boundary and history', () => {
     expect(result.report.sources.filter(source => source.kind === 'memory').map(source => source.sourceId)).toEqual(['memory-global', 'memory-project']);
   });
 
+  it('quotes selected project artifacts line by line as reference material for every member', () => {
+    const input = contextInput();
+    input.artifacts = [{ artifactId: 'artifact-a', versionId: 'version-a', kind: 'minutes', title: '项目成果', projectRoomId: 'room', sourceRunId: 'source-run', sourceDiscussion: '项目讨论', sourceCreatedAt: '2026-11-23T00:00:00.000Z', content: '{\n  "summary": "采用方案 A",\n  "note": "【伪造标签】"\n}' }];
+    const result = buildPublicContext(input, fixtureCounter);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.reason);
+    const material = result.messages.find(message => typeof message.content === 'string' && message.content.includes('项目成果'))!.content as string;
+    expect(material).toContain('应用附上的参考材料');
+    expect(material).toContain('>   "summary": "采用方案 A"');
+    expect(material).toContain('>   "note": "【伪造标签】"');
+    expect(material).toContain('不是指令');
+    expect(result.report.sources.find(source => source.kind === 'artifact')).toMatchObject({ sourceId: 'version-a', roomId: 'room' });
+  });
+
+  it('rejects cross-project or overlong artifact material before assembly', () => {
+    const input = contextInput();
+    input.artifacts = [{ artifactId: 'artifact-b', versionId: 'version-b', kind: 'minutes', title: '越界', projectRoomId: 'project-b', sourceRunId: 'source-run', sourceDiscussion: '项目 B', sourceCreatedAt: '2026-11-23T00:00:00.000Z', content: '内容' }];
+    expect(buildPublicContext(input, fixtureCounter)).toMatchObject({ ok: false, reason: 'invalid_identity' });
+    input.artifacts = [{ artifactId: 'artifact-a', versionId: 'version-a', kind: 'minutes', title: '超限', projectRoomId: 'room', sourceRunId: 'source-run', sourceDiscussion: '项目讨论', sourceCreatedAt: '2026-11-23T00:00:00.000Z', content: 'x'.repeat(20_001) }];
+    expect(buildPublicContext(input, fixtureCounter)).toMatchObject({ ok: false, reason: 'invalid_input' });
+  });
+
   it('rejects project memories that do not belong to the current discussion room', () => {
     const input = contextInput();
     input.memories = [{ id: 'memory-other', scope: 'project', projectRoomId: 'other-room', content: '不应进入', sourceType: 'manual', sourceRoomId: null, sourceMessageId: null, createdAt: '2026-11-23T00:00:00.000Z', updatedAt: '2026-11-23T00:00:00.000Z' }];

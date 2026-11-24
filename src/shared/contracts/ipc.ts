@@ -11,7 +11,7 @@ import { hostCommandResultSchema, hostCommandSchema } from '../schemas/host';
 import { summaryCommandResultSchema, summaryConfirmInputSchema, summaryGenerateInputSchema, summaryPreviewInputSchema, summaryPreviewSchema } from '../schemas/summary';
 import { usageExportResultSchema, usageReportInputSchema, usageReportSchema } from '../schemas/usage';
 import { artifactCommandResultSchema, artifactEditInputSchema, artifactExportInputSchema, artifactExportResultSchema, artifactGenerateInputSchema,
-  artifactListInputSchema, artifactListSchema, artifactPreviewInputSchema, artifactPreviewSchema, artifactVersionDetailSchema, artifactVersionInputSchema, codeCandidateListSchema } from '../schemas/artifact';
+  artifactListInputSchema, artifactListSchema, artifactPreviewInputSchema, artifactPreviewSchema, artifactVersionDetailSchema, artifactVersionInputSchema, codeCandidateListSchema, projectArtifactListInputSchema, projectArtifactListSchema } from '../schemas/artifact';
 import { codeExportChooseRootInputSchema, codeExportChooseRootResultSchema, codeExportPreviewInputSchema, codeExportPreviewSchema, codeExportWriteInputSchema,
   codeExportWriteResultSchema } from '../schemas/codeExport';
 import { continuationPreviewInputSchema, continuationPreviewSchema, continueDiscussionInputSchema, continueDiscussionResultSchema } from '../schemas/continuation';
@@ -52,6 +52,7 @@ export const ipcContracts = {
   'artifact.preview': { input: artifactPreviewInputSchema, output: artifactPreviewSchema },
   'artifact.generate': { input: artifactGenerateInputSchema, output: artifactCommandResultSchema },
   'artifact.list': { input: artifactListInputSchema, output: artifactListSchema },
+  'artifact.listProject': { input: projectArtifactListInputSchema, output: projectArtifactListSchema },
   'artifact.getVersion': { input: artifactVersionInputSchema, output: artifactVersionDetailSchema },
   'artifact.edit': { input: artifactEditInputSchema, output: artifactCommandResultSchema },
   'artifact.export': { input: artifactExportInputSchema, output: artifactExportResultSchema },
@@ -151,7 +152,8 @@ export function parseIpcOutput<C extends IpcChannel>(channel: C, input: IpcInput
       && (channel !== 'artifact.export' || result.versionId === request.versionId)
       && (channel !== 'artifact.preview' || result.kind === request.kind)
       && (channel !== 'artifact.generate' || request.artifactId === undefined || result.artifactId === request.artifactId)
-      && (result.artifacts ?? result.candidates ?? []).every(item => item.runId === request.runId);
+      && (channel !== 'artifact.listProject' || (result as { projectRoomId?: string }).projectRoomId === (request as { projectRoomId?: string }).projectRoomId)
+      && (channel === 'artifact.listProject' || (result.artifacts ?? result.candidates ?? []).every(item => item.runId === request.runId));
   }
   if (channel.startsWith('codeExport.')) {
     const request = input as { runId: string; versionId?: string; rootId?: string; previewId?: string; files?: Array<{ path: string }> };

@@ -158,7 +158,7 @@ async function main() {
     check(JSON.stringify(Object.keys(api).sort()) === JSON.stringify(['artifact','attachment','codeExport','host','room','rooms','run','settings','summary','usage']), 'Unexpected Bridge groups');
     check(JSON.stringify(Object.keys(api.attachment)) === JSON.stringify(['addImage']) && typeof api.attachment.addImage === 'function', 'Unexpected attachment surface');
     check(JSON.stringify(Object.keys(api.codeExport)) === JSON.stringify(['chooseRoot','preview','write']), 'Unexpected code export surface');
-    check(JSON.stringify(Object.keys(api.artifact)) === JSON.stringify(['preview','generate','list','getVersion','edit','export','listCodeCandidates']), 'Unexpected artifact surface');
+    check(JSON.stringify(Object.keys(api.artifact)) === JSON.stringify(['preview','generate','list','listProject','getVersion','edit','export','listCodeCandidates']), 'Unexpected artifact surface');
     check(JSON.stringify(Object.keys(api.summary)) === JSON.stringify(['preview','generate','confirm','revoke']) && JSON.stringify(Object.keys(api.usage)) === JSON.stringify(['getReport','exportCsv']), 'Unexpected summary/usage surface');
     check(JSON.stringify(Object.keys(api.host)) === JSON.stringify(['command']) && typeof api.host.command === 'function', 'Unexpected host surface');
     const rooms = ['archiveAgent','archiveRoom','createAgent','createRoom','createStandalone','deleteAgent','deleteRoom','getAgentConfiguration','getLineup','getRoomConfiguration','listAgentConfigurations','listRoomMessages','listRoomRuns','listRooms','listStandalone','reorderAgents','updateAgent','updateRoom'];

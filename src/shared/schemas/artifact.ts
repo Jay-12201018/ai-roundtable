@@ -170,6 +170,26 @@ export const artifactSummarySchema = z.object({
 export const artifactListInputSchema = z.object({ runId: idSchema }).strict();
 export const artifactListSchema = z.object({ runId: idSchema, artifacts: z.array(artifactSummarySchema).max(256) }).strict();
 
+/** D173: the project page shows one latest valid version per artifact, across all discussions in that project. */
+export const projectArtifactListInputSchema = z.object({ projectRoomId: idSchema }).strict();
+export const projectArtifactSchema = z.object({
+  artifactId: idSchema, runId: idSchema, roomId: idSchema, versionId: idSchema, kind: artifactKindSchema,
+  versionNumber: position, title: z.string().min(1).max(200), createdAt: timestampSchema,
+  sourceDiscussion: z.object({ runId: idSchema, name: z.string().min(1).max(400), task: z.string().max(4000), createdAt: timestampSchema }).strict(),
+}).strict();
+export const projectArtifactListSchema = z.object({ projectRoomId: idSchema, artifacts: z.array(projectArtifactSchema).max(256) }).strict();
+
+/** D173/D174: Main's bounded, validated material for a discussion opened inside a project. */
+export const MAX_ARTIFACT_REFERENCE_CHARS = 20_000;
+export const MAX_ARTIFACT_REFERENCE_TOTAL_CHARS = 120_000;
+export const MAX_ARTIFACT_REFERENCES = 32;
+export const artifactReferenceSchema = z.object({
+  artifactId: idSchema, versionId: idSchema, kind: artifactKindSchema, title: z.string().min(1).max(200),
+  projectRoomId: idSchema, sourceRunId: idSchema, sourceDiscussion: z.string().min(1).max(400), sourceCreatedAt: timestampSchema,
+  content: z.string().min(1).max(MAX_ARTIFACT_REFERENCE_CHARS),
+}).strict();
+export type ArtifactReference = z.infer<typeof artifactReferenceSchema>;
+
 export const artifactVersionInputSchema = z.object({ runId: idSchema, versionId: idSchema }).strict();
 export const MAX_ARTIFACT_OUTPUT_CHARS = 1_000_000;
 /** One version in full: the raw output exactly as received (or written) and, when valid, the parsed content. */
@@ -227,6 +247,9 @@ export type ArtifactVersion = z.infer<typeof artifactVersionSchema>;
 export type ArtifactSummary = z.infer<typeof artifactSummarySchema>;
 export type ArtifactList = z.infer<typeof artifactListSchema>;
 export type ArtifactListInput = z.infer<typeof artifactListInputSchema>;
+export type ProjectArtifactListInput = z.infer<typeof projectArtifactListInputSchema>;
+export type ProjectArtifact = z.infer<typeof projectArtifactSchema>;
+export type ProjectArtifactList = z.infer<typeof projectArtifactListSchema>;
 export type ArtifactVersionInput = z.infer<typeof artifactVersionInputSchema>;
 export type ArtifactVersionDetail = z.infer<typeof artifactVersionDetailSchema>;
 export type ArtifactPreviewInput = z.infer<typeof artifactPreviewInputSchema>;

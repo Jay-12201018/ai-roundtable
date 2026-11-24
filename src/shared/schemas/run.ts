@@ -11,6 +11,7 @@ import { contextPressureSchema, contextSummarySchema, summaryRequestStatusValues
 import { runContinuationSchema } from './continuation';
 import { attachmentIdsSchema, imageAttachmentsSchema } from './attachment';
 import { groupChatStateSchema, groupChatRoundStateValues } from './groupChat';
+import { MAX_ARTIFACT_REFERENCES } from './artifact';
 
 /**
  * D103, D134: the default single-output limit. Current models spend reasoning tokens out of this same limit, so the
@@ -19,6 +20,8 @@ import { groupChatStateSchema, groupChatRoundStateValues } from './groupChat';
 export const DEFAULT_OUTPUT_TOKEN_LIMIT = 8192;
 export const startRunInputSchema = z.object({
   roomId: idSchema, task: z.string().trim().min(1), attachmentIds: attachmentIdsSchema.optional(), workflowSnapshot: workflowSnapshotSchema.optional(), workflowConfig: workflowConfigSchema.optional(), workflowPreviewId: idSchema.optional(),
+  /** D173: Main validates these effective project artifact versions against the new Run's project. */
+  artifactVersionIds: z.array(idSchema).max(MAX_ARTIFACT_REFERENCES).optional().superRefine((ids, ctx) => { if (ids && new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: '成果不能重复选择' }); }),
   mode: z.enum(['automatic', 'step']).optional(),
   maxTurns: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   maxDurationMs: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
