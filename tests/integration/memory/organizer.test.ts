@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Database } from '../../../src/main/database/Database';
 import { MemoryOrganizer } from '../../../src/main/memory/MemoryOrganizer';
 import { MemoryService } from '../../../src/main/memory/MemoryService';
+import { validateDatabase } from '../../../src/main/database/recovery/validateDatabase';
 
 describe('MemoryOrganizer', () => {
   it('keeps only host-approved sources and records memory usage', async () => {
@@ -16,8 +17,9 @@ describe('MemoryOrganizer', () => {
       const adapter = { streamChat: async function* () { yield { type: 'start', requestId: 'x' }; yield { type: 'text_delta', requestId: 'x', text: JSON.stringify({ candidates: [{ action: 'create', sourceMessageId: 'member-a', scope: 'project', content: '不应保存' }, { action: 'create', sourceMessageId: 'member-b', scope: 'project', content: '应保存' }] }) }; yield { type: 'finish', requestId: 'x', reason: 'stop' }; yield { type: 'usage', requestId: 'x', inputTokens: 1, outputTokens: 1 }; } };
       const registry = { scheduleCandidates: () => [{ providerId: 'provider', modelId: 'fast' }], checkGeneration: () => {}, getAdapter: () => adapter } as never;
       await new MemoryOrganizer(db, registry).organize('run');
-      expect(db.listMemories({ scope: 'project', projectRoomId: room.id }).map(item => item.content)).toEqual(['应保存']);
+      expect(db.listMemories({ scope: 'project', projectRoomId: room.id })).toMatchObject([{ content: '应保存', sourceMessageId: 'host' }]);
       expect(db.listAllUsage().map(row => row.usage.kind)).toEqual(['memory']);
+      expect(() => validateDatabase((db as unknown as { db: Parameters<typeof validateDatabase>[0] }).db)).not.toThrow();
     } finally { db.close(); }
   });
   it('does not organize or call a provider when memory is disabled', async () => {
@@ -30,6 +32,18 @@ describe('MemoryOrganizer', () => {
       await new MemoryOrganizer(db, registry).organize('run-disabled');
       expect(db.listAllUsage()).toEqual([]);
       expect(db.listMemories()).toEqual([]);
+    } finally { db.close(); }
+  });
+
+  it('requires the service layer to receive a host message as the persisted source', () => {
+    const db = new Database(':memory:'); db.initialize();
+    try {
+      const room = db.createRoom({ id: 'project-source', name: '项目', objective: '' });
+      const runId = 'run-source';
+      db.insertRun({ id: runId, roomId: room.id, status: 'completed', workflowSnapshot: {} });
+      db.insertMessage({ id: 'member-source', roomId: room.id, runId, senderType: 'agent', senderName: '成员', content: '成员提案' });
+      const memory = new MemoryService(db);
+      expect(() => memory.createFromApprovedMessage({ scope: 'project', projectRoomId: room.id, content: '提案', sourceType: 'message', sourceRoomId: room.id, sourceMessageId: 'member-source' })).toThrowError(expect.objectContaining({ code: 'invalid_input' }));
     } finally { db.close(); }
   });
 

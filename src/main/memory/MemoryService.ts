@@ -69,6 +69,10 @@ export class MemoryService {
   }
 
   updateWithSource(id: string, content: string, sourceRoomId: string, sourceMessageId: string): Memory {
+    const current = this.database.getMemory(id);
+    const source = this.database.getMessage(sourceMessageId);
+    if (!current || !source || source.roomId !== sourceRoomId || source.senderType !== 'user') throw new ContractError('invalid_input');
+    if (current.scope === 'project' && current.projectRoomId !== sourceRoomId) throw new ContractError('invalid_input');
     const updated = this.database.updateMemoryWithSource(id, content, sourceRoomId, sourceMessageId);
     if (!updated) throw new ContractError('not_found');
     return updated;
@@ -78,7 +82,7 @@ export class MemoryService {
     const parsed = memoryCreateInputSchema.parse({ ...input, sourceType: 'message' });
     if (parsed.scope === 'project') this.getProjectSettings(parsed.projectRoomId!);
     const source = this.database.getMessage(parsed.sourceMessageId!);
-    if (!source || source.roomId !== parsed.sourceRoomId) throw new ContractError('invalid_input');
+    if (!source || source.roomId !== parsed.sourceRoomId || source.senderType !== 'user') throw new ContractError('invalid_input');
     const existing = this.database.listMemories({ scope: parsed.scope, ...(parsed.scope === 'project' ? { projectRoomId: parsed.projectRoomId } : {}) });
     if (existing.length >= MEMORY_MAX_COUNT) throw new ContractError('invalid_input');
     return this.database.insertMemory({ id: randomUUID(), scope: parsed.scope, projectRoomId: parsed.projectRoomId ?? null, content: parsed.content,

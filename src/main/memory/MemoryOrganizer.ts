@@ -143,7 +143,8 @@ export class MemoryOrganizer {
     const room = this.database.getRoomConfiguration(roomId);
     for (const candidate of output.candidates) {
       const source = byId.get(candidate.sourceMessageId);
-      if (!source || !this.isApproved(messages, source.index)) continue;
+      const approvedSourceMessageId = source && this.approvedSourceMessageId(messages, source.index);
+      if (!source || !approvedSourceMessageId) continue;
       if (candidate.scope === 'project' && room?.kind !== 'project') continue;
       if (candidate.action === 'discard') continue;
 
@@ -151,7 +152,7 @@ export class MemoryOrganizer {
         if (candidate.action === 'update' && candidate.memoryId) {
           const old = this.database.getMemory(candidate.memoryId);
           if (!old || old.scope !== candidate.scope || old.projectRoomId !== (candidate.scope === 'project' ? roomId : null)) continue;
-          this.memory.updateWithSource(old.id, candidate.content, roomId, candidate.sourceMessageId);
+          this.memory.updateWithSource(old.id, candidate.content, roomId, approvedSourceMessageId);
           continue;
         }
 
@@ -166,7 +167,7 @@ export class MemoryOrganizer {
           content: candidate.content,
           sourceType: 'message',
           sourceRoomId: roomId,
-          sourceMessageId: candidate.sourceMessageId,
+          sourceMessageId: approvedSourceMessageId,
         });
       } catch {
         // One malformed candidate must not prevent valid candidates from being saved.
@@ -174,10 +175,10 @@ export class MemoryOrganizer {
     }
   }
 
-  private isApproved(messages: MessageRecord[], index: number): boolean {
+  private approvedSourceMessageId(messages: MessageRecord[], index: number): string | undefined {
     const source = messages[index];
-    if (source.senderType === 'user') return true;
+    if (source.senderType === 'user') return source.id;
     const nextMessage = messages[index + 1];
-    return nextMessage?.senderType === 'user' && isAcknowledgement(nextMessage.content);
+    return nextMessage?.senderType === 'user' && isAcknowledgement(nextMessage.content) ? nextMessage.id : undefined;
   }
 }

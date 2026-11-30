@@ -30,7 +30,7 @@
 
 - `node_modules/.bin/tsc --noEmit --pretty false`：退出码 0。使用独立复制依赖。
 - 自动整理专项：4 项通过，覆盖两人先后提案、主持人认可后一条入库、全局关闭、已有记忆更新、静默期重置与取消。
-- `node scripts/electron-node.cjs node_modules/vitest/vitest.mjs run tests/integration/memory/organizer.test.ts tests/integration/persistence/migrationV19.test.ts --reporter=dot`：退出码 0，2 个文件、5 项通过。覆盖 migration 18 保持原文、migration 19 升级、来源认可、用量记录、关闭计时和已有记忆更新。
+- `node scripts/electron-node.cjs node_modules/vitest/vitest.mjs run tests/integration/memory/organizer.test.ts tests/integration/persistence/migrationV19.test.ts --reporter=dot`：退出码 0，2 个文件、6 项通过。覆盖 migration 18 到 19 升级并保留旧 request_usage、来源认可、服务层主持人来源校验、memory 用量恢复校验、关闭计时和已有记忆更新。
 - 记忆与上下文专项：4 个文件、10 项通过。
 - `git diff --check`：通过。
 - 全量测试在当前沙箱中未作为通过依据。网络 loopback 测试因系统禁止监听 `127.0.0.1` 出现 `EPERM`，并有既有网络相关超时。其余失败结果已保留在临时日志中。

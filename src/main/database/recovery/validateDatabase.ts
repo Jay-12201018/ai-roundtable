@@ -304,7 +304,8 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
         LEFT JOIN summary_requests s ON u.kind='summary' AND s.request_id=u.request_id AND s.run_id=u.run_id
         LEFT JOIN artifact_requests r ON u.kind='artifact' AND r.request_id=u.request_id AND r.run_id=u.run_id
         ${version >= 16 ? "LEFT JOIN group_chat_schedule_requests g ON u.kind='schedule' AND g.request_id=u.request_id AND g.run_id=u.run_id" : ''}
-        WHERE a.request_id IS NULL AND s.request_id IS NULL AND r.request_id IS NULL${version >= 16 ? ' AND g.request_id IS NULL' : ''} LIMIT 1`, 'Invalid usage identity');
+        ${version >= 19 ? "LEFT JOIN memory_organizer_requests m ON u.kind='memory' AND m.request_id=u.request_id AND m.run_id=u.run_id AND m.agent_id=u.agent_id" : ''}
+        WHERE a.request_id IS NULL AND s.request_id IS NULL AND r.request_id IS NULL${version >= 16 ? ' AND g.request_id IS NULL' : ''}${version >= 19 ? ' AND m.request_id IS NULL' : ''} LIMIT 1`, 'Invalid usage identity');
       for (const row of db.prepare(`SELECT request_id AS requestId,agent_id AS agentId,provider_id AS providerId,model_id AS modelId,kind,state,input_tokens AS inputTokens,
         output_tokens AS outputTokens,cache_hit_tokens AS cacheHitTokens,created_at AS createdAt,updated_at AS updatedAt FROM request_usage`).iterate() as Iterable<Record<string, unknown>>) {
         if (!requestUsageSchema.safeParse(row).success) throw new Error('Invalid usage evidence');
