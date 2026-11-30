@@ -38,6 +38,11 @@ import type { GroupChatRound, GroupChatSpeaker } from '../database/Database';
 import type { GroupChatCue } from '../context/transcript';
 import type { ImageAttachment } from '../../shared/schemas/attachment';
 
+export type MemoryOrganizerHooks = {
+  schedule(runId: string): void;
+  hostMessageArrived(runId: string): void;
+};
+
 type RunContext = {
   runId: string;
   roomId: string;
@@ -141,7 +146,8 @@ export class RunService {
     private readonly registry?: ProviderRegistry,
     /** R13B: a member's context window and token counter, for summary requests and the context-pressure hint. */
     private readonly modelBudget: (member: MemberSnapshot) => ModelBudget | undefined = member => member.modelId === 'mock' ? mockModelBudget : undefined,
-    private readonly readMemories: MemoryReader = () => [], private readonly readArtifacts: ArtifactReader = () => []) {}
+    private readonly readMemories: MemoryReader = () => [], private readonly readArtifacts: ArtifactReader = () => [],
+    private readonly memoryOrganizer?: MemoryOrganizerHooks) {}
   private readonly pressureCache = new Map<string, { key: string; value?: ContextPressure }>();
   /** D150: how long a scheduling request may take before the rules take over. */
   scheduleTimeoutMs = GROUP_CHAT_SCHEDULE_TIMEOUT_MS;
@@ -1470,6 +1476,7 @@ export class RunService {
       result = record(messageId);
       this.openRound(context, input.content, messageId, messageId, input.attachments.length > 0);
       this.appendEvent(runId, 'host_updated', { actionId: result.actionId, kind: 'interject' });
+      this.database.afterCommit(() => this.memoryOrganizer?.hostMessageArrived(runId));
       if (stopping) return;
       // Each message gets the full allowance again, so a long chat is not cut off by what it has already used.
       context.maxDurationMs = this.elapsed(context) + DEFAULT_RUN_DURATION_MS;
@@ -1995,6 +2002,7 @@ export class RunService {
       this.setRunState(context.runId, { status, finishedAt: status === 'paused' ? null : new Date().toISOString(),
         currentTurnId: null, currentAgentId: null, lastError: lastError ?? reason ?? null }, { status, reason });
     });
+    this.memoryOrganizer?.schedule(context.runId);
   }
 
   /** D134: the output limit of one member's requests: the Run's, never above what that member's model takes. */

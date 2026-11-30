@@ -22,6 +22,7 @@ import { ArtifactService } from './artifact/ArtifactService';
 import { CodeExportService } from './export/CodeExportService';
 import { AttachmentStore } from './attachments/AttachmentStore';
 import { MemoryService } from './memory/MemoryService';
+import { MemoryOrganizer } from './memory/MemoryOrganizer';
 import { handleImageRequests, registerImageScheme } from './attachments/imageProtocol';
 import { decideProfile, systemAppDataDirectory } from './profile';
 
@@ -38,6 +39,7 @@ let artifactService: ArtifactService | undefined;
 let codeExportService: CodeExportService | undefined;
 let attachmentStore: AttachmentStore | undefined;
 let memoryService: MemoryService | undefined;
+let memoryOrganizer: MemoryOrganizer | undefined;
 let shutdownRequested = false;
 let shutdownPromise: Promise<void> | undefined;
 let shutdownExitCode = 0;
@@ -103,8 +105,9 @@ if (!hasLock) {
         member.providerId ? providers.budget(member.providerId, modelId!) : modelId === 'mock' ? mockModelBudget : undefined;
       const readMemories = (roomId: string) => memoryService!.listForContext(roomId);
       const readArtifacts = (runId: string) => database!.listDiscussionArtifacts(runId);
+      memoryOrganizer = new MemoryOrganizer(database, providers, memoryService);
       runService = new RunService(database, new MockProvider({ tokenDelayMs: 60 }), createPublicMessagesBuilder(modelBudget, readMemories, readArtifacts), providers,
-        member => { try { return modelBudget(member.modelId, member); } catch { return undefined; } }, readMemories, readArtifacts);
+        member => { try { return modelBudget(member.modelId, member); } catch { return undefined; } }, readMemories, readArtifacts, memoryOrganizer);
       usageService = new UsageService(database);
       artifactService = new ArtifactService(database, runService);
       const artifactsForExport = artifactService;
@@ -210,7 +213,10 @@ function requestShutdown(exitCode = 0): void {
       try {
         await runService?.shutdown();
       }
-      finally { await ipcCleanup; }
+      finally {
+        memoryOrganizer?.shutdown();
+        await ipcCleanup;
+      }
     } catch (error) {
       shutdownExitCode = 1;
       console.error('AI Roundtable shutdown failed', error);

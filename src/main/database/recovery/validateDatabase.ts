@@ -360,6 +360,12 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
         hash.update(JSON.stringify(row, (_key, value) => typeof value === 'bigint' ? { integer: value.toString() } : value) + '\n');
       }
     }
+    if (version >= 19) {
+      if (!tables.includes('memory_organizer_requests')) throw new Error('Recovery v19 schema is incomplete');
+      for (const name of ['memory_organizer_request_identity', 'memory_organizer_request_close_once', 'memory_organizer_request_no_delete']) {
+        if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(name)) throw new Error('Missing memory organizer protection');
+      }
+    }
     return {
       schemaVersion: versions.at(-1) ?? 0,
       counts: { runs: count(db, 'workflow_runs'), turns: count(db, 'turns'), messages: count(db, 'messages'), events: count(db, 'run_events') },

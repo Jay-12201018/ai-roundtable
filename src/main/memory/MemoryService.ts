@@ -68,6 +68,23 @@ export class MemoryService {
     return updated;
   }
 
+  updateWithSource(id: string, content: string, sourceRoomId: string, sourceMessageId: string): Memory {
+    const updated = this.database.updateMemoryWithSource(id, content, sourceRoomId, sourceMessageId);
+    if (!updated) throw new ContractError('not_found');
+    return updated;
+  }
+
+  createFromApprovedMessage(input: MemoryCreateInput): Memory {
+    const parsed = memoryCreateInputSchema.parse({ ...input, sourceType: 'message' });
+    if (parsed.scope === 'project') this.getProjectSettings(parsed.projectRoomId!);
+    const source = this.database.getMessage(parsed.sourceMessageId!);
+    if (!source || source.roomId !== parsed.sourceRoomId) throw new ContractError('invalid_input');
+    const existing = this.database.listMemories({ scope: parsed.scope, ...(parsed.scope === 'project' ? { projectRoomId: parsed.projectRoomId } : {}) });
+    if (existing.length >= MEMORY_MAX_COUNT) throw new ContractError('invalid_input');
+    return this.database.insertMemory({ id: randomUUID(), scope: parsed.scope, projectRoomId: parsed.projectRoomId ?? null, content: parsed.content,
+      sourceType: 'message', sourceRoomId: parsed.sourceRoomId!, sourceMessageId: parsed.sourceMessageId! });
+  }
+
   delete(id: string): void {
     const parsed = memoryDeleteInputSchema.parse({ id });
     if (!this.database.getMemory(parsed.id)) throw new ContractError('not_found');

@@ -20,6 +20,7 @@ import { migration15 } from './migrations/v15';
 import { migration16 } from './migrations/v16';
 import { migration17 } from './migrations/v17';
 import { migration18 } from './migrations/v18';
+import { migration19 } from './migrations/v19';
 import type { GroupChatClassification, GroupChatIntent, GroupChatLength, GroupChatRoundState, GroupChatScheduleStatus, GroupChatSpeakerSource, GroupChatSpeakerState } from '../../shared/schemas/groupChat';
 import { attachmentIdsSchema, imageAttachmentSchema, type ImageAttachment } from '../../shared/schemas/attachment';
 import { requestUsageSchema, type RequestUsage, type UsageKind } from '../../shared/schemas/usage';
@@ -259,6 +260,7 @@ const migrations = [
   migration16,
   migration17,
   migration18,
+  migration19,
 ];
 
 export type ModelDiscovery = { modelIds: string[]; outcome: 'listed' | 'unsupported' | 'authentication_failed' | 'failed'; checkedAt: string; listedAt: string | null };
@@ -447,6 +449,26 @@ export class Database {
     this.assertInitialized();
     this.db.prepare('UPDATE memories SET content=?,updated_at=? WHERE id=?').run(content, now(), id);
     return this.getMemory(id);
+  }
+
+  updateMemoryWithSource(id: string, content: string, sourceRoomId: string, sourceMessageId: string): Memory | undefined {
+    this.assertInitialized();
+    this.db.prepare('UPDATE memories SET content=?,source_type=\'message\',source_room_id=?,source_message_id=?,updated_at=? WHERE id=?')
+      .run(content, sourceRoomId, sourceMessageId, now(), id);
+    return this.getMemory(id);
+  }
+
+  insertMemoryOrganizerRequest(request: { requestId: string; runId: string; agentId: string; providerId: string; modelId: string; inputSnapshot: StreamChatInputRecord }): void {
+    this.assertInitialized();
+    const timestamp = now();
+    this.db.prepare("INSERT INTO memory_organizer_requests(request_id,run_id,agent_id,provider_id,model_id,status,input_snapshot,created_at,updated_at) VALUES(?,?,?,?,?,'generating',?,?,?)")
+      .run(request.requestId, request.runId, request.agentId, request.providerId, request.modelId, JSON.stringify(request.inputSnapshot), timestamp, timestamp);
+  }
+
+  finishMemoryOrganizerRequest(requestId: string, status: 'completed' | 'invalid' | 'failed' | 'aborted', outputText: string): void {
+    this.assertInitialized();
+    this.db.prepare("UPDATE memory_organizer_requests SET status=?,output_text=?,updated_at=? WHERE request_id=? AND status='generating'")
+      .run(status, outputText.slice(0, 4096), now(), requestId);
   }
 
   deleteMemory(id: string): void {

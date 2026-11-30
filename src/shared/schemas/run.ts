@@ -81,7 +81,7 @@ export const runSnapshotSchema = z.object({
     || new Set(snapshot.attempts?.map(a=>a.requestId)).size !== (snapshot.attempts?.length ?? 0)
     || snapshot.attempts?.some(a=>a.runId!==snapshot.runId || !snapshot.turns.some(t=>t.turnId===a.turnId) || !snapshot.messages.some(m=>m.id===a.messageId))
     || new Set(snapshot.usage?.map(c=>c.requestId)).size !== (snapshot.usage?.length ?? 0)
-    || snapshot.usage?.some(c=>c.kind==='summary' ? !summaryRequests.has(c.requestId) : c.kind==='artifact' ? !snapshot.artifactRequestIds?.includes(c.requestId) : c.kind==='schedule' ? !snapshot.groupChat?.scheduleRequestIds.includes(c.requestId) : !snapshot.attempts?.some(a=>a.requestId===c.requestId))
+    || snapshot.usage?.some(c=>c.kind==='summary' ? !summaryRequests.has(c.requestId) : c.kind==='artifact' ? !snapshot.artifactRequestIds?.includes(c.requestId) : c.kind==='schedule' ? !snapshot.groupChat?.scheduleRequestIds.includes(c.requestId) : c.kind==='memory' ? false : !snapshot.attempts?.some(a=>a.requestId===c.requestId))
     || [...summaryRequests.values()].some(messageId => !snapshot.messages.some(message => message.id === messageId))
     || snapshot.continuations?.some(item => item.messageId !== undefined && !snapshot.messages.some(message => message.id === item.messageId))) {
     ctx.addIssue({ code: 'custom', message: 'Inconsistent snapshot identities' });
