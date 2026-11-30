@@ -181,4 +181,3 @@ export class MemoryOrganizer {
     return nextMessage?.senderType === 'user' && isAcknowledgement(nextMessage.content);
   }
 }
-
