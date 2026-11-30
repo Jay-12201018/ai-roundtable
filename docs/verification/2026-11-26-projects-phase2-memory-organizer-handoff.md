@@ -39,4 +39,4 @@
 
 - 未运行真实模型、真实 Key、打包应用、跨平台发布和正式数据库升级。
 - 总控应复核 migration 19 在试用库副本上的升级演练，接线后重跑全量测试和适用桌面 E2E。
-- 交接后由总控填写最终 Commit SHA，并把 migration 19、usage `memory` 和 RunService hook 纳入主线集成审查。
+- 总控接线时应把 migration 19、usage `memory` 和 RunService hook 纳入主线集成审查。
