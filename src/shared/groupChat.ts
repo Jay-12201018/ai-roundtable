@@ -218,3 +218,22 @@ export function firstBatch(text: string, roster: readonly RosterMember[], seed: 
   for (const member of owed) if (!said.has(member.agentId)) chosen.push({ agentId: member.agentId, intent: 'reply', length: 'medium', source: 'rule' });
   return { speakers: chosen, more: answer.more };
 }
+
+/**
+ * Why a scheduling read failed, read from the code `askSchedule` already stores as `[error:code:phase:…]`.
+ * A handshake that timed out is still a handshake. A stop is not a reason to show.
+ */
+export function scheduleReadFailure(status: string, outputText: string): 'timeout' | 'handshake' | 'connection' | 'refused' | 'unreadable' | undefined {
+  if (status === 'invalid') return 'unreadable';
+  if (status !== 'failed') return undefined;
+  const match = /^\[error:([^:\]]*)(?::([^:\]]*))?/u.exec(outputText);
+  if (!match) return undefined;
+  const code = match[1] ?? '';
+  const phase = match[2] ?? '';
+  if (code === 'cancelled') return undefined;
+  if (code === 'invalid_response') return 'unreadable';
+  if (phase === 'tcp' || phase === 'tls') return 'handshake';
+  if (code === 'timeout') return 'timeout';
+  if (code === 'network_error' || phase === 'dns' || phase === 'request') return 'connection';
+  return 'refused';
+}

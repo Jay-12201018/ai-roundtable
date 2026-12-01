@@ -396,7 +396,7 @@ test('D163: when not everyone answers, the page says whose turn it was not and h
   fixture.reply = () => '周四。';
   await say(running, '明天星期几？');
   await waiting(running);
-  await expect(page.getByRole('status', { name: '这条消息由谁回应' })).toContainText('没能用模型读懂');
+  await expect(page.getByRole('status', { name: '这条消息由谁回应' })).toContainText('没能用模型读懂（服务拒绝了这次读取）');
   await capture(running, 'read-failed');
   await running.quit();
 });

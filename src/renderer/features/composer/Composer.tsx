@@ -231,6 +231,17 @@ function ChatControls({ controls }: { controls: RunControls }) {
   </div>;
 }
 
+/** The one sentence under a round the model could not read. The kind comes from the code already stored on that request. */
+function readFailedNote(reason: 'timeout' | 'handshake' | 'connection' | 'refused' | 'unreadable' | undefined): string {
+  const why = reason === 'timeout' ? '等了 10 秒还没有结果'
+    : reason === 'handshake' ? '握手没有完成'
+    : reason === 'connection' ? '网络中断了，或请求发出去之后没有回应'
+    : reason === 'refused' ? '服务拒绝了这次读取'
+    : reason === 'unreadable' ? '读到的内容没法用'
+    : '调度用的模型暂时没有回应';
+  return `这条消息没能用模型读懂（${why}），已按内置规则安排回应。`;
+}
+
 /** Who is typing and who comes next. One at a time, and nothing here is made to look slower than it is. */
 function ChatStatus({ snapshot }: { snapshot: RunSnapshot }) {
   const round = snapshot.groupChat?.round;
@@ -246,7 +257,7 @@ function ChatStatus({ snapshot }: { snapshot: RunSnapshot }) {
     return <div className="next-strip chat-status" role="status" aria-label="这条消息由谁回应">
       <AtSign aria-hidden size={14} />
       <span>{quiet.length > 0 && <>这条由 <b>{round!.spoke.map(name).join('、')}</b> 回应，{quiet.map(member => member.displayName).join('、')}没被安排发言。想听 TA 的，发 <b>@{quiet[0]!.displayName}</b> 就行。</>}
-        {round?.readFailed && <span className="strip-note">这条消息没能用模型读懂（调度用的模型暂时没有回应），已按内置规则安排回应。</span>}</span>
+        {round?.readFailed && <span className="strip-note">{readFailedNote(round.readFailure)}</span>}</span>
     </div>;
   }
   // Whoever is typing says so in their own message, once. Here is only what the thread cannot show: who comes after them, and the moment

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksEveryone, classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isGather, isSimpleQuestion, isStopMessage, isVeryShort, memberHints, namedMembers, parseMentions, parseScheduleOutput, ruleSpeakers, skipsThinking } from '../../../src/shared/groupChat';
+import { asksEveryone, classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isGather, isSimpleQuestion, isStopMessage, isVeryShort, memberHints, namedMembers, parseMentions, parseScheduleOutput, ruleSpeakers, scheduleReadFailure, skipsThinking } from '../../../src/shared/groupChat';
 import { fastReplyBodyOf, serviceCatalog } from '../../../src/shared/serviceCatalog';
 import { buildScheduleMessages } from '../../../src/main/groupChat/schedulePrompt';
 import { boundaryText, discussionRulesText, groupChatBoundaryText, groupChatCueText, groupChatDateText, groupChatRulesText, turnCueText } from '../../../src/main/context/transcript';
@@ -7,6 +7,27 @@ import { roleTemplates, starterTemplates } from '../../../src/renderer/features/
 
 const roster = [{ agentId: 'a', displayName: '小林' }, { agentId: 'b', displayName: '小林子' }, { agentId: 'c', displayName: '阿哲' }, { agentId: 'd', displayName: 'Al' }];
 const ids = (text: string) => parseMentions(text, roster).mentions.map(item => item.agentId);
+
+describe('why a scheduling read failed', () => {
+  it('tells a handshake apart from a wait, a dropped connection, a refusal, and an answer that cannot be used', () => {
+    expect(scheduleReadFailure('failed', '[error:network_error:tls]')).toBe('handshake');
+    expect(scheduleReadFailure('failed', '[error:network_error:tcp]')).toBe('handshake');
+    expect(scheduleReadFailure('failed', '[error:timeout:tcp]')).toBe('handshake');
+    expect(scheduleReadFailure('failed', '[error:timeout]')).toBe('timeout');
+    expect(scheduleReadFailure('failed', '[error:timeout:request]')).toBe('timeout');
+    expect(scheduleReadFailure('failed', '[error:network_error:dns]')).toBe('connection');
+    expect(scheduleReadFailure('failed', '[error:network_error:request]')).toBe('connection');
+    expect(scheduleReadFailure('failed', '[error:internal_error:response:500:server_error]')).toBe('refused');
+    expect(scheduleReadFailure('failed', '[error:rate_limited:response:429]')).toBe('refused');
+    expect(scheduleReadFailure('failed', '[error:authentication_failed:response:401]')).toBe('refused');
+    expect(scheduleReadFailure('failed', '[error:invalid_response]')).toBe('unreadable');
+    expect(scheduleReadFailure('invalid', '让阿哲说')).toBe('unreadable');
+    expect(scheduleReadFailure('failed', '[error:cancelled]')).toBeUndefined();
+    expect(scheduleReadFailure('completed', '[error:timeout]')).toBeUndefined();
+    expect(scheduleReadFailure('aborted', '[error:timeout]')).toBeUndefined();
+    expect(scheduleReadFailure('failed', '')).toBeUndefined();
+  });
+});
 
 describe('D150 @ in what the host writes', () => {
   it('reads Chinese names that run straight into the next word, longest first', () => {

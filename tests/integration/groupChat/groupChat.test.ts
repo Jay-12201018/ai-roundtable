@@ -187,6 +187,21 @@ describe('D150 who speaks', () => {
     expect(done.status).toBe('completed');
     expect(f.spoke(run.runId)).toHaveLength(2);
     expect(f.db.listScheduleRequests(run.runId)[0]).toMatchObject({ status: 'failed' });
+    expect(done.groupChat?.round).toMatchObject({ readFailed: true, readFailure: 'timeout' });
+  });
+  it('a refusal and an unusable answer say which, and a later success does not', async () => {
+    const f = await fixture();
+    f.setSchedule(() => new Response('{}', { status: 500 }));
+    const run = await f.start('这个方向怎么看');
+    expect((await f.idle(run.runId)).groupChat?.round).toMatchObject({ readFailed: true, readFailure: 'refused' });
+    f.setSchedule(() => sse('让阿哲说'));
+    await f.send(run.runId, '换个方向怎么看');
+    expect((await f.idle(run.runId)).groupChat?.round).toMatchObject({ readFailed: true, readFailure: 'unreadable' });
+    f.setSchedule(() => sse(JSON.stringify(plan(['阿哲', 'reply', 'short']))));
+    await f.send(run.runId, '再换一个');
+    const read = await f.idle(run.runId);
+    expect(read.groupChat?.round?.readFailed).toBe(false);
+    expect(read.groupChat?.round?.readFailure).toBeUndefined();
   });
   it('asks at most three times for one message', async () => {
     const f = await fixture({ members: 4 });

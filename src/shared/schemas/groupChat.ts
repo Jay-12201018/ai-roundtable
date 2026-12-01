@@ -65,6 +65,12 @@ export const groupChatStateSchema = z.object({
     spoke: z.array(idSchema).max(64),
     /** D163: a model was asked to read this message and none could; the rules arranged the answers. */
     readFailed: z.boolean(),
+    /**
+     * Why that read failed, from the code already stored on the request. `timeout` waited out the schedule limit,
+     * `handshake` never finished connecting, `connection` dropped or never sent a status, `refused` is the service
+     * turning the read down, `unreadable` is an answer that could not be used. Absent when the reason was not kept.
+     */
+    readFailure: z.enum(['timeout', 'handshake', 'connection', 'refused', 'unreadable']).optional(),
     /** Who is still to speak, in order. */
     queue: z.array(z.object({ agentId: idSchema, intent: groupChatIntentSchema, length: groupChatLengthSchema, source: z.enum(groupChatSpeakerSourceValues) }).strict()).max(64),
   }).strict().optional(),

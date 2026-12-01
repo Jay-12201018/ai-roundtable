@@ -32,7 +32,7 @@ import { artifactOutputTokenLimit, buildArtifactRequest } from '../artifact/prom
 import { continuationPreviewInputSchema, continueDiscussionInputSchema, type ContinuationPreview, type ContinuationPreviewInput,
   type ContinueDiscussionInput, type ContinueDiscussionResult, type RunContinuation } from '../../shared/schemas/continuation';
 import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS, GROUP_CHAT_SCHEDULE_MAX_TOKENS, GROUP_CHAT_SCHEDULE_TIMEOUT_MS, isGroupChatSnapshot, type GroupChatRoundState, type GroupChatState } from '../../shared/schemas/groupChat';
-import { classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isGather, isStopMessage, memberHints, parseMentions, parseScheduleOutput, seedOf, skipsThinking, type PlannedSpeaker, type ScheduleOutput } from '../../shared/groupChat';
+import { classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isGather, isStopMessage, memberHints, parseMentions, parseScheduleOutput, scheduleReadFailure, seedOf, skipsThinking, type PlannedSpeaker, type ScheduleOutput } from '../../shared/groupChat';
 import { buildScheduleMessages, type ScheduleState } from '../groupChat/schedulePrompt';
 import type { GroupChatRound, GroupChatSpeaker } from '../database/Database';
 import type { GroupChatCue } from '../context/transcript';
@@ -271,10 +271,14 @@ export class RunService {
   private groupChatView(data: Snapshot): { groupChat?: GroupChatState } {
     if (!isGroupChatSnapshot(data.run.workflowSnapshot)) return {};
     const round = data.groupChatRound;
+    const ofRound = round ? data.scheduleRequests.filter(request => request.roundId === round.id) : [];
+    const readFailed = !!round && !round.scheduling && ofRound.length > 0 && !ofRound.some(request => request.status === 'completed' || request.status === 'aborted');
+    const last = readFailed ? [...ofRound].reverse().find(request => request.status === 'failed' || request.status === 'invalid') : undefined;
+    const readFailure = last ? scheduleReadFailure(last.status, last.outputText) : undefined;
     return { groupChat: { scheduleRequestIds: data.scheduleRequests.map(request => request.requestId), ...(round ? { round: { roundId: round.id, classification: round.classification, state: round.state,
       turnsUsed: round.speakers.filter(speaker => speaker.state === 'started').length, scheduleCalls: round.scheduleCalls, scheduling: round.scheduling,
       spoke: [...new Set(round.speakers.filter(speaker => speaker.state === 'started').map(speaker => speaker.agentId))],
-      readFailed: !round.scheduling && data.scheduleRequests.some(request => request.roundId === round.id) && !data.scheduleRequests.some(request => request.roundId === round.id && (request.status === 'completed' || request.status === 'aborted')),
+      readFailed, ...(readFailure ? { readFailure } : {}),
       queue: round.speakers.filter(speaker => speaker.state === 'queued').map(({ agentId, intent, length, source }) => ({ agentId, intent, length, source })) } } : {}) } };
   }
 
