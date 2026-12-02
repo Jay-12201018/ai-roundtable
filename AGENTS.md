@@ -22,9 +22,10 @@ R00 是用户明确授权的例外：在当前 main 建立治理文档、任务�
 - 工作目录在主仓库 `<workspace>`（`main`），且位于置顶对话「【总控】AI Roundtable」（`68586384-cb99-4a50-8785-31c16e4adca4`）时，是**唯一总控**：独占需求与方案把关、拆解与派发任务单、共享契约/Schema/IPC/migration 编号分配、轻量独立门禁审查、配合第 3 层真实模型实测、经用户批准后 `git merge --ff-only` 合入 `main`、更新 [STATUS](docs/STATUS.md)、清理已合并 Worktree。总控不在本对话里直接写功能实现，除非用户明确说“就在这里改”。总控每完成一个关键小步骤先停下汇报，用户确认后再继续。
 - 工作目录在独立 Worktree（`<worktrees>/<slug>`，或历史遗留的 `.codex/worktrees/*`）时，是**任务执行子会话**：只修改任务书授权的排他文件范围，完成开发、验证与提交后自动向总控回传结构化交付单；**严禁自行合入 `main` 或修改 `docs/STATUS.md`**。需要改公共接口时，把变更申请写进交付说明，交给总控处理。
 
-**默认派发与自动回传机制（免人工提醒）**
+**默认派发与自动回传机制（独立可见子对话框 + 免人工提醒）**
 - 总控确认 `main` 工作区干净、前置契约与 migration 就绪后，在仓库外同级目录 `<worktrees>/<slug>` 创建独立 Git Worktree 和 `codex/<topic>` 分支，克隆独立 `node_modules` 并确保 Electron ABI139 原生模块就绪。
-- 默认通过 **`invoke_subagent(TypeName: "self")`** 拉起独立上下文的执行子代理，子代理完成后由系统通过事件响应式唤醒（Reactive Wakeup）自动把完整结构化交付单推回并唤醒总控，**无需用户手动提醒**，同时在总控消息中保留可点击的 `conversation://<id>` 链接以便随时查看。若采用侧栏独立顶层新对话（`ConversationService/CreateConversation`），子对话提交后必须调用 `send_message` 发往总控 ID `68586384-cb99-4a50-8785-31c16e4adca4` 以自动唤醒总控。
+- **每一个独立开发任务必须通过 `ConversationService/CreateConversation`（传入 `projectId: "$ANTIGRAVITY_PROJECT_ID"`、`model: "pro"` 及带任务编号的清晰标题，如 `[任务 5A] ...`）在侧栏创建独立可见的子对话框执行**，严禁把多个子任务的开发过程挤在同一个总控对话里，确保用户在侧栏一眼看见项目开发的模块化条理。
+- 子对话框的任务书必须强制要求：完成自验与分支提交后，立即调用 **`send_message(Recipient: "68586384-cb99-4a50-8785-31c16e4adca4", Message: "<完整结构化交付单>")`** 把结果自动推回并响应式唤醒总控，**无需用户手动提醒传话**；总控在派发汇报中同步附上可点击的 `conversation://<id>` 链接。
 
 **标准「六步闭环」任务流水线（高质量 + 低 Token 消耗）**
 1. **派发前基线与排他检查**：确认 `main` 干净；涉及 `src/shared/`、Preload/IPC 或新增 SQLite migration 时，由总控先定好契约与编号。

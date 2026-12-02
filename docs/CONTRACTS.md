@@ -535,3 +535,13 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 
 **D155 追加**：`ApiError.phase`（可选，`dns|tcp|tls|request|response`），进入 `turn_failed` 事件和 `RunSnapshot.lastFailure`，旧事件没有。`run.retryTurn` 在群聊 Run 上可以指定任何失败的 Turn，`completed` 状态也接受；其他 Run 不变。没有新增 IPC 和 migration。`createSafeFetch` 对所有方式都会在请求写出前失败时重试一次，请求内容不变。
 
+## 群聊第二期（2026-12-02，总控冻结契约）
+
+决策见 D177–D179。无新增 IPC 通道，无 Preload 白名单变更，无新增 SQLite migration（数据库版本保持 `v19`，完全复用 `v16` 既有群聊表做状态投影）。拆分为两个排他子任务依次在独立子对话框与独立 Worktree 中交付：`[任务 5A]`（后端四档调度与独立立场内核）→ `[任务 5B]`（前端原地拍板条与协作分工卡片）。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Shared `schemas/groupChat.ts` | 新增 `groupChatRoundModeValues = ['direct', 'opinion', 'task', 'decision']`（`GroupChatRoundMode`）与 `groupChatRoundStepSchema`（`{ position, agentId, intent, length, source, assignment?, state, turnId? }`）；`groupChatScheduleOutputSchema` 增加可选容错字段 `mode`；`GroupChatState.round` 增加可选投影字段 `mode`、`topic`、`steps[]` | 纯追加可选字段；所有旧快照、旧调度记录与既有测试 100% 向后兼容 |
+| Shared `groupChat.ts` & Main 调度/上下文（任务 5A） | 开放观点提问默认全员入列（`asksOpenView` / `firstBatch` / `ruleSpeakers`），保留带独立模块 `brief` 的最多 2 位 `claim/long` 分工，识别主持人 `@指定拍板`（`isDecisionRequest` → `propose_merge`）；`RunService.planNextBatch` 对复杂任务强制保底 `challenge` 交叉质疑，并在 `groupChatView` 投影 `mode / topic / steps`；`context/types.ts` 与 `transcript.ts` 注入 `priorSpeakers` 反锚定连贯协议、深度 `challenge` 审计指令与最终拍板指令 | 内部逻辑与提示词升级；主持人权限边界不变，模型输出仍无调度权 |
+| Renderer 输入区与时间线（任务 5B） | `Composer.tsx`（`ChatStatus`）：多人表态收尾（`spoke.length >= 2` 且 `mode !== 'decision'`）时原地展示「指定最终拍板」成员胶囊（点击填入 `@成员` 拍板指令并聚焦输入框，不自动触发付费请求），未发言成员 `@名字` 同步可点击；`timeline/`：当 `round.mode === 'task'` 且含多步协作时渲染轻量双主题「协作分工 · 阶段脉搏卡片」 | 纯状态投影与可信 UI 预填，发送仍走既有 `host.command (interject)` |
+

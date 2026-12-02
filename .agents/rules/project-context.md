@@ -13,7 +13,7 @@ trigger: always_on
 ## 总控与子对话（2026-12-02 升级，详见 AGENTS.md）
 - 总控固定为置顶对话「【总控】AI Roundtable」（`68586384-cb99-4a50-8785-31c16e4adca4`），常驻 `main`，只做拆解、派发、轻量增量 Diff 门禁审查、集成、合并与 STATUS，不直接写功能实现。
 - 工作目录在独立 Worktree 的对话，就是任务执行子会话：只改任务书授权的文件，完成自验并提交后**自动回传结构化交付单唤醒总控**，**不合 main、不改 STATUS**。
-- 新任务默认由总控在同级目录 `<worktrees>/<slug>` 建好 Worktree 和 `codex/<topic>` 分支，再通过 `invoke_subagent(TypeName: "self")` 派发自动回传子代理（若为顶层独立对话须调用 `send_message` 发往总控 ID）。总控收到交付单后**不重跑子分支全量测试，只做增量 `git diff` 与新截图轻量快审**。
+- 每一个新开发任务必须在同级目录 `<worktrees>/<slug>` 建好独立 Worktree 和 `codex/<topic>` 分支，并通过 **`ConversationService/CreateConversation`（传入 `projectId`、`model: "pro"` 与带编号的清晰标题）开启侧栏独立可见的子对话框**执行，严禁把开发任务全挤在总控对话下；子对话框提交后必须调用 `send_message` 发往总控 ID `68586384-cb99-4a50-8785-31c16e4adca4` 自动回传唤醒总控。总控收到交付单后**不重跑子分支全量测试，只做增量 `git diff` 与新截图轻量快审**。
 
 ## 必须遵守（摘要）
 1. 对用户的所有文字（含进度说明）用简体中文，英文只保留技术术语。

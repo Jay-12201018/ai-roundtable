@@ -29,6 +29,9 @@ export const groupChatSpeakerSourceValues = ['mention', 'gather', 'rule', 'sched
 /** D160: how the host's message relates to what came before, as the scheduling model read it. `resume` picks up what a stop cut off. */
 export const groupChatRelationValues = ['new_topic', 'follow_up', 'correction', 'chitchat', 'resume'] as const;
 export type GroupChatRelation = (typeof groupChatRelationValues)[number];
+/** D177/D179: how this round collaborates: a quick direct reply, an open all-member opinion round, a multi-step task skeleton, or a host-designated final decision. */
+export const groupChatRoundModeValues = ['direct', 'opinion', 'task', 'decision'] as const;
+export type GroupChatRoundMode = (typeof groupChatRoundModeValues)[number];
 export const GROUP_CHAT_NOTE_CHARS = 80;
 export const groupChatSpeakerStateValues = ['queued', 'started', 'dropped'] as const;
 export const groupChatScheduleStatusValues = ['generating', 'completed', 'invalid', 'failed', 'aborted', 'interrupted'] as const;
@@ -49,6 +52,7 @@ export type GroupChatScheduleStatus = (typeof groupChatScheduleStatusValues)[num
  * is dropped by itself, and a key nobody asked for is ignored, so a model that says a little too much still gets its speakers heard.
  */
 export const groupChatScheduleOutputSchema = z.object({
+  mode: z.enum(groupChatRoundModeValues).optional().catch(undefined),
   relation: z.enum(groupChatRelationValues).optional().catch(undefined),
   topic: z.string().optional().catch(undefined),
   speakers: z.array(z.object({ name: z.string().min(1).max(64), intent: groupChatIntentSchema, length: groupChatLengthSchema, brief: z.string().optional().catch(undefined) })).max(8),
@@ -56,10 +60,25 @@ export const groupChatScheduleOutputSchema = z.object({
   more: z.boolean().optional().catch(undefined),
 });
 
+/** D179: one recorded speaker step of the current round, projected from `group_chat_speakers` so the UI can render task collaboration stages and briefs. */
+export const groupChatRoundStepSchema = z.object({
+  position: sequenceSchema,
+  agentId: idSchema,
+  intent: groupChatIntentSchema,
+  length: groupChatLengthSchema,
+  source: z.enum(groupChatSpeakerSourceValues),
+  assignment: z.string().max(2000).optional(),
+  state: z.enum(groupChatSpeakerStateValues),
+  turnId: idSchema.optional(),
+}).strict();
+export type GroupChatRoundStep = z.infer<typeof groupChatRoundStepSchema>;
+
 /** The current round as the page shows it. Main decides; this only says what it decided. */
 export const groupChatStateSchema = z.object({
   round: z.object({
     roundId: idSchema, classification: z.enum(groupChatClassificationValues), state: z.enum(groupChatRoundStateValues),
+    mode: z.enum(groupChatRoundModeValues).optional(),
+    topic: z.string().max(GROUP_CHAT_NOTE_CHARS).optional(),
     turnsUsed: sequenceSchema, scheduleCalls: sequenceSchema, scheduling: z.boolean(),
     /** D163: who has answered this message, in order, so the page can say whose turn it was not. */
     spoke: z.array(idSchema).max(64),
@@ -73,6 +92,8 @@ export const groupChatStateSchema = z.object({
     readFailure: z.enum(['timeout', 'handshake', 'connection', 'refused', 'unreadable']).optional(),
     /** Who is still to speak, in order. */
     queue: z.array(z.object({ agentId: idSchema, intent: groupChatIntentSchema, length: groupChatLengthSchema, source: z.enum(groupChatSpeakerSourceValues) }).strict()).max(64),
+    /** D179: ordered collaboration steps of this round (started, queued, or dropped), carrying role intent and per-speaker brief/assignment. */
+    steps: z.array(groupChatRoundStepSchema).max(64).optional(),
   }).strict().optional(),
   /** Every scheduling request of this Run, so each usage row of kind `schedule` names a request. */
   scheduleRequestIds: z.array(idSchema).max(100000),
