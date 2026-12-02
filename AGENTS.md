@@ -12,26 +12,27 @@ R00 是用户明确授权的例外：在当前 main 建立治理文档、任务�
 
 ## 产品标准与沟通规范
 
-- 所有对用户可见的文字（含最终报告、中途进度说明、步骤状态）一律使用简体中文，英文仅保留 Electron、SQLite、Worktree、IPC 等技术术语与代码标识符。
-- 按 Claude 配套产品的标准与审美自主把关：多 Agent 讨论质量优先于功能数量（互相照抄、编造事实按阻塞级缺陷处理）；默认好用，去掉无安全必要的繁琐确认；控件跟着用户注意力走；中文文案诚实、克制、直白。
+- 所有对用户可见的文字（含最终报告、中途进度说明、步骤状态）一律使用简体中文，英文仅保留 Electron、SQLite、Worktree、IPC、Diff、Token 等技术术语与代码标识符。
+- **全面对标世界前沿 AI Agent 产品水准（Antigravity、Codex、Claude Code）**：在功能规范、交互动线、UI 审美与工程可靠度上均向三类前沿产品看齐。多 Agent 协作深度与可见执行结构优先于功能堆砌（互相照抄、编造事实按阻塞级缺陷处理）；默认好用、去后台表单化，以输入框和工作台心流为中心；控件跟着用户注意力走；补齐桌面原生高频效率与清晰的分栏工作台体验；中文文案诚实、克制、直白。
 - 群聊中成员不得无故沉默：只排部分人发言时，界面必须写明由谁回应、谁未被安排以及如何点名；点名或问“你们/各位”必须全员回应。
 
-## Antigravity 总控与子对话开发规程（2026-12-01 用户确认）
+## Antigravity 总控与子对话开发规程（2026-12-01 建立，2026-12-02 升级）
 
 **自动身份判定**
-- 工作目录在主仓库 `<workspace>`（`main`），且位于置顶对话「【总控】AI Roundtable」（`68586384-cb99-4a50-8785-31c16e4adca4`）时，是**唯一总控**：独占需求与方案把关、拆解与派发任务单、共享契约/Schema/IPC/migration 编号分配、独立门禁审查、配合第 3 层真实模型实测、经用户批准后 `git merge --ff-only` 合入 `main`、更新 [STATUS](docs/STATUS.md)、清理已合并 Worktree。总控不在本对话里直接写功能实现，除非用户明确说“就在这里改”。总控每完成一个关键小步骤先停下汇报，用户确认后再继续。
-- 工作目录在独立 Worktree（`<worktrees>/<slug>`，或历史遗留的 `.codex/worktrees/*`）时，是**任务执行子会话**：只修改任务书授权的排他文件范围，完成开发、验证与提交后把 Commit SHA 交回总控；**严禁自行合入 `main` 或修改 `docs/STATUS.md`**。需要改公共接口时，把变更申请写进交付说明，交给总控处理。
+- 工作目录在主仓库 `<workspace>`（`main`），且位于置顶对话「【总控】AI Roundtable」（`68586384-cb99-4a50-8785-31c16e4adca4`）时，是**唯一总控**：独占需求与方案把关、拆解与派发任务单、共享契约/Schema/IPC/migration 编号分配、轻量独立门禁审查、配合第 3 层真实模型实测、经用户批准后 `git merge --ff-only` 合入 `main`、更新 [STATUS](docs/STATUS.md)、清理已合并 Worktree。总控不在本对话里直接写功能实现，除非用户明确说“就在这里改”。总控每完成一个关键小步骤先停下汇报，用户确认后再继续。
+- 工作目录在独立 Worktree（`<worktrees>/<slug>`，或历史遗留的 `.codex/worktrees/*`）时，是**任务执行子会话**：只修改任务书授权的排他文件范围，完成开发、验证与提交后自动向总控回传结构化交付单；**严禁自行合入 `main` 或修改 `docs/STATUS.md`**。需要改公共接口时，把变更申请写进交付说明，交给总控处理。
 
-**默认派发方式（模式 A）**
-- 总控确认 `main` 工作区干净、前置契约与 migration 就绪后，在仓库外同级目录 `<worktrees>/<slug>` 创建独立 Git Worktree 和 `codex/<topic>` 分支，确保独立 `node_modules` 与 Electron ABI139 原生模块就绪，再通过本地 `ConversationService/CreateConversation` 创建侧栏可见的独立顶层新对话（标题 `[任务] <主题>`，附一页式任务书）。仅在用户明确指定时才使用内置后台子代理（模式 B）。
+**默认派发与自动回传机制（免人工提醒）**
+- 总控确认 `main` 工作区干净、前置契约与 migration 就绪后，在仓库外同级目录 `<worktrees>/<slug>` 创建独立 Git Worktree 和 `codex/<topic>` 分支，克隆独立 `node_modules` 并确保 Electron ABI139 原生模块就绪。
+- 默认通过 **`invoke_subagent(TypeName: "self")`** 拉起独立上下文的执行子代理，子代理完成后由系统通过事件响应式唤醒（Reactive Wakeup）自动把完整结构化交付单推回并唤醒总控，**无需用户手动提醒**，同时在总控消息中保留可点击的 `conversation://<id>` 链接以便随时查看。若采用侧栏独立顶层新对话（`ConversationService/CreateConversation`），子对话提交后必须调用 `send_message` 发往总控 ID `68586384-cb99-4a50-8785-31c16e4adca4` 以自动唤醒总控。
 
-**标准「六步闭环」任务流水线**
+**标准「六步闭环」任务流水线（高质量 + 低 Token 消耗）**
 1. **派发前基线与排他检查**：确认 `main` 干净；涉及 `src/shared/`、Preload/IPC 或新增 SQLite migration 时，由总控先定好契约与编号。
 2. **一页式任务书（Brief）**：写清用户体验目标、允许修改的排他文件边界、数据与安全约束、验收路径清单。
-3. **子对话开发与自验**：按 `.agents/skills/verify/SKILL.md` 跑通本地检查 → 在隔离临时 profile 里完成实操点击与中文输入并截图（第 2 层，存到 `docs/verification/<任务>-screens/`，发现的体验缺陷先修再交）→ 按 `.agents/skills/deliver/SKILL.md` 自查敏感信息与 diff 后提交分支。
-4. **总控独立门禁审查**：核查真实 `git diff main...<branch>`、迁移安全性（只增不改已发布 migration）、测试退出码与实操截图，不达标就打回修复。
+3. **子对话开发、全量自验与自动回传**：按 `.agents/skills/verify/SKILL.md` 跑通本地检查 → 在隔离临时 profile 里完成实操点击与中文输入并截图（第 2 层，存到 `docs/verification/<任务>-screens/`，发现的体验缺陷先修再交）→ 按 `.agents/skills/deliver/SKILL.md` 自查敏感信息与 diff 后提交分支，并自动向总控回传结构化交付单（含 Commit SHA、真实命令退出码与通过数、变更文件清单、实操截图路径与契约影响）。
+4. **总控轻量独立门禁审查（零重复跑测 + 增量 Diff 快审）**：总控收到自动回传的交付单后，**不再在子分支重复跑已通过的全量测试、也不重读未修改文件**，仅对本次新增提交的增量 `git diff`、迁移安全性和新增实操截图做只读交叉审查，以极低 Token 消耗挡住自证盲区；不达标即打回修复。
 5. **第 3 层真实模型实测**：涉及运行调度、上下文、群聊规则或 Provider 的改动，合并前提供 `pnpm trial` 隔离试用环境和可照着发的测试消息清单，说明预计 Token 消耗，经用户同意并实测通过后才可合并。
-6. **快进合入与即用即清**：经用户明确批准后 `git merge --ff-only` 合入 `main`，在 `main` 上跑回归，在 `docs/STATUS.md` 顶部用 1～2 行记录结论，并立即 `git worktree remove` 清理已合并的 Worktree（保留分支提交记录，不留僵尸目录）。
+6. **快进合入与即用即清**：经用户明确批准后 `git merge --ff-only` 合入 `main`，在 `main` 上跑一次主线回归守门，在 `docs/STATUS.md` 顶部用 1～2 行记录结论，并立即 `git worktree remove` 清理已合并的 Worktree（保留分支提交记录，不留僵尸目录）。
 
 **上下文保鲜**：大模块合入并落盘 STATUS / DECISIONS 后，可用 `/compact` 压缩总控对话，不中断总控线程。
 

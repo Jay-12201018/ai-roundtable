@@ -13,8 +13,9 @@ description: 完成一项 AI Roundtable 开发任务后的收尾：自查 diff�
 2. **跑 verify skill**：改动较小时只跑相关测试路径，合 main 前必须跑全量。
 2b. **实操验收**：任务涉及界面、接线、调度或 Provider 时，按 AGENTS.md"验收分三层"的第 2 层执行。在隔离 profile 中启动真实构建，用真实的点击和输入走完用户路径，截图存到 `docs/verification/<任务>-screens/`；发现的体验问题先修复再交付。真实模型实测（第 3 层）由总控在合并前和用户一起完成。
 3. **提交**：用 Conventional Commit 风格写提交信息（`feat:`/`fix:`/`docs:`…），正文写清楚做了什么、为什么做，以及验证结果的关键数字。
-4. **更新状态**：只在 `docs/STATUS.md` 顶部的"当前状态"里改一两行（任务、分支、提交、状态），不写长段证据。确实需要保留的详细证据，写进 `docs/verification/<日期>-<主题>.md`。
-5. **合 main**：只有用户明确批准才执行 `git merge --ff-only`；不 force push，不改写历史。
+3b. **自动回传总控（子会话必做）**：任务执行子会话提交完成后，必须直接输出结构化一屏交付单（含 Commit SHA、全部真实命令退出码与通过数、变更文件清单、实操截图路径、契约/迁移影响与遗留问题），使总控无需在子分支重跑全量测试即可做增量 `git diff` 快审；若当前是通过 `CreateConversation` 启动的顶层独立对话（而非 `invoke_subagent`），还须调用 `send_message` 将该交付单发给总控 `68586384-cb99-4a50-8785-31c16e4adca4` 以自动唤醒总控。
+4. **更新状态（仅总控）**：只在 `docs/STATUS.md` 顶部的"当前状态"里改一两行（任务、分支、提交、状态），不写长段证据。确实需要保留的详细证据，写进 `docs/verification/<日期>-<主题>.md`。
+5. **合 main（仅总控）**：只有用户明确批准才执行 `git merge --ff-only`；不 force push，不改写历史。
 
 ## 给用户的报告（控制在一屏内）
 

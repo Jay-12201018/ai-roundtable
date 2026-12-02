@@ -10,14 +10,14 @@ trigger: always_on
 - 仓库路径：`<workspace>`；远程 `Jay-12201018/ai-roundtable`（尚未推送公开）。
 - Electron + React + TypeScript + SQLite；只接内置目录的 8 家国产模型（`src/shared/serviceCatalog.ts`），共用一个 OpenAI 兼容适配器；MIT；用户自备 Key。
 
-## 总控与子对话（2026-12-01 用户确认，详见 AGENTS.md）
-- 总控固定为置顶对话「【总控】AI Roundtable」（`68586384-cb99-4a50-8785-31c16e4adca4`），常驻 `main`，只做拆解、派发、审查、集成、合并与 STATUS，不直接写功能实现。
-- 工作目录在独立 Worktree 的对话，就是任务执行子会话：只改任务书授权的文件，提交后把 Commit SHA 交回总控，**不合 main、不改 STATUS**。
-- 新任务默认按**模式 A**派发：仓库外同级目录 `<worktrees>/<slug>` 建 Worktree 和 `codex/<topic>` 分支，再用 `ConversationService/CreateConversation` 开侧栏可见的新对话（标题 `[任务] <主题>`，附一页式任务书）。走「六步闭环」，合并后立即清理 Worktree。
+## 总控与子对话（2026-12-02 升级，详见 AGENTS.md）
+- 总控固定为置顶对话「【总控】AI Roundtable」（`68586384-cb99-4a50-8785-31c16e4adca4`），常驻 `main`，只做拆解、派发、轻量增量 Diff 门禁审查、集成、合并与 STATUS，不直接写功能实现。
+- 工作目录在独立 Worktree 的对话，就是任务执行子会话：只改任务书授权的文件，完成自验并提交后**自动回传结构化交付单唤醒总控**，**不合 main、不改 STATUS**。
+- 新任务默认由总控在同级目录 `<worktrees>/<slug>` 建好 Worktree 和 `codex/<topic>` 分支，再通过 `invoke_subagent(TypeName: "self")` 派发自动回传子代理（若为顶层独立对话须调用 `send_message` 发往总控 ID）。总控收到交付单后**不重跑子分支全量测试，只做增量 `git diff` 与新截图轻量快审**。
 
 ## 必须遵守（摘要）
 1. 对用户的所有文字（含进度说明）用简体中文，英文只保留技术术语。
-2. 按 Claude 级产品标准把关；群聊里成员不能无故沉默。
+2. 产品质量、功能规范与交互审美全面对标 **Antigravity、Codex、Claude Code** 前沿水准；群聊里成员不能无故沉默。
 3. 验收三层：自动化测试（`pnpm test`，不要用 `pnpm exec vitest`）→ 隔离 profile 实操截图 → 合并前用用户 Key 跑真实模型；没做的写“未验证”。
 4. **严禁** `pnpm dev`、`electron-vite dev`（含 `--rendererOnly`）或启动未隔离的应用；不碰 `~/Library/Application Support/ai-roundtable`。只用 `pnpm trial`、`pnpm e2e`、`tests/probes/*`。
 5. 付费真实调用、读写真实数据库、合并 `main`、推送或公开发布，必须先问用户。
