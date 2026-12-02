@@ -353,18 +353,21 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
         LEFT JOIN artifacts artifact ON artifact.id=version.artifact_id
         WHERE target.room_id<>ref.project_room_id OR project.kind<>'project' OR version.validation<>'valid' OR artifact.room_id<>ref.project_room_id LIMIT 1`, 'Artifact reference points outside its project');
     }
+    if (version >= 19) {
+      if (!tables.includes('memory_organizer_requests')) throw new Error('Recovery v19 schema is incomplete');
+      const ddl = db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name='memory_organizer_requests'").pluck().get() as string | undefined;
+      if (!ddl?.includes("'interrupted'")) throw new Error('Recovery v19 schema is incomplete');
+      for (const name of ['memory_organizer_request_identity', 'memory_organizer_request_close_once', 'memory_organizer_request_no_delete']) {
+        if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(name)) throw new Error('Missing memory organizer protection');
+      }
+      assertNoRows(db, "SELECT 1 FROM memory_organizer_requests WHERE status NOT IN ('generating','completed','invalid','failed','aborted','interrupted') OR NOT json_valid(input_snapshot) LIMIT 1", 'Invalid memory organizer request');
+    }
     hash.update(JSON.stringify(schema));
     for (const table of tables) {
       hash.update(JSON.stringify(table));
       const identifier = '"' + table.replaceAll('"', '""') + '"';
       for (const row of db.prepare(`SELECT * FROM ${identifier} ORDER BY rowid`).safeIntegers().raw().iterate()) {
         hash.update(JSON.stringify(row, (_key, value) => typeof value === 'bigint' ? { integer: value.toString() } : value) + '\n');
-      }
-    }
-    if (version >= 19) {
-      if (!tables.includes('memory_organizer_requests')) throw new Error('Recovery v19 schema is incomplete');
-      for (const name of ['memory_organizer_request_identity', 'memory_organizer_request_close_once', 'memory_organizer_request_no_delete']) {
-        if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(name)) throw new Error('Missing memory organizer protection');
       }
     }
     return {

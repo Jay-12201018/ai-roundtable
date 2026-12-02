@@ -6,7 +6,7 @@ CREATE TABLE memory_organizer_requests (
   agent_id TEXT NOT NULL,
   provider_id TEXT NOT NULL,
   model_id TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('generating','completed','invalid','failed','aborted')),
+  status TEXT NOT NULL CHECK(status IN ('generating','completed','invalid','failed','aborted','interrupted')),
   input_snapshot TEXT NOT NULL CHECK(json_valid(input_snapshot)),
   output_text TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,

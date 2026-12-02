@@ -1031,6 +1031,8 @@ export class Database {
       this.db.prepare("UPDATE artifact_requests SET status='interrupted',updated_at=? WHERE status='generating'").run(timestamp);
       // D149: a scheduling request too; the round stays open and a new host message or a retry carries on from its queue.
       this.db.prepare("UPDATE group_chat_schedule_requests SET status='interrupted',updated_at=? WHERE status='generating'").run(timestamp);
+      // D176: a memory organizer request open at startup was interrupted; it is never resent automatically.
+      this.db.prepare("UPDATE memory_organizer_requests SET status='interrupted',updated_at=? WHERE status='generating'").run(timestamp);
       this.db.prepare("UPDATE messages SET status='aborted',updated_at=? WHERE status='streaming' AND run_id IS NOT NULL").run(timestamp);
       return ids.length;
     })();

@@ -41,6 +41,7 @@ import type { ImageAttachment } from '../../shared/schemas/attachment';
 export type MemoryOrganizerHooks = {
   schedule(runId: string): void;
   hostMessageArrived(runId: string): void;
+  cancel(runId: string): void;
 };
 
 type RunContext = {
@@ -1072,6 +1073,7 @@ export class RunService {
     return this.database.transaction(() => {
       const result = work();
       this.appendEvent(runId, 'host_updated', { actionId: result.actionId, kind: result.kind });
+      if (result.kind === 'interject') this.database.afterCommit(() => this.memoryOrganizer?.hostMessageArrived(runId));
       return result;
     });
   }
@@ -1373,6 +1375,7 @@ export class RunService {
       resolve();
       throw error;
     }
+    if (!context.job) this.memoryOrganizer?.cancel(context.runId);
     this.armDeadline(context);
     void runner().then(resolve, error => {
       clearTimeout(context.deadline);
@@ -1550,6 +1553,9 @@ export class RunService {
     this.database.transaction(() => {
       this.database.closeGroupChatRound(roundId, state);
       this.appendEvent(runId, 'group_chat_updated', { roundId, state });
+      if (state === 'done' || state === 'limit') {
+        this.database.afterCommit(() => this.memoryOrganizer?.schedule(runId));
+      }
     });
   }
   private closeOpenRound(runId: string, state: Exclude<GroupChatRoundState, 'open' | 'superseded'>): void {
@@ -1863,7 +1869,10 @@ export class RunService {
       const attemptIndex = snapshot.attempts.filter(a => a.turnId === turnId).length;
       this.database.createAttempt({ requestId, runId: context.runId, turnId, messageId, attemptIndex, status: 'pending', inputSnapshot });
       if (tracked) this.database.openUsage({ requestId, runId: context.runId, agentId: member.agentId, providerId: member.providerId!, modelId: inputSnapshot.modelId, kind: 'turn' });
-      if (!job) this.database.updateRun(context.runId, { currentTurnId: turnId, currentAgentId: member.agentId });
+      if (!job) {
+        this.database.updateRun(context.runId, { currentTurnId: turnId, currentAgentId: member.agentId });
+        this.database.afterCommit(() => this.memoryOrganizer?.cancel(context.runId));
+      }
       this.appendEvent(context.runId, 'turn_started', { turnId, messageId, agentId: member.agentId, requestId });
       return {...inputSnapshot,signal:context.abortController.signal};
     });
@@ -2001,8 +2010,10 @@ export class RunService {
       });
       this.setRunState(context.runId, { status, finishedAt: status === 'paused' ? null : new Date().toISOString(),
         currentTurnId: null, currentAgentId: null, lastError: lastError ?? reason ?? null }, { status, reason });
+      if (!context.groupChat && status === 'completed') {
+        this.database.afterCommit(() => this.memoryOrganizer?.schedule(context.runId));
+      }
     });
-    this.memoryOrganizer?.schedule(context.runId);
   }
 
   /** D134: the output limit of one member's requests: the Run's, never above what that member's model takes. */

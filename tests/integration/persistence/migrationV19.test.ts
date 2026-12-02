@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import Sqlite from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { Database } from '../../../src/main/database/Database';
+import { validateDatabase } from '../../../src/main/database/recovery/validateDatabase';
 import { migration2 } from '../../../src/main/database/migrations/v2';
 import { migration3 } from '../../../src/main/database/migrations/v3';
 import { migration4 } from '../../../src/main/database/migrations/v4';
@@ -53,5 +54,57 @@ describe('migration 19 memory organizer audit', () => {
       expect(raw.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='memory_organizer_requests'").get()).toEqual({ name: 'memory_organizer_requests' });
       expect(raw.prepare('SELECT request_id,kind,state,input_tokens,output_tokens FROM request_usage').all()).toEqual([{ request_id: 'request', kind: 'turn', state: 'reported', input_tokens: 10, output_tokens: 2 }]);
     } finally { db.close(); rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('marks in-flight memory organizer requests as interrupted and usage as unknown on startup recovery', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'roundtable-v19-recovery-'));
+    const path = join(directory, 'recovery.db');
+    const db = new Database(path);
+    await db.initialize();
+    try {
+      const room = db.createRoom({ id: 'project-recovery', name: '恢复项目', objective: '' });
+      db.insertAgent({ id: 'agent-recovery', roomId: room.id, displayName: '成员', roleTemplateId: 'role', displayOrder: 0 });
+      db.insertRun({ id: 'run-recovery', roomId: room.id, status: 'completed', workflowSnapshot: {} });
+      db.insertMemoryOrganizerRequest({
+        requestId: 'memory-req-1',
+        runId: 'run-recovery',
+        agentId: 'agent-recovery',
+        providerId: 'provider',
+        modelId: 'fast',
+        inputSnapshot: { requestId: 'memory-req-1', modelId: 'fast', messages: [{ role: 'user', content: '整理记忆' }], outputTokenLimit: 1200, agentRole: 'memory-organizer', fastReply: true },
+      });
+      db.openUsage({
+        requestId: 'memory-req-1',
+        runId: 'run-recovery',
+        agentId: 'agent-recovery',
+        providerId: 'provider',
+        modelId: 'fast',
+        kind: 'memory',
+      });
+      db.close();
+
+      const reopened = new Database(path);
+      await reopened.initialize();
+      try {
+        reopened.markInFlightRunsInterrupted();
+        const raw = (reopened as unknown as { db: Parameters<typeof validateDatabase>[0] }).db;
+        expect(raw.prepare('SELECT status FROM memory_organizer_requests WHERE request_id=?').get('memory-req-1')).toEqual({ status: 'interrupted' });
+        expect(raw.prepare('SELECT state FROM request_usage WHERE request_id=?').get('memory-req-1')).toEqual({ state: 'unknown' });
+        expect(() => validateDatabase(raw)).not.toThrow();
+      } finally {
+        reopened.close();
+      }
+
+      const verified = new Database(path);
+      await verified.initialize();
+      try {
+        const raw = (verified as unknown as { db: Parameters<typeof validateDatabase>[0] }).db;
+        expect(() => validateDatabase(raw)).not.toThrow();
+      } finally {
+        verified.close();
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

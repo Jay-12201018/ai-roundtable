@@ -214,7 +214,7 @@ function requestShutdown(exitCode = 0): void {
         await runService?.shutdown();
       }
       finally {
-        memoryOrganizer?.shutdown();
+        await memoryOrganizer?.shutdown();
         await ipcCleanup;
       }
     } catch (error) {

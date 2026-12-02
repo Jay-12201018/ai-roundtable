@@ -1,6 +1,6 @@
-// D172: memory is host-owned material. Global memories are available to every discussion when the host has enabled memory,
+// D173: memory is host-owned material. Global memories are available to every discussion when the host has enabled memory,
 // while project memories carry a project room id and cannot cross into another project or an independent discussion.
-// D173: a discussion may carry selected effective artifact versions from its project. The reference records both rooms so Main
+// D174: a discussion may carry selected effective artifact versions from its project. The reference records both rooms so Main
 // can prove that the target discussion and the selected result belong to the same project before adding the material to context.
 export const migration18 = `
 CREATE TABLE memory_settings (

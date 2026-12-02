@@ -32,6 +32,7 @@ describe('独立讨论 in the app (D167)', () => {
   it('opens on a new discussion with the lineup, on the default model, without asking for a project', async () => {
     const f = apis(); render(<App />);
     await screen.findByRole('heading', { name: '想和大家聊点什么？' });
+    await screen.findByRole('list', { name: '成员和模型' });
     expect(f.rooms.createStandalone).toHaveBeenCalledTimes(1);
     expect(f.rooms.createStandalone).toHaveBeenCalledWith({ fallbackModel: { providerId: 'ds', modelId: 'deepseek-flash' } });
     expect(f.rooms.createRoom).not.toHaveBeenCalled();

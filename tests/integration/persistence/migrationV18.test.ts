@@ -78,7 +78,7 @@ describe('migration 18: memory and project artifact references', () => {
     await database.initialize();
     const raw = new Sqlite(path, { readonly: true });
     try {
-      expect(validateDatabase(raw).schemaVersion).toBe(18);
+      expect(validateDatabase(raw).schemaVersion).toBe(19);
       expect(raw.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('memory_settings','project_memory_settings','memories','discussion_artifact_refs') ORDER BY name").pluck().all())
         .toEqual(['discussion_artifact_refs', 'memories', 'memory_settings', 'project_memory_settings']);
       expect(raw.prepare('SELECT id,enabled FROM memory_settings').all()).toEqual([{ id: 1, enabled: 1 }]);
