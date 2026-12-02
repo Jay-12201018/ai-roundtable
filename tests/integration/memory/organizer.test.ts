@@ -383,4 +383,111 @@ describe('MemoryOrganizer', () => {
       await organizer.shutdown();
     } finally { db.close(); }
   });
+
+  it('organizes global and project memories from opening run.task alone and supports updating existing memories', async () => {
+    const db = new Database(':memory:'); db.initialize();
+    try {
+      const room = db.createRoom({ id: 'project-task', name: '项目开场', objective: '' });
+      db.insertRun({
+        id: 'run-task-1',
+        roomId: room.id,
+        status: 'completed',
+        task: '我偏好直接先给结论；本项目先用 TypeScript 落一版 MVP。',
+        workflowSnapshot: {},
+        membersSnapshot: [{ agentId: 'agent', displayName: '成员', providerId: 'provider', modelId: 'fast', roleTemplateId: 'role', systemPrompt: '', displayOrder: 0 }] as never,
+      });
+      // Only agent replies in messages table; host spoke only in run.task.
+      db.insertMessage({ id: 'agent-reply-1', roomId: room.id, runId: 'run-task-1', senderType: 'agent', senderName: '成员', content: '收到，先出 MVP 方案。' });
+
+      const seenInputs: Array<{ messages: Array<{ role: string; content: string }> }> = [];
+      const adapter1 = {
+        streamChat: async function* (input: { messages: Array<{ role: string; content: string }> }) {
+          seenInputs.push(input);
+          yield {
+            type: 'text_delta',
+            requestId: 'x',
+            text: JSON.stringify({
+              candidates: [
+                { action: 'create', sourceMessageId: 'task:run-task-1', scope: 'global', content: '主持人偏好直接先给结论' },
+                { action: 'create', sourceMessageId: 'task:run-task-1', scope: 'project', content: '本项目先用 TypeScript 落一版 MVP' },
+                { action: 'create', sourceMessageId: 'agent-reply-1', scope: 'project', content: '未经确认的成员回复不应保存' },
+              ],
+            }),
+          };
+        },
+      };
+      const registry1 = { scheduleCandidates: () => [{ providerId: 'provider', modelId: 'fast' }], checkGeneration: () => {}, getAdapter: () => adapter1 } as never;
+      await new MemoryOrganizer(db, registry1).organize('run-task-1');
+
+      expect(seenInputs).toHaveLength(1);
+      const userText = seenInputs[0]!.messages.find(m => m.role === 'user')?.content ?? '';
+      expect(userText).toContain('"id":"task:run-task-1"');
+      expect(userText.indexOf('"id":"task:run-task-1"')).toBeLessThan(userText.indexOf('"id":"agent-reply-1"'));
+
+      const globalMemories = db.listMemories({ scope: 'global' });
+      const projectMemories = db.listMemories({ scope: 'project', projectRoomId: room.id });
+      expect(globalMemories).toMatchObject([{
+        content: '主持人偏好直接先给结论',
+        sourceType: 'task',
+        sourceRoomId: room.id,
+        sourceRunId: 'run-task-1',
+        sourceMessageId: null,
+        sourceContext: {
+          discussionName: '项目开场',
+          messageId: 'run-task-1',
+          messagePreview: '我偏好直接先给结论；本项目先用 TypeScript 落一版 MVP。',
+        },
+      }]);
+      expect(projectMemories).toMatchObject([{
+        content: '本项目先用 TypeScript 落一版 MVP',
+        sourceType: 'task',
+        sourceRoomId: room.id,
+        sourceRunId: 'run-task-1',
+        sourceMessageId: null,
+      }]);
+
+      // Follow-up run whose opening task updates the existing project memory, and a message later updates the global memory.
+      db.insertRun({
+        id: 'run-task-2',
+        roomId: room.id,
+        status: 'completed',
+        task: '本项目 MVP 改用 TypeScript + SQLite 落地。',
+        workflowSnapshot: {},
+        membersSnapshot: [{ agentId: 'agent', displayName: '成员', providerId: 'provider', modelId: 'fast', roleTemplateId: 'role', systemPrompt: '', displayOrder: 0 }] as never,
+      });
+      db.insertMessage({ id: 'host-msg-2', roomId: room.id, runId: 'run-task-2', senderType: 'user', senderName: '主持人', content: '以后给结论时顺带给三条理由。' });
+      const adapter2 = {
+        streamChat: async function* () {
+          yield {
+            type: 'text_delta',
+            requestId: 'y',
+            text: JSON.stringify({
+              candidates: [
+                { action: 'update', memoryId: projectMemories[0]!.id, sourceMessageId: 'task:run-task-2', scope: 'project', content: '本项目 MVP 采用 TypeScript + SQLite 落地' },
+                { action: 'update', memoryId: globalMemories[0]!.id, sourceMessageId: 'host-msg-2', scope: 'global', content: '主持人偏好先给结论并附三条理由' },
+              ],
+            }),
+          };
+        },
+      };
+      const registry2 = { scheduleCandidates: () => [{ providerId: 'provider', modelId: 'fast' }], checkGeneration: () => {}, getAdapter: () => adapter2 } as never;
+      await new MemoryOrganizer(db, registry2).organize('run-task-2');
+
+      expect(db.getMemory(projectMemories[0]!.id)).toMatchObject({
+        content: '本项目 MVP 采用 TypeScript + SQLite 落地',
+        sourceType: 'task',
+        sourceRoomId: room.id,
+        sourceRunId: 'run-task-2',
+        sourceMessageId: null,
+      });
+      expect(db.getMemory(globalMemories[0]!.id)).toMatchObject({
+        content: '主持人偏好先给结论并附三条理由',
+        sourceType: 'message',
+        sourceRoomId: room.id,
+        sourceRunId: null,
+        sourceMessageId: 'host-msg-2',
+      });
+      expect(() => validateDatabase((db as unknown as { db: Parameters<typeof validateDatabase>[0] }).db)).not.toThrow();
+    } finally { db.close(); }
+  });
 });

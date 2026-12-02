@@ -393,56 +393,75 @@ export class Database {
     return this.getProjectMemorySettings(projectRoomId);
   }
 
+  private mapMemoryRow(row: Record<string, unknown>): Memory {
+    const sourceContext = row.sourceType === 'message' && row.sourceMessageId !== null
+      ? {
+        discussionName: String(row.sourceDiscussionName),
+        messageId: String(row.sourceMessageId),
+        messagePreview: String(row.sourceMessageContent ?? '').slice(0, 240),
+        messageCreatedAt: String(row.sourceMessageCreatedAt),
+      }
+      : row.sourceType === 'task' && row.sourceRunId !== null
+        ? {
+          discussionName: String(row.sourceDiscussionName),
+          messageId: String(row.sourceRunId),
+          messagePreview: String(row.sourceRunTask ?? '').slice(0, 240),
+          messageCreatedAt: String(row.sourceRunCreatedAt),
+        }
+        : undefined;
+    return {
+      id: row.id,
+      scope: row.scope,
+      projectRoomId: row.projectRoomId ?? null,
+      content: row.content,
+      sourceType: row.sourceType,
+      sourceRoomId: row.sourceRoomId ?? null,
+      sourceRunId: row.sourceRunId ?? null,
+      sourceMessageId: row.sourceMessageId ?? null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      ...(sourceContext ? { sourceContext } : {}),
+    } as Memory;
+  }
+
   listMemories(input: MemoryListInput = {}): Memory[] {
     this.assertInitialized();
     const scope = input.scope;
     const projectRoomId = input.projectRoomId;
     const rows = this.db.prepare(`SELECT m.id,m.scope,m.project_room_id AS projectRoomId,m.content,m.source_type AS sourceType,
-      m.source_room_id AS sourceRoomId,m.source_message_id AS sourceMessageId,m.created_at AS createdAt,m.updated_at AS updatedAt,
-      source_room.name AS sourceDiscussionName,source_message.content AS sourceMessageContent,source_message.created_at AS sourceMessageCreatedAt
+      m.source_room_id AS sourceRoomId,m.source_run_id AS sourceRunId,m.source_message_id AS sourceMessageId,m.created_at AS createdAt,m.updated_at AS updatedAt,
+      source_room.name AS sourceDiscussionName,source_message.content AS sourceMessageContent,source_message.created_at AS sourceMessageCreatedAt,
+      source_run.task AS sourceRunTask,source_run.created_at AS sourceRunCreatedAt
       FROM memories m
       LEFT JOIN rooms source_room ON source_room.id=m.source_room_id
       LEFT JOIN messages source_message ON source_message.id=m.source_message_id
+      LEFT JOIN workflow_runs source_run ON source_run.id=m.source_run_id
       WHERE (? IS NULL OR m.scope=?) AND (? IS NULL OR m.project_room_id=? )
       ORDER BY CASE WHEN m.scope='global' THEN 0 ELSE 1 END,m.created_at,m.id`).all(scope ?? null, scope ?? null, projectRoomId ?? null, projectRoomId ?? null) as Array<Record<string, unknown>>;
-    return rows.map(row => {
-      const sourceContext = row.sourceMessageId === null ? undefined : {
-        discussionName: row.sourceDiscussionName,
-        messageId: row.sourceMessageId,
-        messagePreview: String(row.sourceMessageContent ?? '').slice(0, 240),
-        messageCreatedAt: row.sourceMessageCreatedAt,
-      };
-      return { id: row.id, scope: row.scope, projectRoomId: row.projectRoomId ?? null, content: row.content, sourceType: row.sourceType,
-        sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null, createdAt: row.createdAt, updatedAt: row.updatedAt,
-        ...(sourceContext ? { sourceContext } : {}) };
-    }) as Memory[];
+    return rows.map(row => this.mapMemoryRow(row));
   }
 
   insertMemory(input: Omit<Memory, 'createdAt' | 'updatedAt'>): Memory {
     this.assertInitialized();
     const timestamp = now();
-    this.db.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,?)`).run(input.id, input.scope, input.projectRoomId, input.content, input.sourceType, input.sourceRoomId, input.sourceMessageId, timestamp, timestamp);
+    this.db.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?)`).run(input.id, input.scope, input.projectRoomId, input.content, input.sourceType, input.sourceRoomId, input.sourceRunId ?? null, input.sourceMessageId, timestamp, timestamp);
     return this.getMemory(input.id)!;
   }
 
   getMemory(id: string): Memory | undefined {
     this.assertInitialized();
     const row = this.db.prepare(`SELECT m.id,m.scope,m.project_room_id AS projectRoomId,m.content,m.source_type AS sourceType,
-      m.source_room_id AS sourceRoomId,m.source_message_id AS sourceMessageId,m.created_at AS createdAt,m.updated_at AS updatedAt,
-      source_room.name AS sourceDiscussionName,source_message.content AS sourceMessageContent,source_message.created_at AS sourceMessageCreatedAt
-      FROM memories m LEFT JOIN rooms source_room ON source_room.id=m.source_room_id LEFT JOIN messages source_message ON source_message.id=m.source_message_id
+      m.source_room_id AS sourceRoomId,m.source_run_id AS sourceRunId,m.source_message_id AS sourceMessageId,m.created_at AS createdAt,m.updated_at AS updatedAt,
+      source_room.name AS sourceDiscussionName,source_message.content AS sourceMessageContent,source_message.created_at AS sourceMessageCreatedAt,
+      source_run.task AS sourceRunTask,source_run.created_at AS sourceRunCreatedAt
+      FROM memories m
+      LEFT JOIN rooms source_room ON source_room.id=m.source_room_id
+      LEFT JOIN messages source_message ON source_message.id=m.source_message_id
+      LEFT JOIN workflow_runs source_run ON source_run.id=m.source_run_id
       WHERE m.id=?`).get(id) as Record<string, unknown> | undefined;
     if (!row) return;
-    const sourceContext = row.sourceMessageId === null ? undefined : {
-      discussionName: row.sourceDiscussionName,
-      messageId: row.sourceMessageId,
-      messagePreview: String(row.sourceMessageContent ?? '').slice(0, 240),
-      messageCreatedAt: row.sourceMessageCreatedAt,
-    };
-    return { id: row.id, scope: row.scope, projectRoomId: row.projectRoomId ?? null, content: row.content, sourceType: row.sourceType,
-      sourceRoomId: row.sourceRoomId ?? null, sourceMessageId: row.sourceMessageId ?? null, createdAt: row.createdAt, updatedAt: row.updatedAt,
-      ...(sourceContext ? { sourceContext } : {}) } as Memory;
+    return this.mapMemoryRow(row);
   }
 
   updateMemoryContent(id: string, content: string): Memory | undefined {
@@ -453,8 +472,15 @@ export class Database {
 
   updateMemoryWithSource(id: string, content: string, sourceRoomId: string, sourceMessageId: string): Memory | undefined {
     this.assertInitialized();
-    this.db.prepare('UPDATE memories SET content=?,source_type=\'message\',source_room_id=?,source_message_id=?,updated_at=? WHERE id=?')
+    this.db.prepare("UPDATE memories SET content=?,source_type='message',source_room_id=?,source_run_id=NULL,source_message_id=?,updated_at=? WHERE id=?")
       .run(content, sourceRoomId, sourceMessageId, now(), id);
+    return this.getMemory(id);
+  }
+
+  updateMemoryWithTaskSource(id: string, content: string, sourceRoomId: string, sourceRunId: string): Memory | undefined {
+    this.assertInitialized();
+    this.db.prepare("UPDATE memories SET content=?,source_type='task',source_room_id=?,source_run_id=?,source_message_id=NULL,updated_at=? WHERE id=?")
+      .run(content, sourceRoomId, sourceRunId, now(), id);
     return this.getMemory(id);
   }
 

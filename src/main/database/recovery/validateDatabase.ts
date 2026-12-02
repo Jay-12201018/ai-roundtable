@@ -341,11 +341,14 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
       assertNoRows(db, "SELECT 1 FROM project_memory_settings s LEFT JOIN rooms r ON r.id=s.project_room_id WHERE r.kind<>'project' LIMIT 1", 'Project memory setting points outside a project');
       assertNoRows(db, `SELECT 1 FROM memories m
         LEFT JOIN messages source ON source.id=m.source_message_id
+        LEFT JOIN workflow_runs source_run ON source_run.id=m.source_run_id
         WHERE (m.scope='global' AND m.project_room_id IS NOT NULL)
           OR (m.scope='project' AND m.project_room_id IS NULL)
-          OR (m.source_type='message' AND (source.id IS NULL OR source.room_id<>m.source_room_id))
-          OR (m.source_type='message' AND m.scope='project' AND (m.project_room_id<>m.source_room_id OR (SELECT kind FROM rooms WHERE id=m.source_room_id)<>'project'))
-          OR (m.source_type='manual' AND (m.source_room_id IS NOT NULL OR m.source_message_id IS NOT NULL)) LIMIT 1`, 'Invalid memory scope');
+          OR (m.source_type='message' AND (m.source_run_id IS NOT NULL OR source.id IS NULL OR source.room_id<>m.source_room_id))
+          OR (m.source_type='message' AND m.scope='project' AND (m.project_room_id<>m.source_room_id OR COALESCE((SELECT kind FROM rooms WHERE id=m.source_room_id),'')<>'project'))
+          OR (m.source_type='task' AND (m.source_message_id IS NOT NULL OR source_run.id IS NULL OR source_run.room_id<>m.source_room_id OR source_run.task IS NULL OR length(trim(source_run.task))=0))
+          OR (m.source_type='task' AND m.scope='project' AND (m.project_room_id<>m.source_room_id OR COALESCE((SELECT kind FROM rooms WHERE id=m.source_room_id),'')<>'project'))
+          OR (m.source_type='manual' AND (m.source_room_id IS NOT NULL OR m.source_run_id IS NOT NULL OR m.source_message_id IS NOT NULL)) LIMIT 1`, 'Invalid memory scope');
       assertNoRows(db, `SELECT 1 FROM discussion_artifact_refs ref
         LEFT JOIN workflow_runs target ON target.id=ref.run_id
         LEFT JOIN rooms project ON project.id=ref.project_room_id

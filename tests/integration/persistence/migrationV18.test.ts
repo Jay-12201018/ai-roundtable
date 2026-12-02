@@ -46,11 +46,11 @@ function createV17Database(): string {
   });
   db.prepare("INSERT INTO rooms(id,name,objective,kind,default_mode,created_at,updated_at) VALUES('standalone-a','独立讨论','','standalone','group-chat',?,?)")
     .run(timestamp, timestamp);
-  db.prepare("INSERT INTO workflow_runs(id,room_id,status,workflow_snapshot,created_at,updated_at) VALUES('project-run','project-a','completed','{}',?,?)")
+  db.prepare("INSERT INTO workflow_runs(id,room_id,status,workflow_snapshot,task,created_at,updated_at) VALUES('project-run','project-a','completed','{}','项目开场目标：试点先做两所学校',?,?)")
     .run(timestamp, timestamp);
-  db.prepare("INSERT INTO workflow_runs(id,room_id,status,workflow_snapshot,created_at,updated_at) VALUES('project-next-run','project-a','idle','{}',?,?)")
+  db.prepare("INSERT INTO workflow_runs(id,room_id,status,workflow_snapshot,task,created_at,updated_at) VALUES('project-next-run','project-a','idle','{}','   ',?,?)")
     .run(timestamp, timestamp);
-  db.prepare("INSERT INTO workflow_runs(id,room_id,status,workflow_snapshot,created_at,updated_at) VALUES('standalone-run','standalone-a','completed','{}',?,?)")
+  db.prepare("INSERT INTO workflow_runs(id,room_id,status,workflow_snapshot,task,created_at,updated_at) VALUES('standalone-run','standalone-a','completed','{}','独立讨论开场问题',?,?)")
     .run(timestamp, timestamp);
   db.close();
   return path;
@@ -96,25 +96,54 @@ describe('migration 18: memory and project artifact references', () => {
     const raw = new Sqlite(path);
     const timestamp = '2026-11-20T00:01:00.000Z';
     try {
-      raw.prepare(`INSERT INTO messages(id,room_id,run_id,turn_id,sender_type,sender_name,content,status,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('project-message', 'project-a', 'project-run', null, 'user', '主持人', '试点先做两所学校', 'completed', timestamp, timestamp);
-      raw.prepare(`INSERT INTO messages(id,room_id,run_id,turn_id,sender_type,sender_name,content,status,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('standalone-message', 'standalone-a', 'standalone-run', null, 'user', '主持人', '独立讨论内容', 'completed', timestamp, timestamp);
+      database.insertMessage({ id: 'project-message', roomId: 'project-a', runId: 'project-run', senderType: 'user', senderName: '主持人', content: '试点先做两所学校', status: 'completed' });
+      database.insertMessage({ id: 'standalone-message', roomId: 'standalone-a', runId: 'standalone-run', senderType: 'user', senderName: '主持人', content: '独立讨论内容', status: 'completed' });
 
-      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?)`).run('global-memory', 'global', null, '主持人希望回复简短。', 'message', 'project-a', 'project-message', timestamp, timestamp);
-      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?)`).run('project-memory', 'project', 'project-a', '试点先做两所学校。', 'message', 'project-a', 'project-message', timestamp, timestamp);
-      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?)`).run('manual-memory', 'global', null, '主持人手动补充的偏好。', 'manual', null, null, timestamp, timestamp);
+      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('global-memory', 'global', null, '主持人希望回复简短。', 'message', 'project-a', null, 'project-message', timestamp, timestamp);
+      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('project-memory', 'project', 'project-a', '试点先做两所学校。', 'message', 'project-a', null, 'project-message', timestamp, timestamp);
+      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('task-project-memory', 'project', 'project-a', '开场目标：试点先做两所学校。', 'task', 'project-a', 'project-run', null, timestamp, timestamp);
+      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('task-global-memory', 'global', null, '独立讨论开场偏好。', 'task', 'standalone-a', 'standalone-run', null, timestamp, timestamp);
+      raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('manual-memory', 'global', null, '主持人手动补充的偏好。', 'manual', null, null, null, timestamp, timestamp);
 
-      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?)`).run('bad-scope', 'project', 'standalone-a', '越界项目记忆', 'message', 'standalone-a', 'standalone-message', timestamp, timestamp)).toThrow();
-      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?)`).run('bad-source', 'project', 'project-a', '错误来源', 'message', 'standalone-a', 'standalone-message', timestamp, timestamp)).toThrow();
-      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_message_id,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?)`).run('bad-manual', 'global', null, '手动记忆不能带伪来源', 'manual', 'project-a', 'project-message', timestamp, timestamp)).toThrow();
+      expect(database.getMemory('task-project-memory')).toMatchObject({
+        id: 'task-project-memory',
+        scope: 'project',
+        projectRoomId: 'project-a',
+        sourceType: 'task',
+        sourceRoomId: 'project-a',
+        sourceRunId: 'project-run',
+        sourceMessageId: null,
+        sourceContext: {
+          discussionName: '项目 A',
+          messageId: 'project-run',
+          messagePreview: '项目开场目标：试点先做两所学校',
+          messageCreatedAt: '2026-11-20T00:00:00.000Z',
+        },
+      });
+      expect(database.listMemories({ scope: 'project', projectRoomId: 'project-a' }).find(item => item.id === 'task-project-memory')?.sourceContext)
+        .toMatchObject({ discussionName: '项目 A', messageId: 'project-run', messagePreview: '项目开场目标：试点先做两所学校' });
+
+      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-scope', 'project', 'standalone-a', '越界项目记忆', 'message', 'standalone-a', null, 'standalone-message', timestamp, timestamp)).toThrow();
+      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-source', 'project', 'project-a', '错误来源', 'message', 'standalone-a', null, 'standalone-message', timestamp, timestamp)).toThrow();
+      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-task-room', 'project', 'project-a', '跨房间任务来源', 'task', 'project-a', 'standalone-run', null, timestamp, timestamp)).toThrow();
+      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-task-empty', 'project', 'project-a', '空任务不能当来源', 'task', 'project-a', 'project-next-run', null, timestamp, timestamp)).toThrow();
+      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-task-standalone', 'project', 'standalone-a', '独立讨论不能写项目任务记忆', 'task', 'standalone-a', 'standalone-run', null, timestamp, timestamp)).toThrow();
+      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-task-both', 'global', null, '任务记忆不能同时带消息ID', 'task', 'project-a', 'project-run', 'project-message', timestamp, timestamp)).toThrow();
+      expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-manual', 'global', null, '手动记忆不能带伪来源', 'manual', 'project-a', null, 'project-message', timestamp, timestamp)).toThrow();
       expect(() => raw.prepare('INSERT INTO project_memory_settings(project_room_id,use_global_memory,updated_at) VALUES(?,?,?)').run('standalone-a', 0, timestamp)).toThrow();
+      expect(validateDatabase(raw).schemaVersion).toBe(19);
 
       const projectVersion = seedValidArtifact(raw, 'project', 'project-run', 'project-a', timestamp);
       const standaloneVersion = seedValidArtifact(raw, 'standalone', 'standalone-run', 'standalone-a', timestamp);

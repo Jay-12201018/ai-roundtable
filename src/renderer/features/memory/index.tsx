@@ -8,7 +8,7 @@ import './memory.css';
 
 type MemoryScope = 'global' | 'project';
 
-const sourceText = (memory: Memory) => memory.sourceType === 'manual' ? '手动添加' : '来自主持人消息';
+const sourceText = (memory: Memory) => memory.sourceType === 'manual' ? '手动添加' : '来自讨论（经主持人确认）';
 const dateTimeText = (value: string) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;

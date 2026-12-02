@@ -70,6 +70,7 @@ describe('全局记忆管理', () => {
     render(<GlobalMemoryPanel api={api} />);
     const panel = await screen.findByRole('region', { name: '全局记忆' });
     expect(within(panel).getByText(/手动添加 · 没有讨论来源/u)).toBeTruthy();
+    expect(within(panel).getByText(/来自讨论（经主持人确认）/u)).toBeTruthy();
     expect(within(panel).getByText(/来源讨论：招生试点/u)).toBeTruthy();
     expect(within(panel).getByText(/来源消息：主持人：先做两所学校。/u)).toBeTruthy();
     expect(within(panel).getByText(/来源时间：/u)).toBeTruthy();

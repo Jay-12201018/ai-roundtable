@@ -5,8 +5,12 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Sqlite from 'better-sqlite3';
-import { closeFixtures, hostFixture, roomId, startFree } from '../host/fixtures';
+import { closeFixtures, hostFixture, members, roomId, ScriptedProvider, startFree } from '../host/fixtures';
 import { ArtifactService } from '../../../src/main/artifact/ArtifactService';
+import { Database } from '../../../src/main/database/Database';
+import { MemoryService } from '../../../src/main/memory/MemoryService';
+import { RunService } from '../../../src/main/services/RunService';
+import { createPublicMessagesBuilder } from '../../../src/main/context/wirePublicContext';
 import { validateDatabase } from '../../../src/main/database/recovery/validateDatabase';
 import { artifactKindValues, artifactListSchema, artifactVersionDetailSchema, codeCandidateListSchema, type ArtifactKind } from '../../../src/shared/schemas/artifact';
 import { runSnapshotSchema } from '../../../src/shared/schemas/run';
@@ -401,6 +405,74 @@ describe('structured artifacts (D118–D123)', () => {
     await f.run.waitForIdle(runId);
     expect(() => f.run.previewArtifact({ runId, kind: 'prd', agentId: 'nobody' })).toThrowError(expect.objectContaining({ code: 'not_found' }));
     expect(f.run.previewArtifact({ runId, kind: 'prd', agentId: 'c' })).toMatchObject({ available: true, agentId: 'c' });
+  });
+
+  it('includes project brief, active memories, and attached project artifacts in the shared artifact prefix (D120, D168)', async () => {
+    const db = new Database(':memory:');
+    db.initialize();
+    const provider = new ScriptedProvider();
+    const memory = new MemoryService(db);
+    const readMemories = (targetRoomId: string) => memory.listForContext(targetRoomId);
+    const readArtifacts = (targetRunId: string) => db.listDiscussionArtifacts(targetRunId);
+    const run = new RunService(db, provider, createPublicMessagesBuilder(undefined, readMemories, readArtifacts), undefined, undefined, readMemories, readArtifacts);
+    const artifacts = new ArtifactService(db, run);
+    try {
+      db.createRoom({ id: roomId, name: '校园跑腿项目', objective: '', brief: '面向本校学生的校园跑腿工具，第一期仅支持校内取快递。' });
+      for (const member of members) db.insertAgent(member);
+      memory.create({ scope: 'global', content: '所有文档优先给可执行结论。', sourceType: 'manual' });
+      memory.create({ scope: 'project', projectRoomId: roomId, content: '第一期只在两所试点校区上线。', sourceType: 'manual' });
+
+      // First discussion generates an effective project artifact (minutes).
+      const firstRun = await run.start({ roomId, task: '确认第一期里程碑', workflowSnapshot: {}, mode: 'automatic', maxTurns: 3 });
+      await run.waitForIdle(firstRun.runId);
+      provider.answers.set(provider.inputs.length, text(validDocuments.minutes));
+      const firstPreview = run.previewArtifact({ runId: firstRun.runId, kind: 'minutes' });
+      expect(firstPreview.available).toBe(true);
+      const firstResult = run.generateArtifact({ runId: firstRun.runId, clientRequestId: 'm-ref', kind: 'minutes', agentId: firstPreview.agentId! });
+      await run.waitForIdle(firstRun.runId);
+      expect(artifacts.getVersion({ runId: firstRun.runId, versionId: firstResult.versionId }).version.status).toBe('valid');
+
+      // Second discussion in the same project carries the effective artifact reference.
+      const secondRun = await run.start({ roomId, task: '细化下单需求并整理文档', workflowSnapshot: {}, mode: 'automatic', maxTurns: 3, artifactVersionIds: [firstResult.versionId] });
+      await run.waitForIdle(secondRun.runId);
+
+      for (const kind of ['prd', 'actions'] as const) {
+        provider.answers.set(provider.inputs.length, text(validDocuments[kind]));
+        const preview = run.previewArtifact({ runId: secondRun.runId, kind });
+        expect(preview.available).toBe(true);
+        run.generateArtifact({ runId: secondRun.runId, clientRequestId: `bg-${kind}`, kind, agentId: preview.agentId! });
+        await run.waitForIdle(secondRun.runId);
+      }
+
+      const [prdRequest, actionsRequest] = provider.inputs.slice(-2);
+      const prdContent = messageTextOf(prdRequest.messages.at(-1)!.content);
+      const actionsContent = messageTextOf(actionsRequest.messages.at(-1)!.content);
+      expect(prdContent).toContain('【项目说明 · 应用附上的背景材料】');
+      expect(prdContent).toContain('面向本校学生的校园跑腿工具，第一期仅支持校内取快递。');
+      expect(prdContent).toContain('【关于主持人的记忆 · 应用附上的背景材料】');
+      expect(prdContent).toContain('所有文档优先给可执行结论。');
+      expect(prdContent).toContain('【项目记忆 · 应用附上的背景材料】');
+      expect(prdContent).toContain('第一期只在两所试点校区上线。');
+      expect(prdContent).toContain('【项目成果 · 应用附上的参考材料】');
+      expect(prdContent).toContain(validDocuments.minutes.title);
+      expect(prdContent).toContain('只整理讨论记录以及上方应用附上的背景/参考材料里已经有的内容');
+
+      const taskPos = prdContent.indexOf('【讨论任务 · 主持人设定】');
+      const rulesPos = prdContent.indexOf('【整理要求');
+      expect(prdContent.indexOf('【项目说明 · 应用附上的背景材料】')).toBeLessThan(taskPos);
+      expect(prdContent.indexOf('【关于主持人的记忆 · 应用附上的背景材料】')).toBeLessThan(taskPos);
+      expect(prdContent.indexOf('【项目记忆 · 应用附上的背景材料】')).toBeLessThan(taskPos);
+      expect(prdContent.indexOf('【项目成果 · 应用附上的参考材料】')).toBeLessThan(taskPos);
+      expect(taskPos).toBeLessThan(rulesPos);
+
+      // Shared prefix across artifact kinds stays byte-identical for prompt cache hits (D120).
+      expect(prdRequest.messages.slice(0, -1)).toEqual(actionsRequest.messages.slice(0, -1));
+      expect(prdContent.slice(0, rulesPos)).toBe(actionsContent.slice(0, actionsContent.indexOf('【整理要求')));
+      expect(artifacts.list({ runId: secondRun.runId }).artifacts.map(item => item.kind)).toEqual(['prd', 'actions']);
+    } finally {
+      await run.shutdown();
+      db.close();
+    }
   });
 });
 

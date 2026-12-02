@@ -51,12 +51,16 @@ export class MemoryService {
       if (parsed.scope === 'project' && parsed.sourceRoomId !== parsed.projectRoomId) throw new ContractError('invalid_input');
       const source = this.database.getMessage(parsed.sourceMessageId!);
       if (!source || source.roomId !== parsed.sourceRoomId || source.senderType !== 'user') throw new ContractError('invalid_input');
+    } else if (parsed.sourceType === 'task') {
+      if (parsed.scope === 'project' && parsed.sourceRoomId !== parsed.projectRoomId) throw new ContractError('invalid_input');
+      const run = this.database.getRun(parsed.sourceRunId!);
+      if (!run || run.roomId !== parsed.sourceRoomId || !run.task?.trim()) throw new ContractError('invalid_input');
     }
     const existing = this.database.listMemories({ scope: parsed.scope, ...(parsed.scope === 'project' ? { projectRoomId: parsed.projectRoomId } : {}) });
     if (existing.length >= MEMORY_MAX_COUNT) throw new ContractError('invalid_input');
     const created = this.database.insertMemory({
       id: randomUUID(), scope: parsed.scope, projectRoomId: parsed.projectRoomId ?? null, content: parsed.content,
-      sourceType: parsed.sourceType, sourceRoomId: parsed.sourceRoomId ?? null, sourceMessageId: parsed.sourceMessageId ?? null,
+      sourceType: parsed.sourceType, sourceRoomId: parsed.sourceRoomId ?? null, sourceRunId: parsed.sourceRunId ?? null, sourceMessageId: parsed.sourceMessageId ?? null,
     });
     return created;
   }
@@ -78,6 +82,16 @@ export class MemoryService {
     return updated;
   }
 
+  updateWithTaskSource(id: string, content: string, sourceRoomId: string, sourceRunId: string): Memory {
+    const current = this.database.getMemory(id);
+    const run = this.database.getRun(sourceRunId);
+    if (!current || !run || run.roomId !== sourceRoomId || !run.task?.trim()) throw new ContractError('invalid_input');
+    if (current.scope === 'project' && current.projectRoomId !== sourceRoomId) throw new ContractError('invalid_input');
+    const updated = this.database.updateMemoryWithTaskSource(id, content, sourceRoomId, sourceRunId);
+    if (!updated) throw new ContractError('not_found');
+    return updated;
+  }
+
   createFromApprovedMessage(input: MemoryCreateInput): Memory {
     const parsed = memoryCreateInputSchema.parse({ ...input, sourceType: 'message' });
     if (parsed.scope === 'project') this.getProjectSettings(parsed.projectRoomId!);
@@ -86,7 +100,19 @@ export class MemoryService {
     const existing = this.database.listMemories({ scope: parsed.scope, ...(parsed.scope === 'project' ? { projectRoomId: parsed.projectRoomId } : {}) });
     if (existing.length >= MEMORY_MAX_COUNT) throw new ContractError('invalid_input');
     return this.database.insertMemory({ id: randomUUID(), scope: parsed.scope, projectRoomId: parsed.projectRoomId ?? null, content: parsed.content,
-      sourceType: 'message', sourceRoomId: parsed.sourceRoomId!, sourceMessageId: parsed.sourceMessageId! });
+      sourceType: 'message', sourceRoomId: parsed.sourceRoomId!, sourceRunId: null, sourceMessageId: parsed.sourceMessageId! });
+  }
+
+  createFromApprovedTask(input: MemoryCreateInput): Memory {
+    const parsed = memoryCreateInputSchema.parse({ ...input, sourceType: 'task' });
+    if (parsed.scope === 'project') this.getProjectSettings(parsed.projectRoomId!);
+    if (parsed.scope === 'project' && parsed.sourceRoomId !== parsed.projectRoomId) throw new ContractError('invalid_input');
+    const run = this.database.getRun(parsed.sourceRunId!);
+    if (!run || run.roomId !== parsed.sourceRoomId || !run.task?.trim()) throw new ContractError('invalid_input');
+    const existing = this.database.listMemories({ scope: parsed.scope, ...(parsed.scope === 'project' ? { projectRoomId: parsed.projectRoomId } : {}) });
+    if (existing.length >= MEMORY_MAX_COUNT) throw new ContractError('invalid_input');
+    return this.database.insertMemory({ id: randomUUID(), scope: parsed.scope, projectRoomId: parsed.projectRoomId ?? null, content: parsed.content,
+      sourceType: 'task', sourceRoomId: parsed.sourceRoomId!, sourceRunId: parsed.sourceRunId!, sourceMessageId: null });
   }
 
   delete(id: string): void {

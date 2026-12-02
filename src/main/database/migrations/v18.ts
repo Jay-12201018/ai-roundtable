@@ -31,28 +31,46 @@ CREATE TABLE memories (
   scope TEXT NOT NULL CHECK(scope IN ('global','project')),
   project_room_id TEXT REFERENCES rooms(id) ON DELETE CASCADE,
   content TEXT NOT NULL CHECK(typeof(content)='text' AND length(trim(content)) BETWEEN 1 AND 2000),
-  source_type TEXT NOT NULL CHECK(source_type IN ('message','manual')),
+  source_type TEXT NOT NULL CHECK(source_type IN ('message','task','manual')),
   source_room_id TEXT REFERENCES rooms(id) ON DELETE CASCADE,
+  source_run_id TEXT REFERENCES workflow_runs(id) ON DELETE CASCADE,
   source_message_id TEXT REFERENCES messages(id) ON DELETE CASCADE,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   CHECK((scope='global' AND project_room_id IS NULL) OR (scope='project' AND project_room_id IS NOT NULL)),
-  CHECK((source_type='manual' AND source_room_id IS NULL AND source_message_id IS NULL)
-    OR (source_type='message' AND source_room_id IS NOT NULL AND source_message_id IS NOT NULL))
+  CHECK((source_type='manual' AND source_room_id IS NULL AND source_run_id IS NULL AND source_message_id IS NULL)
+    OR (source_type='message' AND source_room_id IS NOT NULL AND source_run_id IS NULL AND source_message_id IS NOT NULL)
+    OR (source_type='task' AND source_room_id IS NOT NULL AND source_run_id IS NOT NULL AND source_message_id IS NULL))
 );
 CREATE INDEX idx_memories_scope ON memories(scope,project_room_id,updated_at);
 CREATE TRIGGER memories_source_insert BEFORE INSERT ON memories BEGIN
-  SELECT CASE WHEN NEW.source_type='message' AND (
-    NOT EXISTS(SELECT 1 FROM messages m WHERE m.id=NEW.source_message_id AND m.room_id=NEW.source_room_id)
-    OR (NEW.scope='project' AND NEW.project_room_id<>NEW.source_room_id)
-    OR (NEW.scope='project' AND COALESCE((SELECT kind FROM rooms WHERE id=NEW.source_room_id),'')<>'project')
+  SELECT CASE WHEN (
+    NEW.source_type='message' AND (
+      NOT EXISTS(SELECT 1 FROM messages m WHERE m.id=NEW.source_message_id AND m.room_id=NEW.source_room_id)
+      OR (NEW.scope='project' AND NEW.project_room_id<>NEW.source_room_id)
+      OR (NEW.scope='project' AND COALESCE((SELECT kind FROM rooms WHERE id=NEW.source_room_id),'')<>'project')
+    )
+  ) OR (
+    NEW.source_type='task' AND (
+      NOT EXISTS(SELECT 1 FROM workflow_runs w WHERE w.id=NEW.source_run_id AND w.room_id=NEW.source_room_id AND w.task IS NOT NULL AND length(trim(w.task))>0)
+      OR (NEW.scope='project' AND NEW.project_room_id<>NEW.source_room_id)
+      OR (NEW.scope='project' AND COALESCE((SELECT kind FROM rooms WHERE id=NEW.source_room_id),'')<>'project')
+    )
   ) THEN RAISE(ABORT,'Memory source is outside its scope') END;
 END;
-CREATE TRIGGER memories_source_update BEFORE UPDATE OF scope,project_room_id,source_type,source_room_id,source_message_id ON memories BEGIN
-  SELECT CASE WHEN NEW.source_type='message' AND (
-    NOT EXISTS(SELECT 1 FROM messages m WHERE m.id=NEW.source_message_id AND m.room_id=NEW.source_room_id)
-    OR (NEW.scope='project' AND NEW.project_room_id<>NEW.source_room_id)
-    OR (NEW.scope='project' AND COALESCE((SELECT kind FROM rooms WHERE id=NEW.source_room_id),'')<>'project')
+CREATE TRIGGER memories_source_update BEFORE UPDATE OF scope,project_room_id,source_type,source_room_id,source_run_id,source_message_id ON memories BEGIN
+  SELECT CASE WHEN (
+    NEW.source_type='message' AND (
+      NOT EXISTS(SELECT 1 FROM messages m WHERE m.id=NEW.source_message_id AND m.room_id=NEW.source_room_id)
+      OR (NEW.scope='project' AND NEW.project_room_id<>NEW.source_room_id)
+      OR (NEW.scope='project' AND COALESCE((SELECT kind FROM rooms WHERE id=NEW.source_room_id),'')<>'project')
+    )
+  ) OR (
+    NEW.source_type='task' AND (
+      NOT EXISTS(SELECT 1 FROM workflow_runs w WHERE w.id=NEW.source_run_id AND w.room_id=NEW.source_room_id AND w.task IS NOT NULL AND length(trim(w.task))>0)
+      OR (NEW.scope='project' AND NEW.project_room_id<>NEW.source_room_id)
+      OR (NEW.scope='project' AND COALESCE((SELECT kind FROM rooms WHERE id=NEW.source_room_id),'')<>'project')
+    )
   ) THEN RAISE(ABORT,'Memory source is outside its scope') END;
 END;
 

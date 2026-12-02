@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { idSchema, timestampSchema } from './common';
 
 export const memoryScopeSchema = z.enum(['global', 'project']);
-export const memorySourceTypeSchema = z.enum(['message', 'manual']);
+export const memorySourceTypeSchema = z.enum(['message', 'task', 'manual']);
 export const memorySourceContextSchema = z.object({
   discussionName: z.string().trim().min(1),
   messageId: idSchema,
@@ -21,6 +21,7 @@ export const memorySchema = z.object({
   content: z.string().trim().min(1).max(MEMORY_MAX_CHARS),
   sourceType: memorySourceTypeSchema,
   sourceRoomId: idSchema.nullable(),
+  sourceRunId: idSchema.nullable().optional(),
   sourceMessageId: idSchema.nullable(),
   sourceContext: memorySourceContextSchema.optional(),
   createdAt: timestampSchema,
@@ -33,14 +34,22 @@ const memoryCreateObject = z.object({
   content: z.string().trim().min(1).max(MEMORY_MAX_CHARS),
   sourceType: memorySourceTypeSchema,
   sourceRoomId: idSchema.optional(),
+  sourceRunId: idSchema.optional(),
   sourceMessageId: idSchema.optional(),
 }).strict();
 
 export const memoryCreateInputSchema = memoryCreateObject.superRefine((input, context) => {
   if ((input.scope === 'project') !== (input.projectRoomId !== undefined)) context.addIssue({ code: 'custom', path: ['projectRoomId'], message: 'Project memories need a project room' });
-  const hasMessageSource = input.sourceRoomId !== undefined || input.sourceMessageId !== undefined;
-  if ((input.sourceType === 'message') !== hasMessageSource || input.sourceType === 'message' && input.sourceRoomId === undefined || input.sourceType === 'message' && input.sourceMessageId === undefined) {
-    context.addIssue({ code: 'custom', path: ['sourceMessageId'], message: 'Message memories need a source message' });
+  if (input.sourceType === 'manual') {
+    if (input.sourceRoomId !== undefined || input.sourceRunId !== undefined || input.sourceMessageId !== undefined) {
+      context.addIssue({ code: 'custom', path: ['sourceMessageId'], message: 'Manual memories cannot have a discussion source' });
+    }
+  } else if (input.sourceType === 'message') {
+    if (input.sourceRoomId === undefined || input.sourceMessageId === undefined || input.sourceRunId !== undefined) {
+      context.addIssue({ code: 'custom', path: ['sourceMessageId'], message: 'Message memories need a source message' });
+    }
+  } else if (input.sourceRoomId === undefined || input.sourceRunId === undefined || input.sourceMessageId !== undefined) {
+    context.addIssue({ code: 'custom', path: ['sourceRunId'], message: 'Task memories need a source run' });
   }
 });
 

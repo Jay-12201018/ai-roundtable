@@ -12,6 +12,7 @@ const WAIT_MS = 120_000;
 type Timer = ReturnType<typeof setTimeout>;
 type OrganizerTarget = { providerId: string; modelId: string; agentId: string };
 type ExistingMemoryMaterial = { id: string; scope: 'global' | 'project'; content: string };
+type OrganizerMessageMaterial = { id: string; senderType: string; content: string };
 
 /** Strips surrounding Markdown code fences (e.g. ```json ... ``` or ``` ... ```) before JSON parsing. */
 function stripCodeFence(raw: string): string {
@@ -20,7 +21,7 @@ function stripCodeFence(raw: string): string {
   return match ? match[1]!.trim() : trimmed;
 }
 
-function buildOrganizerMessages(isProject: boolean, existingMemories: readonly ExistingMemoryMaterial[], messages: readonly MessageRecord[]): ProviderMessage[] {
+function buildOrganizerMessages(isProject: boolean, existingMemories: readonly ExistingMemoryMaterial[], messages: readonly OrganizerMessageMaterial[]): ProviderMessage[] {
   const scopeRule = isProject
     ? 'scope 说明：当前讨论属于项目，跨项目通用的个人偏好或长期稳定背景用 "global"，仅属于当前项目的约定、决定或背景用 "project"。'
     : 'scope 限制：当前讨论不属于项目，所有候选只能输出 scope: "global"，禁止输出 "project"。';
@@ -116,7 +117,8 @@ export class MemoryOrganizer {
     if (!this.memory.getSettings().enabled) return;
 
     const snapshot = this.database.readRunSnapshot(runId);
-    if (!snapshot.messages.some(message => message.senderType === 'user')) return;
+    const hasTask = Boolean(snapshot.run.task?.trim());
+    if (!hasTask && !snapshot.messages.some(message => message.senderType === 'user')) return;
 
     const targets = this.targets(snapshot.run.membersSnapshot ?? []);
     if (!targets.length) return;
@@ -127,7 +129,11 @@ export class MemoryOrganizer {
       ...this.database.listMemories({ scope: 'global' }),
       ...(isProject ? this.database.listMemories({ scope: 'project', projectRoomId: snapshot.run.roomId }) : []),
     ].map(item => ({ id: item.id, scope: item.scope, content: item.content }));
-    const promptMessages = buildOrganizerMessages(isProject, existingMemories, snapshot.messages);
+    const materialMessages: OrganizerMessageMaterial[] = [
+      ...(hasTask ? [{ id: `task:${runId}`, senderType: 'user', content: snapshot.run.task!.slice(0, 2000) }] : []),
+      ...snapshot.messages,
+    ];
+    const promptMessages = buildOrganizerMessages(isProject, existingMemories, materialMessages);
 
     for (const target of targets) {
       if (controller.signal.aborted || this.shuttingDown) return;
@@ -205,7 +211,7 @@ export class MemoryOrganizer {
 
         parsingOutput = true;
         const output = memoryOrganizerOutputSchema.parse(JSON.parse(stripCodeFence(outputText)));
-        this.apply(snapshot.run.roomId, snapshot.messages, output);
+        this.apply(snapshot.run.roomId, runId, snapshot.run.task, snapshot.messages, output);
         status = 'completed';
       } catch {
         status = controller.signal.aborted ? 'aborted' : parsingOutput ? 'invalid' : 'failed';
@@ -232,21 +238,26 @@ export class MemoryOrganizer {
     });
   }
 
-  private apply(roomId: string, messages: MessageRecord[], output: MemoryOrganizerOutput): void {
+  private apply(roomId: string, runId: string, task: string | null, messages: MessageRecord[], output: MemoryOrganizerOutput): void {
     const byId = new Map(messages.map((message, index) => [message.id, { message, index }]));
     const room = this.database.getRoomConfiguration(roomId);
+    const taskSourceId = `task:${runId}`;
+    const hasTask = Boolean(task?.trim());
     for (const candidate of output.candidates) {
-      const source = byId.get(candidate.sourceMessageId);
-      const approvedSourceMessageId = source && this.approvedSourceMessageId(messages, source.index);
-      if (!source || !approvedSourceMessageId) continue;
       if (candidate.scope === 'project' && room?.kind !== 'project') continue;
       if (candidate.action === 'discard') continue;
+
+      const isTaskSource = hasTask && candidate.sourceMessageId === taskSourceId;
+      const source = isTaskSource ? undefined : byId.get(candidate.sourceMessageId);
+      const approvedSourceMessageId = source && this.approvedSourceMessageId(messages, source.index);
+      if (!isTaskSource && (!source || !approvedSourceMessageId)) continue;
 
       try {
         if (candidate.action === 'update' && candidate.memoryId) {
           const old = this.database.getMemory(candidate.memoryId);
           if (!old || old.scope !== candidate.scope || old.projectRoomId !== (candidate.scope === 'project' ? roomId : null)) continue;
-          this.memory.updateWithSource(old.id, candidate.content, roomId, approvedSourceMessageId);
+          if (isTaskSource) this.memory.updateWithTaskSource(old.id, candidate.content, roomId, runId);
+          else this.memory.updateWithSource(old.id, candidate.content, roomId, approvedSourceMessageId!);
           continue;
         }
 
@@ -255,14 +266,25 @@ export class MemoryOrganizer {
           ...(candidate.scope === 'project' ? { projectRoomId: roomId } : {}),
         });
         if (existing.some(memory => memory.content === candidate.content)) continue;
-        this.memory.createFromApprovedMessage({
-          scope: candidate.scope,
-          ...(candidate.scope === 'project' ? { projectRoomId: roomId } : {}),
-          content: candidate.content,
-          sourceType: 'message',
-          sourceRoomId: roomId,
-          sourceMessageId: approvedSourceMessageId,
-        });
+        if (isTaskSource) {
+          this.memory.createFromApprovedTask({
+            scope: candidate.scope,
+            ...(candidate.scope === 'project' ? { projectRoomId: roomId } : {}),
+            content: candidate.content,
+            sourceType: 'task',
+            sourceRoomId: roomId,
+            sourceRunId: runId,
+          });
+        } else {
+          this.memory.createFromApprovedMessage({
+            scope: candidate.scope,
+            ...(candidate.scope === 'project' ? { projectRoomId: roomId } : {}),
+            content: candidate.content,
+            sourceType: 'message',
+            sourceRoomId: roomId,
+            sourceMessageId: approvedSourceMessageId!,
+          });
+        }
       } catch {
         // One malformed candidate must not prevent valid candidates from being saved.
       }

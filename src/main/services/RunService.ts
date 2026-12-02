@@ -902,7 +902,21 @@ export class RunService {
     if (basedOn) plan.basedOn = basedOn;
     const slots = publicSlots(snapshot);
     if (!slots.some(slot => slot.author === 'agent' && slot.message.status === 'completed' && slot.message.content.trim())) return { ...plan, reason: 'too_few' as const };
-    const request = buildArtifactRequest({ kind: input.kind, task: run.task, members, snapshot, slots, ...(basedOn ? { basedOn } : {}) });
+    let memories: ReturnType<MemoryReader> = [];
+    try { memories = this.readMemories(run.roomId); } catch { memories = []; }
+    let artifactReferences: ReturnType<ArtifactReader> = [];
+    try { artifactReferences = this.readArtifacts(run.id); } catch { artifactReferences = []; }
+    const request = buildArtifactRequest({
+      kind: input.kind,
+      task: run.task,
+      members,
+      snapshot,
+      slots,
+      ...(basedOn ? { basedOn } : {}),
+      ...(snapshot.projectBrief ? { projectBrief: snapshot.projectBrief } : {}),
+      ...(memories.length ? { memories } : {}),
+      ...(artifactReferences.length ? { artifactReferences } : {}),
+    });
     if (!request) return { ...plan, reason: 'too_few' as const };
     plan.request = request;
     const budget = this.modelBudget(plan.member);
