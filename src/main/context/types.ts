@@ -53,7 +53,8 @@ export const contextInputSchema = z.object({
   taskImages: imageAttachmentsSchema.optional(), imagesVisible: z.boolean().optional(),
   // D153: this request is a group-chat reply, and what the program asks of it.
   groupChat: z.object({ intent: groupChatIntentSchema, length: groupChatLengthSchema, source: z.enum(groupChatSpeakerSourceValues), assignment: z.string().optional(), resumed: z.enum(['cut_off', 'not_started']).optional(), ack: z.literal(true).optional(),
-    relation: z.enum(groupChatRelationValues).exclude(['resume']).optional(), topic: z.string().max(GROUP_CHAT_NOTE_CHARS).optional() }).strict().optional(),
+    relation: z.enum(groupChatRelationValues).exclude(['resume']).optional(), topic: z.string().max(GROUP_CHAT_NOTE_CHARS).optional(),
+    priorSpeakers: z.array(z.string().min(1).max(64)).max(64).optional(), decision: z.literal(true).optional() }).strict().optional(),
   // R13B (D107): a host-confirmed summary that stands in for every version of the slots it covers.
   summary: z.object({
     messageId: idSchema, content: z.string().min(1), firstNumber: z.number().int().min(1), lastNumber: z.number().int().min(1),

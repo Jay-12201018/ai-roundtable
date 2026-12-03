@@ -31,8 +31,8 @@ import { parseArtifact } from '../../shared/schemas/artifactParse';
 import { artifactOutputTokenLimit, buildArtifactRequest } from '../artifact/prompt';
 import { continuationPreviewInputSchema, continueDiscussionInputSchema, type ContinuationPreview, type ContinuationPreviewInput,
   type ContinueDiscussionInput, type ContinueDiscussionResult, type RunContinuation } from '../../shared/schemas/continuation';
-import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS, GROUP_CHAT_SCHEDULE_MAX_TOKENS, GROUP_CHAT_SCHEDULE_TIMEOUT_MS, isGroupChatSnapshot, type GroupChatRoundState, type GroupChatState } from '../../shared/schemas/groupChat';
-import { classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isGather, isStopMessage, memberHints, parseMentions, parseScheduleOutput, scheduleReadFailure, seedOf, skipsThinking, type PlannedSpeaker, type ScheduleOutput } from '../../shared/groupChat';
+import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS, GROUP_CHAT_SCHEDULE_MAX_TOKENS, GROUP_CHAT_SCHEDULE_TIMEOUT_MS, isGroupChatSnapshot, type GroupChatRoundMode, type GroupChatRoundState, type GroupChatState } from '../../shared/schemas/groupChat';
+import { classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isDecisionRequest, isGather, isStopMessage, memberHints, namedMembers, parseMentions, parseScheduleOutput, scheduleReadFailure, seedOf, skipsThinking, type PlannedSpeaker, type ScheduleOutput } from '../../shared/groupChat';
 import { buildScheduleMessages, type ScheduleState } from '../groupChat/schedulePrompt';
 import type { GroupChatRound, GroupChatSpeaker } from '../database/Database';
 import type { GroupChatCue } from '../context/transcript';
@@ -276,7 +276,7 @@ export class RunService {
       });
   }
 
-  /** D149: where the current group-chat round stands, for the page to show. */
+  /** D149 / D179: where the current group-chat round stands, with deterministic mode, topic and ordered collaboration steps. */
   private groupChatView(data: Snapshot): { groupChat?: GroupChatState } {
     if (!isGroupChatSnapshot(data.run.workflowSnapshot)) return {};
     const round = data.groupChatRound;
@@ -284,11 +284,53 @@ export class RunService {
     const readFailed = !!round && !round.scheduling && ofRound.length > 0 && !ofRound.some(request => request.status === 'completed' || request.status === 'aborted');
     const last = readFailed ? [...ofRound].reverse().find(request => request.status === 'failed' || request.status === 'invalid') : undefined;
     const readFailure = last ? scheduleReadFailure(last.status, last.outputText) : undefined;
-    return { groupChat: { scheduleRequestIds: data.scheduleRequests.map(request => request.requestId), ...(round ? { round: { roundId: round.id, classification: round.classification, state: round.state,
-      turnsUsed: round.speakers.filter(speaker => speaker.state === 'started').length, scheduleCalls: round.scheduleCalls, scheduling: round.scheduling,
-      spoke: [...new Set(round.speakers.filter(speaker => speaker.state === 'started').map(speaker => speaker.agentId))],
-      readFailed, ...(readFailure ? { readFailure } : {}),
-      queue: round.speakers.filter(speaker => speaker.state === 'queued').map(({ agentId, intent, length, source }) => ({ agentId, intent, length, source })) } } : {}) } };
+    if (!round) return { groupChat: { scheduleRequestIds: data.scheduleRequests.map(request => request.requestId) } };
+    const firstCompleted = ofRound.find(request => request.status === 'completed');
+    const roster = (data.run.membersSnapshot ?? []).map(({ agentId, displayName }) => ({ agentId, displayName }));
+    const reading = firstCompleted ? parseScheduleOutput(firstCompleted.outputText, roster) : undefined;
+    const activeSpeakers = round.speakers.filter(speaker => speaker.state !== 'dropped');
+    const solo = activeSpeakers.length === 1 ? activeSpeakers[0]! : undefined;
+    const roundText = (round.messageId ? data.messages.find(message => message.id === round.messageId)?.content : data.run.task) ?? '';
+    const mode: GroupChatRoundMode =
+      solo && (reading?.mode === 'decision' || (solo.source === 'mention' && solo.intent === 'propose_merge' && isDecisionRequest(solo.assignment ?? roundText)))
+        ? 'decision'
+        : reading?.mode === 'task'
+          || (round.speakers.some(speaker => speaker.intent === 'claim' || speaker.intent === 'report' || speaker.intent === 'challenge' || speaker.intent === 'propose_merge')
+            && (activeSpeakers.length >= 2 || round.scheduleMore))
+        ? 'task'
+        : reading?.mode === 'opinion' || (round.classification !== 'gather' && activeSpeakers.length >= 2 && activeSpeakers.every(speaker => speaker.intent === 'reply'))
+        ? 'opinion'
+        : 'direct';
+    const steps = [...round.speakers].sort((a, b) => a.position - b.position).slice(0, 64).map(speaker => ({
+      position: speaker.position,
+      agentId: speaker.agentId,
+      intent: speaker.intent,
+      length: speaker.length,
+      source: speaker.source,
+      ...(speaker.assignment ? { assignment: speaker.assignment.slice(0, 2000) } : {}),
+      state: speaker.state,
+      ...(speaker.turnId ? { turnId: speaker.turnId } : {}),
+    }));
+    return {
+      groupChat: {
+        scheduleRequestIds: data.scheduleRequests.map(request => request.requestId),
+        round: {
+          roundId: round.id,
+          classification: round.classification,
+          state: round.state,
+          mode,
+          ...(reading?.topic ? { topic: reading.topic } : {}),
+          turnsUsed: round.speakers.filter(speaker => speaker.state === 'started').length,
+          scheduleCalls: round.scheduleCalls,
+          scheduling: round.scheduling,
+          spoke: [...new Set(round.speakers.filter(speaker => speaker.state === 'started').map(speaker => speaker.agentId))],
+          readFailed,
+          ...(readFailure ? { readFailure } : {}),
+          queue: round.speakers.filter(speaker => speaker.state === 'queued').map(({ agentId, intent, length, source }) => ({ agentId, intent, length, source })),
+          steps,
+        },
+      },
+    };
   }
 
   private versionView(data: Snapshot): MessageVersion[] {
@@ -1639,7 +1681,15 @@ export class RunService {
     const roster = this.chatRoster(context);
     const first = round.speakers.length === 0;
     const hinted = first ? [] : this.hintedMembers(context, round, roster);
-    if (!first && !round.scheduleMore && !hinted.length) { this.closeRound(context.runId, round.id, 'done'); return 'done'; }
+    const plainRoster = roster.map(({ agentId, displayName }) => ({ agentId, displayName }));
+    const delivered = round.speakers.filter(speaker => speaker.state === 'started' && (speaker.intent === 'claim' || speaker.intent === 'report' || speaker.length === 'long'));
+    const needsChallenge = !first
+      && delivered.length > 0
+      && !round.speakers.some(speaker => speaker.intent === 'challenge' && speaker.state === 'started')
+      && roster.length >= 2
+      && round.classification !== 'mention'
+      && namedMembers(this.roundText(context, round), plainRoster).length !== 1;
+    if (!first && !round.scheduleMore && !hinted.length && !needsChallenge) { this.closeRound(context.runId, round.id, 'done'); return 'done'; }
     if (used >= GROUP_CHAT_MAX_TURNS) { this.closeRound(context.runId, round.id, 'limit'); return 'done'; }
     // D162: a model its service refuses is not the end of it: the next one is asked at once, within the round's allowance. D166: one that
     // could not be reached, or did not answer in time, is: another model on the same network is as far away, and the host is waiting.
@@ -1664,6 +1714,24 @@ export class RunService {
     } else {
       chosen = answer ? answer.speakers.map(({ agentId, intent, length, brief }) => ({ agentId, intent, length, source: 'schedule' as const, ...(brief ? { assignment: brief } : {}) }))
         : hinted.filter(agentId => !round.speakers.some(speaker => speaker.agentId === agentId && speaker.state === 'started')).map((agentId): PlannedSpeaker => ({ agentId, intent: 'reply', length: 'short', source: 'hint' }));
+      // D177: hard fallback ensuring complex delivery tasks never finish without at least one challenge turn from another member.
+      if (needsChallenge && used < GROUP_CHAT_MAX_TURNS) {
+        const delivererIds = new Set(delivered.map(speaker => speaker.agentId));
+        const hasNonDeliverer = roster.some(member => !delivererIds.has(member.agentId));
+        const hasValidChallenge = chosen.some(speaker => speaker.intent === 'challenge' && (hasNonDeliverer ? !delivererIds.has(speaker.agentId) : delivered.some(d => d.agentId !== speaker.agentId)));
+        if (!hasValidChallenge) {
+          const picked = roster.find(member => !delivererIds.has(member.agentId) && !chosen.some(speaker => speaker.agentId === member.agentId))
+            ?? roster.find(member => !delivererIds.has(member.agentId))
+            ?? roster.find(member => delivered.some(d => d.agentId !== member.agentId) && !chosen.some(speaker => speaker.agentId === member.agentId))
+            ?? roster.find(member => delivered.some(d => d.agentId !== member.agentId));
+          if (picked) {
+            const challengeStep: PlannedSpeaker = { agentId: picked.agentId, intent: 'challenge', length: 'medium', source: 'rule' };
+            const mergeAt = chosen.findIndex(speaker => speaker.intent === 'propose_merge' || speaker.intent === 'summarize');
+            if (mergeAt >= 0) chosen.splice(mergeAt, 0, challengeStep);
+            else chosen.push(challengeStep);
+          }
+        }
+      }
     }
     const room = GROUP_CHAT_MAX_TURNS - used;
     if (!chosen.length) { this.closeRound(context.runId, round.id, 'done'); return 'done'; }
@@ -1696,7 +1764,7 @@ export class RunService {
   }
 
   /** D160: the scheduling model's reading of this round's host message, if it gave one. Read back from its recorded answer, so a repeat says the same. */
-  private roundReading(context: RunContext, round: Pick<GroupChatRound, 'id'>): Pick<ScheduleOutput, 'relation' | 'topic'> | undefined {
+  private roundReading(context: RunContext, round: Pick<GroupChatRound, 'id'>): Pick<ScheduleOutput, 'mode' | 'relation' | 'topic'> | undefined {
     const text = this.database.firstScheduleOutput(round.id);
     return text ? parseScheduleOutput(text, context.members.map(({ agentId, displayName }) => ({ agentId, displayName }))) : undefined;
   }
@@ -1716,6 +1784,15 @@ export class RunService {
   private roundText(context: RunContext, round: GroupChatRound): string {
     const message = round.messageId ? this.database.getMessage(round.messageId) : undefined;
     return message?.content ?? this.requireRun(context.runId).task ?? '';
+  }
+
+  /** Resolves the host prompt text for an earlier round during `regenerate` when it is no longer `latestGroupChatRound`. */
+  private roundTextForTurns(snapshot: Snapshot, roundSpeakers: readonly GroupChatSpeaker[], roundId: string): string {
+    if (this.database.firstGroupChatRoundId(snapshot.run.id) === roundId) return snapshot.run.task ?? '';
+    const firstTurnId = roundSpeakers.find(item => item.turnId)?.turnId;
+    const firstMsgIndex = firstTurnId ? snapshot.messages.findIndex(message => message.turnId === firstTurnId) : -1;
+    const preceding = firstMsgIndex > 0 ? snapshot.messages.slice(0, firstMsgIndex) : snapshot.messages;
+    return [...preceding].reverse().find(message => message.senderType === 'user')?.content ?? snapshot.run.task ?? '';
   }
 
   /** D160: what the program already knows about this message, told to the scheduling model in the program's own words. */
@@ -1847,11 +1924,39 @@ export class RunService {
       const workflowStep = this.assertRequestEvidence(context, snapshot, member, turnIndex, repeat, directed);
       // A repeat of a group-chat reply asks for what the first request asked for. A Turn from before this queue existed is a plain reply.
       const chat = context.groupChat ? speaker ?? (repeat ? this.database.groupChatSpeakerOfTurn(turnId) : undefined) : undefined;
+      const latestRound = chat ? this.database.latestGroupChatRound(context.runId) : undefined;
+      const roundSpeakers = chat
+        ? (latestRound && latestRound.id === chat.roundId
+          ? latestRound.speakers
+          : snapshot.turns
+              .map(item => this.database.groupChatSpeakerOfTurn(item.id))
+              .filter((item): item is GroupChatSpeaker => !!item && item.roundId === chat.roundId)
+              .sort((a, b) => a.position - b.position))
+        : [];
+      const turnStatusOf = new Map(snapshot.turns.map(item => [item.id, item.status]));
+      const nameOf = (agentId: string) => context.members.find(item => item.agentId === agentId)?.displayName;
+      const priorSpeakers = chat
+        ? [...new Set(
+            roundSpeakers
+              .filter(item => item.position < chat.position && item.state === 'started' && item.turnId && turnStatusOf.get(item.turnId) === 'completed')
+              .map(item => nameOf(item.agentId))
+              .filter((name): name is string => !!name),
+          )]
+        : [];
+      const roundText = chat
+        ? (latestRound && latestRound.id === chat.roundId ? this.roundText(context, latestRound) : this.roundTextForTurns(snapshot, roundSpeakers, chat.roundId))
+        : '';
       const resumed = chat ? this.resumedSpeaker(context, chat) : undefined;
       const reading = chat ? this.roundReading(context, { id: chat.roundId }) : undefined;
+      const nonDroppedCount = roundSpeakers.filter(item => item.state !== 'dropped').length;
+      const decision = Boolean(chat && chat.intent === 'propose_merge' && (
+        chat.source === 'mention' && isDecisionRequest(chat.assignment ?? roundText)
+        || reading?.mode === 'decision' && nonDroppedCount === 1
+      ));
       const cue: GroupChatCue | undefined = context.groupChat ? { intent: chat?.intent ?? 'reply', length: chat?.length ?? 'medium', source: chat?.source ?? 'rule', ...(chat?.assignment ? { assignment: chat.assignment } : {}), ...(resumed ? { resumed } : {}), ...(chat && this.acknowledged(context, chat) ? { ack: true as const } : {}),
+        ...(priorSpeakers.length ? { priorSpeakers } : {}), ...(decision ? { decision: true as const } : {}),
         // The first message of a chat relates to nothing: whatever the reading called it, nothing is said about what came before.
-        ...(reading?.relation && reading.relation !== 'resume' && !resumed && !this.firstRoundOf(context, chat!.roundId) ? { relation: reading.relation } : {}), ...(reading?.topic ? { topic: reading.topic } : {}) } : undefined;
+        ...(reading?.relation && reading.relation !== 'resume' && !resumed && chat && !this.firstRoundOf(context, chat.roundId) ? { relation: reading.relation } : {}), ...(reading?.topic ? { topic: reading.topic } : {}) } : undefined;
       const preparation:RequestPreparation={snapshot,workflowStep,...(cue?{groupChat:cue}:{}),current:{turnId,requestId,messageId,agentId:member.agentId,turnIndex},
         repeat:repeat && repeat.kind!=='regenerate'?{messages:repeat.messages,sourceRequestId:repeat.sourceRequestId,kind:repeat.kind}
           :extend?{messages:extend.messages,sourceRequestId:repeat!.sourceRequestId,kind:'continue'}:undefined,

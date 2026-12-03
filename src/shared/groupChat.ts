@@ -1,4 +1,4 @@
-import { GROUP_CHAT_NOTE_CHARS, groupChatScheduleOutputSchema, type GroupChatClassification, type GroupChatIntent, type GroupChatLength, type GroupChatRelation, type GroupChatSpeakerSource } from './schemas/groupChat';
+import { GROUP_CHAT_NOTE_CHARS, groupChatScheduleOutputSchema, type GroupChatClassification, type GroupChatIntent, type GroupChatLength, type GroupChatRelation, type GroupChatRoundMode, type GroupChatSpeakerSource } from './schemas/groupChat';
 
 /**
  * D150: the rules that decide who speaks without asking any model. Pure, so Main decides with them and the page can show the
@@ -104,31 +104,49 @@ export const isAcknowledgement = (text: string) => { const words = plainWords(te
 export const namedMembers = (text: string, roster: readonly RosterMember[]) => roster.filter(member => member.displayName && text.toLowerCase().includes(member.displayName.toLowerCase()));
 
 const workWords = /写|做|实现|设计|方案|规划|计划|分析|整理|总结|列出|列个|生成|翻译|对比|比较|评估|调研|起草|重构|优化|修改|改一下|帮我|给我|出一份|出个|报告|文档|代码|清单|提纲/u;
-const openWords = /为什么|为啥|怎么看|怎么办|怎么样|怎样|如何|建议|评价|看法|觉得|你看|应该|选哪|哪个好/u;
+const openWords = /为什么|为啥|怎么看|怎么办|怎么样|怎么定|怎么选|怎样|如何|建议|评价|评估|看法|意见|想法|觉得|你看|应该|选哪|哪个好|还是|利弊|优缺点|值不值|要不要|该不该|合适吗|可行吗|行吗/u;
+const openViewWords = /怎么看|怎么办|怎么样|怎么定|怎么选|怎样|如何|为什么|为啥|建议|评价|评估|看法|意见|想法|觉得|你看|应该|选哪|哪个好|哪[个条种]更|还是|利弊|优缺点|优劣|值不值|值得|要不要|该不该|合适吗|可行吗|行吗|合理吗|靠谱吗|同意吗|赞成吗|怎么权衡|怎么取舍|帮我想想/u;
+const heavyDeliverable = /(写|编写|撰写|起草|生成|实现|重构|翻译|列[出个]|汇总|出一份|出个|做一份|做个|策划|规划|制定|设计一?[个套份]?)(一?[个套份下]?)(方案|规划|计划|报告|文档|代码|清单|提纲|架构|脚本|页面|接口|用例|大纲|PRD|全部内容)/iu;
+const startsWithDeliverable = /^(请|麻烦|帮忙|帮我|给我)?(写|起草|生成|实现|重构|翻译|编写|撰写)(一[份个套篇段]|个|一下)?/u;
 const questionMark = /[?？]\s*$/u;
 const questionWords = /[吗么嘛呢]\s*$|几点|几号|几个|多少|是谁|谁|哪里|哪儿|什么时候|是不是|有没有|能不能|要不要|可不可以|吃什么|叫什么|是什么/u;
 /** Asks for work to be delivered, rather than for a word. */
 export const isTaskLike = (text: string) => text.length > 120 || workWords.test(text);
+/** D177: host asks an open view, tradeoff, evaluation or choice question (not a heavy full-document deliverable, ack, gather, or single-person request). */
+export const asksOpenView = (text: string) => {
+  const trimmed = text.trim();
+  if (!trimmed || isStopMessage(trimmed) || isAcknowledgement(trimmed) || isGather(trimmed) || isVeryShort(trimmed) || asksForOne.test(trimmed)) return false;
+  if (heavyDeliverable.test(trimmed) || startsWithDeliverable.test(trimmed)) return false;
+  return openViewWords.test(trimmed);
+};
 /** D154: 1, 好, 嗯, ok, ？: one or two characters that ask nothing. 继续 asks for more, and goes the usual way. */
 export const isVeryShort = (text: string) => { const words = plainWords(text); return text.trim().length > 0 && words.length <= 2 && !/^(继续|接着)$/u.test(words) && !isTaskLike(text) && !openWords.test(text); };
 /** A short question with one plain answer: 今天几号？ Anything that asks for a judgement or for work is not one. */
 export const isSimpleQuestion = (text: string) => text.trim().length > 0 && text.trim().length <= 30 && !isTaskLike(text) && !openWords.test(text) && (questionMark.test(text) || questionWords.test(text));
 
+const decisionPattern = /((做|给出|拿|定下?)?最终(的)?(决策|决定|结论|方案|定论|拍板|定夺|裁决)|最后(做|来)?(的)?决定|做最后决定|拍个?板|拿个?主意|定夺|一锤定音|选定哪[个条项种])/u;
+/** D177: host explicitly asks an @-ed or designated member to make the final call / decision (distinct from neutral summarizing). */
+export const isDecisionRequest = (text: string) => decisionPattern.test(text.trim());
+
 const summaryRequest = /^(帮忙|帮我们?|麻烦|请|你|来|给大家|再)*(总结|小结|汇总|归纳|理一理|理一下|收个尾|收尾)(一下|下)?(吧|呗|啊|哈)?$/u;
 function mentionLength(assignment: string): { intent: GroupChatIntent; length: GroupChatLength } {
+  // D177: explicit final decision / sign-off assigned to an @-ed member.
+  if (isDecisionRequest(assignment)) return { intent: 'propose_merge', length: assignment.length > 60 ? 'long' : 'medium' };
   // D159: asked to sum up, a member sums up: what is settled and what is not, in a few sentences, and not a document to deliver.
   if (summaryRequest.test(plainWords(assignment))) return { intent: 'summarize', length: 'medium' };
   if (!assignment || isGather(assignment) || isSimpleQuestion(assignment)) return { intent: 'reply', length: 'short' };
   return isTaskLike(assignment) ? { intent: 'claim', length: 'long' } : { intent: 'reply', length: 'medium' };
 }
 
-/** What happens to a message when no model is asked: one or two speak; a request for work gets its delivery and a short answer to it. */
+/** What happens to a message when no model is asked: open views include all members; heavy tasks pair a long report with a medium challenge; short open fallback picks 1–2 replies. */
 export function ruleSpeakers(text: string, roster: readonly RosterMember[], seed: number): PlannedSpeaker[] {
-  const [first, second] = shuffled(roster, seed);
-  if (!first) return [];
+  const order = shuffled(roster, seed);
+  if (!order.length) return [];
+  if (asksOpenView(text)) return order.map(member => ({ agentId: member.agentId, intent: 'reply', length: 'medium', source: 'rule' }));
+  const [first, second] = order;
   const task = isTaskLike(text);
-  const lead: PlannedSpeaker = { agentId: first.agentId, intent: task ? 'report' : 'reply', length: task ? 'long' : 'medium', source: 'rule' };
-  return second ? [lead, { agentId: second.agentId, intent: task ? 'challenge' : 'reply', length: task ? 'short' : 'medium', source: 'rule' }] : [lead];
+  const lead: PlannedSpeaker = { agentId: first!.agentId, intent: task ? 'report' : 'reply', length: task ? 'long' : 'medium', source: 'rule' };
+  return second ? [lead, { agentId: second.agentId, intent: task ? 'challenge' : 'reply', length: 'medium', source: 'rule' }] : [lead];
 }
 
 /** D150: the program's reading of one host message. `open` is the one case that may ask a model; it still has `ruleSpeakers` to fall back on. */
@@ -167,7 +185,7 @@ export function memberHints(text: string, roster: readonly RosterMember[], selfI
   return parseMentions(text, roster).mentions.map(mention => mention.agentId).filter(agentId => agentId !== selfId);
 }
 
-export type ScheduleOutput = { relation?: GroupChatRelation; topic?: string; speakers: Array<{ agentId: string; intent: GroupChatIntent; length: GroupChatLength; brief?: string }>; more: boolean };
+export type ScheduleOutput = { mode?: GroupChatRoundMode; relation?: GroupChatRelation; topic?: string; speakers: Array<{ agentId: string; intent: GroupChatIntent; length: GroupChatLength; brief?: string }>; more: boolean };
 /** One line of a model's own words, cut short. It is shown to members as material, quoted, and never as anyone's instruction. */
 const note = (value: string | undefined) => { const flat = (value ?? '').replace(/\s+/gu, ' ').trim(); return flat ? flat.slice(0, GROUP_CHAT_NOTE_CHARS) : undefined; };
 /**
@@ -189,34 +207,73 @@ export function parseScheduleOutput(text: string, roster: readonly RosterMember[
     speakers.push({ agentId: member.agentId, intent: speaker.intent, length: speaker.length, ...(brief ? { brief } : {}) });
   }
   const topic = note(parsed.data.topic);
-  return { ...(parsed.data.relation ? { relation: parsed.data.relation } : {}), ...(topic ? { topic } : {}), speakers, more: parsed.data.more === true };
+  return { ...(parsed.data.mode ? { mode: parsed.data.mode } : {}), ...(parsed.data.relation ? { relation: parsed.data.relation } : {}), ...(topic ? { topic } : {}), speakers, more: parsed.data.more === true };
 }
 
 /**
- * D160: who answers a host message first. The model's reading decides what the program has no way to know: who fits, what each is asked for
+ * D160 / D177: who answers a host message first. The model's reading decides what the program has no way to know: who fits, what each is asked for
  * and how long. The program keeps what must not go wrong whatever the model says: whoever the host @-ed speaks, and nobody else; whoever
- * the host named answers; asked as a group, everyone answers. With no reading, or one that names nobody, the rules decide as they did before there was one.
+ * the host named answers; open opinion rounds include everyone; complex deliveries enforce at least one challenger. With no reading, or one
+ * that names nobody, the rules decide.
  */
 export function firstBatch(text: string, roster: readonly RosterMember[], seed: number, hasImages: boolean, answer: ScheduleOutput | undefined): { speakers: PlannedSpeaker[]; more: boolean } {
   const plan = classifyHostMessage(text, roster, seed, hasImages);
   const fallback = plan.speakers.length ? plan.speakers : ruleSpeakers(text, roster, seed);
   if (!answer) return { speakers: fallback, more: false };
   const said = new Map(answer.speakers.map(speaker => [speaker.agentId, speaker]));
-  if (plan.classification === 'mention') return { speakers: plan.speakers.map(speaker => { const read = said.get(speaker.agentId); return read ? { ...speaker, intent: read.intent, length: read.length } : speaker; }), more: false };
+  if (plan.classification === 'mention') {
+    return {
+      speakers: plan.speakers.map(speaker => {
+        const read = said.get(speaker.agentId);
+        if (!read) return speaker;
+        const decision = speaker.assignment ? isDecisionRequest(speaker.assignment) : false;
+        return { ...speaker, intent: decision ? 'propose_merge' : read.intent, length: decision && read.length === 'short' ? speaker.length : read.length };
+      }),
+      more: false,
+    };
+  }
   if (!answer.speakers.length) return { speakers: fallback, more: false };
   const chosen: PlannedSpeaker[] = answer.speakers.map(({ agentId, intent, length, brief }) => ({ agentId, intent, length, source: 'schedule', ...(brief ? { assignment: brief } : {}) }));
-  // D165: one thing asked for is one thing delivered. Where the host did not hand out the parts, only the first long turn stays long; a
-  // second one becomes a word or two on it. Two members each writing the whole thing is two things to read and neither is the answer.
-  let delivering = false;
+  // D165 / D177: keep up to 2 long turns only when splitting complementary sub-modules (both carry distinct non-empty assignments in task/untyped mode);
+  // downgrade any 3rd+ long or duplicate whole-doc long (preserving challenge as challenge + medium).
+  const keptLong: PlannedSpeaker[] = [];
   for (const speaker of chosen) {
     if (speaker.length !== 'long') continue;
-    if (delivering) { speaker.length = 'short'; speaker.intent = speaker.intent === 'challenge' ? 'challenge' : 'reply'; delete speaker.assignment; }
-    delivering = true;
+    const canKeepSecond = keptLong.length === 1
+      && (answer.mode === undefined || answer.mode === 'task')
+      && Boolean(speaker.assignment && keptLong[0]!.assignment && speaker.assignment !== keptLong[0]!.assignment);
+    if (keptLong.length === 0 || canKeepSecond) {
+      keptLong.push(speaker);
+      continue;
+    }
+    if (speaker.intent === 'challenge') {
+      speaker.length = 'medium';
+    } else {
+      speaker.length = 'short';
+      speaker.intent = 'reply';
+      delete speaker.assignment;
+    }
   }
-  // D163: named, or asked as one of 你们, a member answers whatever the reading left out: the reading's own choices first, then the rest.
-  const owed = namedMembers(text, roster).length ? namedMembers(text, roster) : asksEveryone(text) ? shuffled(roster, seed) : [];
+  const order = shuffled(roster, seed);
+  const named = namedMembers(text, roster);
+  const hasDelivery = (s: PlannedSpeaker) => s.intent === 'claim' || s.intent === 'report' || s.length === 'long';
+  const openOpinion = !named.length && !asksForOne.test(text)
+    && answer.relation !== 'chitchat'
+    && !chosen.some(hasDelivery)
+    && (answer.mode === 'opinion' || asksOpenView(text));
+  // D163 / D177: named members, group-addressed questions, and open opinion questions include every owed member.
+  const owed = named.length ? named : (asksEveryone(text) || openOpinion) ? order : [];
   for (const member of owed) if (!said.has(member.agentId)) chosen.push({ agentId: member.agentId, intent: 'reply', length: 'medium', source: 'rule' });
-  return { speakers: chosen, more: answer.more };
+  let more = openOpinion ? false : answer.more;
+  // D177: complex delivery tasks with >= 2 members (not single-person directed) guarantee at least one challenger.
+  const deliverers = chosen.filter(hasDelivery);
+  const hasOtherChallenge = chosen.some(s => s.intent === 'challenge' && deliverers.some(d => d.agentId !== s.agentId));
+  if (deliverers.length > 0 && roster.length >= 2 && named.length !== 1 && !hasOtherChallenge && !more) {
+    const challenger = order.find(member => !chosen.some(s => s.agentId === member.agentId));
+    if (challenger) chosen.push({ agentId: challenger.agentId, intent: 'challenge', length: 'medium', source: 'rule' });
+    else more = true;
+  }
+  return { speakers: chosen, more };
 }
 
 /**

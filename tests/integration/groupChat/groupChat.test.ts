@@ -13,7 +13,7 @@ import { RunService } from '../../../src/main/services/RunService';
 import { ProviderSettingsService } from '../../../src/main/settings/ProviderSettingsService';
 import { UsageService } from '../../../src/main/usage/UsageService';
 import { createPublicMessagesBuilder } from '../../../src/main/context/wirePublicContext';
-import { groupChatWorkflowSnapshot } from '../../../src/shared/schemas/groupChat';
+import { groupChatStateSchema, groupChatWorkflowSnapshot } from '../../../src/shared/schemas/groupChat';
 import { runSnapshotSchema } from '../../../src/shared/schemas/run';
 import { boundaryText, discussionRulesText, groupChatDateText } from '../../../src/main/context/transcript';
 import { createSafeFetch } from '../../../src/main/providers/network';
@@ -154,11 +154,11 @@ describe('D150 who speaks', () => {
     expect(f.schedules()).toHaveLength(1);
     expect(String(f.members()[0]!.messages.at(-1)!.content)).toContain('答完就停');
   });
-  it('what the rules cannot read asks the model once, and it does what the model says', async () => {
+  it('what the rules cannot read asks the model once; an open-view question keeps the model\'s choices first and pads the rest', async () => {
     const f = await fixture();
     f.setSchedule(() => sse(JSON.stringify(plan(['阿哲', 'challenge', 'medium'], ['林舟', 'reply', 'short']))));
     const run = await f.start('这个方向怎么看'); const done = await f.idle(run.runId);
-    expect(f.spoke(run.runId)).toEqual(['阿哲', '林舟']);
+    expect(f.spoke(run.runId)).toEqual(['阿哲', '林舟', '小雨']);
     expect(f.schedules()).toHaveLength(1);
     expect(f.schedules()[0]!.max_tokens).toBeLessThanOrEqual(400);
     expect(done.groupChat?.round).toMatchObject({ classification: 'open', scheduleCalls: 1, state: 'done' });
@@ -170,12 +170,12 @@ describe('D150 who speaks', () => {
     ['nobody at all', () => sse('{"speakers":[]}')],
     ['a service error', () => new Response('{}', { status: 500 })],
     ['a rate limit', () => new Response('{}', { status: 429 })],
-  ])('%s falls back to the rules: the host gets an answer and is not told', async (_name, answer) => {
+  ])('%s falls back to the rules: the host gets an answer from everyone on open views and is not told', async (_name, answer) => {
     const f = await fixture();
     f.setSchedule(answer);
     const run = await f.start('这个方向怎么看'); const done = await f.idle(run.runId);
     expect(done.status).toBe('completed');
-    expect(f.spoke(run.runId)).toHaveLength(2);
+    expect(f.spoke(run.runId)).toHaveLength(3);
     expect(done.lastFailure).toBeUndefined();
     expect(done.groupChat?.round?.state).toBe('done');
   });
@@ -185,7 +185,7 @@ describe('D150 who speaks', () => {
     f.setSchedule(() => signal => held('{', signal, new Promise(() => {})));
     const run = await f.start('这个方向怎么看'); const done = await f.idle(run.runId);
     expect(done.status).toBe('completed');
-    expect(f.spoke(run.runId)).toHaveLength(2);
+    expect(f.spoke(run.runId)).toHaveLength(3);
     expect(f.db.listScheduleRequests(run.runId)[0]).toMatchObject({ status: 'failed' });
     expect(done.groupChat?.round).toMatchObject({ readFailed: true, readFailure: 'timeout' });
   });
@@ -206,7 +206,7 @@ describe('D150 who speaks', () => {
   it('asks at most three times for one message', async () => {
     const f = await fixture({ members: 4 });
     f.setSchedule(() => sse(JSON.stringify({ ...plan(['阿哲', 'reply', 'short']), more: true })));
-    const run = await f.start('这个方向怎么看'); const done = await f.idle(run.runId);
+    const run = await f.start('推进一下接下来的联调'); const done = await f.idle(run.runId);
     expect(f.schedules()).toHaveLength(3);
     expect(done.groupChat?.round?.scheduleCalls).toBe(3);
     expect(f.spoke(run.runId)).toEqual(['阿哲', '阿哲', '阿哲']);
@@ -227,14 +227,14 @@ describe('D150 who speaks', () => {
     expect(new Set(words).size).toBe(3);
     expect(words.every(word => word.length <= 20 && !word.includes('Mock'))).toBe(true);
     await f.send(run.runId, '这个方向怎么看'); const next = await f.idle(run.runId);
-    expect(next.turns).toHaveLength(5);
+    expect(next.turns).toHaveLength(6);
     expect(next.groupChat?.scheduleRequestIds).toEqual([]);
   });
   it('a service with no fast model and nothing else connected uses the rules', async () => {
     const f = await fixture({ baseUrl: 'https://api.moonshot.cn/v1', defaultModelId: 'kimi-k3' });
     const run = await f.start('这个方向怎么看'); await f.idle(run.runId);
     expect(f.schedules()).toHaveLength(0);
-    expect(f.spoke(run.runId)).toHaveLength(2);
+    expect(f.spoke(run.runId)).toHaveLength(3);
   });
   it('images reach the scheduling model only as a count', async () => {
     const f = await fixture();
@@ -254,7 +254,7 @@ describe('D151 limits and what model text cannot do', () => {
   it('stops at twelve replies to one message, says so, and the next message goes on', async () => {
     const f = await fixture({ members: 4 });
     f.setSchedule(() => sse(JSON.stringify({ ...plan(['林舟', 'reply', 'short'], ['阿哲', 'reply', 'short'], ['小雨', 'reply', 'short'], ['老周', 'reply', 'short'], ['林舟', 'reply', 'short']).speakers.slice(0, 4).reduce((all, item) => ({ speakers: [...all.speakers, item] }), { speakers: [] as unknown[] }), more: true })));
-    const run = await f.start('这个方向怎么看'); let done = await f.idle(run.runId);
+    const run = await f.start('推进一下接下来的联调'); let done = await f.idle(run.runId);
     expect(done.turns).toHaveLength(12);
     expect(done.groupChat?.round).toMatchObject({ state: 'limit', turnsUsed: 12 });
     expect(done.status).toBe('completed');
@@ -395,7 +395,7 @@ describe('D149 failure and recovery', () => {
     const f = await fixture();
     f.setSchedule(() => sse(JSON.stringify(plan(['林舟', 'reply', 'medium'], ['阿哲', 'reply', 'medium']))));
     f.setReply(body => speakerOf(body) === '林舟' ? new Response('{}', { status: 500 }) : sse('阿哲说了'));
-    const run = await f.start('这个方向怎么看');
+    const run = await f.start('推进一下接下来的联调');
     let done = await f.idle(run.runId);
     expect(done.status).toBe('completed');
     const failed = done.turns[0]!;
@@ -978,5 +978,226 @@ describe('D155 how a connection failure is recorded', () => {
     expect(stopped.status).toBe('error');
     expect(stopped.turns).toHaveLength(1);
     expect(stopped.lastFailure?.phase).toBe('dns');
+  });
+});
+
+describe('D177–D179 group-chat phase 2a four-mode collaboration, anti-anchoring and step projection', () => {
+  const cueOf = (body: Body) => String(body.messages.at(-1)!.content);
+
+  it('a) open-view questions without 大家/你们 put all members in order (with or without scheduler), stop without extra summary, and project mode=opinion', async () => {
+    // With scheduling model returning only 1 speaker and more=true -> firstBatch pads remaining members and forces more=false.
+    const f = await fixture();
+    f.setSchedule(() => sse(JSON.stringify({
+      mode: 'opinion',
+      topic: '登录方式选手机号还是邮箱',
+      speakers: [{ name: '林舟', intent: 'reply', length: 'medium', brief: '从转化率评估' }],
+      more: true,
+    })));
+    const run = await f.start('登录用手机号还是邮箱？');
+    const done = await f.idle(run.runId);
+    expect(f.schedules()).toHaveLength(1);
+    expect(f.spoke(run.runId).sort()).toEqual(['小雨', '林舟', '阿哲'].sort());
+    expect(f.spoke(run.runId)[0]).toBe('林舟');
+    expect(done.groupChat?.round).toMatchObject({
+      mode: 'opinion',
+      topic: '登录方式选手机号还是邮箱',
+      state: 'done',
+      turnsUsed: 3,
+      queue: [],
+    });
+    expect(done.groupChat?.round?.steps).toHaveLength(3);
+    expect(done.groupChat?.round?.steps?.[0]).toMatchObject({ position: 0, agentId: f.agentOf('林舟'), intent: 'reply', length: 'medium', source: 'schedule', assignment: '从转化率评估', state: 'started' });
+    expect(groupChatStateSchema.safeParse(done.groupChat).success).toBe(true);
+    expect(runSnapshotSchema.safeParse(done).success).toBe(true);
+
+    // Without scheduling model (fallback rules) -> still puts all 3 members in order and projects mode=opinion.
+    const g = await fixture({ baseUrl: 'https://api.moonshot.cn/v1', defaultModelId: 'kimi-k3' });
+    const run2 = await g.start('评估一下这套定价策略');
+    const done2 = await g.idle(run2.runId);
+    expect(g.schedules()).toHaveLength(0);
+    expect(g.spoke(run2.runId).sort()).toEqual(['小雨', '林舟', '阿哲'].sort());
+    expect(done2.groupChat?.round).toMatchObject({ mode: 'opinion', state: 'done', turnsUsed: 3 });
+    expect(groupChatStateSchema.safeParse(done2.groupChat).success).toBe(true);
+  });
+
+  it('b) acknowledgements and single-answer factual questions schedule only 1 short speaker and project mode=direct', async () => {
+    const f = await fixture();
+    f.setSchedule(() => sse(JSON.stringify({ mode: 'direct', topic: '查日期', speakers: [{ name: '林舟', intent: 'reply', length: 'short' }], more: false })));
+    const run = await f.start('今天几号？');
+    const first = await f.idle(run.runId);
+    expect(f.spoke(run.runId)).toEqual(['林舟']);
+    expect(first.groupChat?.round).toMatchObject({ mode: 'direct', topic: '查日期', turnsUsed: 1, state: 'done' });
+    expect(first.groupChat?.round?.steps).toEqual([
+      expect.objectContaining({ position: 0, agentId: f.agentOf('林舟'), intent: 'reply', length: 'short', state: 'started' }),
+    ]);
+
+    const readCount = f.schedules().length;
+    await f.send(run.runId, '收到');
+    const second = await f.idle(run.runId);
+    expect(f.schedules()).toHaveLength(readCount);
+    expect(second.groupChat?.round).toMatchObject({ mode: 'direct', turnsUsed: 1, state: 'done' });
+    expect(groupChatStateSchema.safeParse(second.groupChat).success).toBe(true);
+  });
+
+  it('c) complex tasks keep up to 2 distinct-brief claim(long) turns, enforce challenge in both batch 1 and batch 2 fallbacks, and project mode=task with steps', async () => {
+    const f = await fixture();
+    // Round 1: 2 complementary claim(long) modules with more=true, and batch 2 returns empty {"speakers":[]} -> planNextBatch hard-enforces challenge on remaining member 小雨!
+    f.setSchedule((_body, call) => call === 1
+      ? sse(JSON.stringify({
+          mode: 'task',
+          topic: '前后端登录模块架构设计',
+          speakers: [
+            { name: '林舟', intent: 'claim', length: 'long', brief: '负责交互与前端状态流' },
+            { name: '阿哲', intent: 'claim', length: 'long', brief: '负责鉴权接口与限流存储' },
+          ],
+          more: true,
+        }))
+      : sse('{"speakers":[],"more":false}'));
+
+    const run = await f.start('设计并起草一套完整的前后端登录系统架构方案');
+    const done1 = await f.idle(run.runId);
+    expect(f.schedules()).toHaveLength(2);
+    expect(f.spoke(run.runId)).toEqual(['林舟', '阿哲', '小雨']);
+    expect(cueOf(f.members()[0]!)).toContain('> 负责交互与前端状态流');
+    expect(cueOf(f.members()[1]!)).toContain('> 负责鉴权接口与限流存储');
+    expect(cueOf(f.members()[2]!)).toContain('严格审计标准');
+    expect(f.members()[2]!.thinking).toBeUndefined(); // challenge enables thinking
+
+    expect(done1.groupChat?.round).toMatchObject({
+      mode: 'task',
+      topic: '前后端登录模块架构设计',
+      state: 'done',
+      turnsUsed: 3,
+      queue: [],
+    });
+    expect(done1.groupChat?.round?.steps).toEqual([
+      expect.objectContaining({ position: 0, agentId: f.agentOf('林舟'), intent: 'claim', length: 'long', source: 'schedule', assignment: '负责交互与前端状态流', state: 'started', turnId: done1.turns[0]!.turnId }),
+      expect.objectContaining({ position: 1, agentId: f.agentOf('阿哲'), intent: 'claim', length: 'long', source: 'schedule', assignment: '负责鉴权接口与限流存储', state: 'started', turnId: done1.turns[1]!.turnId }),
+      expect.objectContaining({ position: 2, agentId: f.agentOf('小雨'), intent: 'challenge', length: 'medium', source: 'rule', state: 'started', turnId: done1.turns[2]!.turnId }),
+    ]);
+    expect(groupChatStateSchema.safeParse(done1.groupChat).success).toBe(true);
+
+    // Round 2: batch 1 has 1 claim(long) with more=true, batch 2 tries to skip straight to propose_merge -> planNextBatch splices challenge BEFORE propose_merge!
+    let round2Call = 0;
+    f.setSchedule(() => {
+      round2Call++;
+      if (round2Call === 1) {
+        return sse(JSON.stringify({
+          mode: 'task',
+          topic: '支付对账方案',
+          speakers: [{ name: '林舟', intent: 'claim', length: 'long', brief: '起草对账主流程' }],
+          more: true,
+        }));
+      }
+      return sse(JSON.stringify({
+        speakers: [{ name: '小雨', intent: 'propose_merge', length: 'medium', brief: '整合定稿' }],
+        more: false,
+      }));
+    });
+    await f.send(run.runId, '帮我写一份支付对账系统的详细方案');
+    const done2 = await f.idle(run.runId);
+    expect(f.spoke(run.runId).slice(3)).toEqual(['林舟', '阿哲', '小雨']);
+    expect(done2.groupChat?.round?.mode).toBe('task');
+    expect(done2.groupChat?.round?.steps?.map(step => [step.intent, step.source])).toEqual([
+      ['claim', 'schedule'],
+      ['challenge', 'rule'],
+      ['propose_merge', 'schedule'],
+    ]);
+    expect(groupChatStateSchema.safeParse(done2.groupChat).success).toBe(true);
+  });
+
+  it('d) host @member final-decision request runs only that member as propose_merge with thinking enabled, decision cue and mode=decision', async () => {
+    const f = await fixture();
+    f.setSchedule(() => sse(JSON.stringify({
+      mode: 'decision',
+      topic: '登录方式最终定案',
+      speakers: [{ name: '林舟', intent: 'propose_merge', length: 'medium' }],
+      more: false,
+    })));
+    const run = await f.start('@林舟 综合前面各方意见拍板做最终决定');
+    const done = await f.idle(run.runId);
+    expect(f.spoke(run.runId)).toEqual(['林舟']);
+    expect(f.members()).toHaveLength(1);
+    expect(f.members()[0]!.thinking).toBeUndefined(); // propose_merge never skips thinking
+    const cue = cueOf(f.members()[0]!);
+    expect(cue).toContain('主持人已指定由你做最终拍板');
+    expect(cue).toContain('① 最终拍板结论');
+    expect(cue).toContain('② 核心取舍依据');
+    expect(cue).toContain('③ 风险兜底与下一步第一件具体行动');
+    expect(done.groupChat?.round).toMatchObject({
+      mode: 'decision',
+      topic: '登录方式最终定案',
+      turnsUsed: 1,
+      state: 'done',
+    });
+    expect(done.groupChat?.round?.steps).toEqual([
+      expect.objectContaining({ position: 0, agentId: f.agentOf('林舟'), intent: 'propose_merge', source: 'mention', state: 'started' }),
+    ]);
+    expect(groupChatStateSchema.safeParse(done.groupChat).success).toBe(true);
+  });
+
+  it('e) 2nd and 3rd speakers receive exact priorSpeakers anti-anchoring cues while keeping shared system prefix, across retryTurn and regenerateMessage', async () => {
+    const f = await fixture();
+    f.setSchedule(() => sse(JSON.stringify({
+      mode: 'opinion',
+      topic: '微服务拆分利弊',
+      speakers: [
+        { name: '林舟', intent: 'reply', length: 'medium', brief: '业务边界视角' },
+        { name: '阿哲', intent: 'reply', length: 'medium', brief: '运维成本视角' },
+        { name: '小雨', intent: 'reply', length: 'medium', brief: '团队协作视角' },
+      ],
+      more: false,
+    })));
+    let failThirdOnce = true;
+    f.setReply(body => {
+      if (speakerOf(body) === '小雨' && failThirdOnce) {
+        failThirdOnce = false;
+        return new Response('{}', { status: 500 });
+      }
+      return sse(`${speakerOf(body)}的独立判断`);
+    });
+
+    const run = await f.start('微服务还是单体好？');
+    let snap = await f.idle(run.runId);
+    expect(snap.turns.map(t => t.status)).toEqual(['completed', 'completed', 'failed']);
+
+    const [req1, req2, req3] = f.members();
+    expect(cueOf(req1!)).not.toContain('本轮前面已有');
+    expect(cueOf(req2!)).toContain('本轮前面已有「林舟」发过言');
+    expect(cueOf(req2!)).toContain('① 零客套直给结论');
+    expect(cueOf(req3!)).toContain('本轮前面已有「林舟」、「阿哲」发过言');
+
+    // Shared system prefix (boundary, rules, date) before per-member brief is identical across all 3 members.
+    const sharedSys = (body: Body) => body.messages.filter(m => m.role === 'system').slice(0, -1);
+    expect(sharedSys(req2!)).toEqual(sharedSys(req1!));
+    expect(sharedSys(req3!)).toEqual(sharedSys(req1!));
+
+    // retryTurn on 3rd speaker (小雨) replays the exact request with priorSpeakers=['林舟', '阿哲'].
+    await f.service.retryTurn(run.runId, snap.turns[2]!.turnId);
+    snap = f.service.getSnapshot(run.runId);
+    expect(snap.turns[2]!.status).toBe('completed');
+    expect(f.members()[3]!.messages).toEqual(req3!.messages);
+
+    // Start a second round (decision), then regenerate 2nd speaker (阿哲) from the earlier first round:
+    // 阿哲 must still receive priorSpeakers=['林舟'] (excluding later speaker 小雨 and excluding round 2!).
+    await f.send(run.runId, '@林舟 请拍板做最终决策');
+    snap = await f.idle(run.runId);
+    expect(snap.groupChat?.round?.mode).toBe('decision');
+
+    const azheMsgId = snap.versions!.find(v => v.turnId === snap.turns[1]!.turnId && v.active)!.messageId;
+    await f.host.command({ kind: 'regenerateMessage', runId: run.runId, clientRequestId: 'regen-azhe', messageId: azheMsgId });
+    await f.idle(run.runId);
+
+    const regenReq = f.members().at(-1)!;
+    expect(speakerOf(regenReq)).toBe('阿哲');
+    expect(cueOf(regenReq)).toContain('本轮前面已有「林舟」发过言');
+    expect(cueOf(regenReq)).not.toContain('小雨');
+
+    // Regenerate the decision turn in round 2 -> retains decision=true cue.
+    const decisionTurn = snap.turns.at(-1)!;
+    const decisionMsgId = f.service.getSnapshot(run.runId).versions!.find(v => v.turnId === decisionTurn.turnId && v.active)!.messageId;
+    await f.host.command({ kind: 'regenerateMessage', runId: run.runId, clientRequestId: 'regen-decision', messageId: decisionMsgId });
+    await f.idle(run.runId);
+    expect(cueOf(f.members().at(-1)!)).toContain('主持人已指定由你做最终拍板');
   });
 });

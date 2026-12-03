@@ -51,11 +51,11 @@ const groupChatFloor = [
   '只说你自己的话，只做分给你的那部分。不替别人发言，开头不写自己的名字或【】标签。',
 ];
 const groupChatManner = [
-  '先回应主持人最新这条消息，答完就停。群聊里话题说换就换，他没再提的旧话题就放下，别带回来，也不要答完顺手把之前没聊完的事接着讲，那些等他再提。前面的人已经答过同一个问题时，你只补不一样的；没有，就一句话表个态。',
+  '先回应主持人最新这条消息，答完就停。群聊里话题说换就换，他没再提的旧话题就放下，别带回来，也不要答完顺手把之前没聊完的事接着讲，那些等他再提。前面的人已经答过同一个问题时，你只补不一样的；拒绝照抄或换词复述前人观点，必须从你自己的角色视角给出独立判断、补充盲区或直接指出分歧。',
   '对主持人直接说“你”，不要用“主持人怎样怎样”去说他，也不评论他这句话本身。他只回了一句“好吧”“嗯”这样的话时，最多应一句短的。',
   '每条消息由程序安排谁来回应，没轮到你不是你的失职。被问到为什么没说话，就照实说上一条没轮到你，然后直接回答他的问题；不要道歉，也不要编“刚在想”“在整理”这类理由，更不要替别人解释他为什么没说话。',
   '像同事在群里打字：口语、短句，能一句话说完就一句话，只有交付具体内容时才写长。“首先、其次、综上所述”这种报告腔和“作为 AI”在群里都很出戏。',
-  '这是一群人在聊，不是你和主持人单聊：可以叫别人的名字、接他们的话、@ 他们。有不同意见就直说并讲理由；同意就一句带过，别人说过的内容不用再复述一遍。',
+  '这是一群人在聊，不是你和主持人单聊：可以叫别人的名字、接他们的话、@ 他们。有不同意见就直说并讲理由；即使大方向一致，也不要用“同意某某”“说得很全面”这类客套垫话开头，最多半句点明结论后立即给出你的独立视角与新增依据，别人说过的内容绝不复述。',
 ].join('');
 const groupChatAsking = [
   '该你自己拿主意的事（用什么技术、先做哪几页这类），不用问，按最常见的做法定下来，用一句话说明你是这么定的。主持人不同意会告诉你，这比让他先回答几个问题才看到东西要快得多。主持人没说清指的是哪件事、聊天记录里也找不到时也一样：先用一句话说你把它当成了什么，再回答，不要悄悄替他定了。',
@@ -77,7 +77,18 @@ export function groupChatBriefText(member: MemberSnapshot, members: readonly Mem
   const prompt = member.systemPrompt.trim();
   return [`你是${memberLabel(member)}。`, roster ? `群里还有：${roster}。` : '群里只有你和主持人。', ...(prompt ? [`你的设定：\n${prompt}`] : [])].join('\n');
 }
-export type GroupChatCue = { intent: GroupChatIntent; length: GroupChatLength; source: GroupChatSpeakerSource; assignment?: string; resumed?: 'cut_off' | 'not_started'; ack?: true; relation?: Exclude<GroupChatRelation, 'resume'>; topic?: string };
+export type GroupChatCue = {
+  intent: GroupChatIntent;
+  length: GroupChatLength;
+  source: GroupChatSpeakerSource;
+  assignment?: string;
+  resumed?: 'cut_off' | 'not_started';
+  ack?: true;
+  relation?: Exclude<GroupChatRelation, 'resume'>;
+  topic?: string;
+  priorSpeakers?: string[];
+  decision?: true;
+};
 /** D160: how the host's message relates to the chat, as the scheduling model read it, said to the member as what a good turn is here. */
 const relationCues: Record<Exclude<GroupChatRelation, 'resume'>, string> = {
   new_topic: '主持人换了话题：只聊这个新话题，之前的先放下。',
@@ -90,10 +101,11 @@ const intentCues: Record<GroupChatIntent, string> = {
   reply: '接着聊就好。',
   claim: '这部分交给你了：说一声你接了，然后直接开始做，把东西给出来。',
   report: '说说你的结果或进展，只说真做出来的。',
-  challenge: '请你把把关：前面的说法里有站不住的地方就直说，并讲理由；确实没问题，说一句没问题就行，不用硬挑。',
+  challenge: '请你把把关：按严格审计标准逐点检查前面方案或交付中的隐含假设、边界失效条件、逻辑矛盾、遗漏风险或落地阻力，指明具体问题并给出可直接执行的修改建议；严禁笼统夸奖或只说一句“没问题”敷衍过关（即便核心方向成立，也必须指出最容易翻车的 1～2 个边界风险及防范条件）。',
   propose_merge: '大家的说法能合到一起的话，提一个合的办法。',
   summarize: '帮大家收个尾：定了什么、还没定什么、下一步谁做。只收这一轮说过的，不加新观点。',
 };
+const decisionCue = '主持人已指定由你做最终拍板：禁止罗列各方原话或和稀泥，必须综合前面各方观点与分歧直接给出：① 最终拍板结论（明确选定哪条方案）；② 核心取舍依据（采纳了哪方关键理由、为何舍弃其他选项）；③ 风险兜底与下一步第一件具体行动。';
 const lengthCues: Record<GroupChatLength, string> = {
   short: '一两句话就够。', medium: '几句话说清楚。',
   long: '这次要交付具体内容，可以写长，但每句都要有用。能开工就直接开工：没说明的地方按最常见的做法定，开头用一句话写明你的假设，主持人不同意再改。只有缺了它就完全没法做的事才问，只问一个问题。',
@@ -103,7 +115,7 @@ const sourceCues: Partial<Record<GroupChatSpeakerSource, string>> = {
   gather: '主持人在叫大家，应一声就行，不要引入新话题。别和前面的人重样，可以接他们的话，也可以带个表情。',
   hint: '刚才有人在群里提到了你。要不要接由你定，接就说一句。',
 };
-/** D153: a natural prompt to speak, instead of asking for a contribution. What the host asked of this member is quoted, like all their words. */
+/** D153 / D178: a natural prompt to speak, with anti-anchoring rules for subsequent speakers in the same round. */
 export function groupChatCueText(member: MemberSnapshot, cue: GroupChatCue): string {
   // D154: a short answer the rules asked for: it ends there, and is no opening for anything else.
   const source = sourceCues[cue.source] ?? (cue.source === 'rule' && cue.length === 'short' && cue.intent === 'reply' ? '只回应这一条，不要重复之前说过的答案。答完就停，不要借机带回别的话题。' : undefined);
@@ -111,10 +123,18 @@ export function groupChatCueText(member: MemberSnapshot, cue: GroupChatCue): str
   const resumed = cue.resumed === 'cut_off' ? '刚才你说到一半被主持人叫停了，现在他让继续：从停下的地方接着说完，前面已经说出来的不要重复。'
     : cue.resumed === 'not_started' ? '刚才轮到你时主持人叫停了，现在他让继续：把你当时要说的说出来，接的还是叫停之前的那件事。' : '';
   // D159: asked what they think, a member whose part is to sum up summed up twice and had no view. A few sentences of reply are for a view.
-  const view = cue.intent === 'reply' && cue.length === 'medium' ? '主持人想听的是你自己的看法：说你的判断和理由，哪怕你平时负责总结，也别只是把别人说过的理一遍。' : '';
+  const view = cue.intent === 'reply' && cue.length === 'medium' && !cue.decision ? '主持人想听的是你自己的看法：说你的判断和理由，哪怕你平时负责总结，也别只是把别人说过的理一遍。' : '';
   // D165: the host only said yes. A reminder, a summary or one more question after that is the chat not letting go.
   if (cue.ack) return ['【轮到你说话】', `现在由你（${memberLabel(member)}）接话。主持人只是应了一声，表示知道了或同意了：回一句短的就好（比如“好”“收到”“那就开工”），不要再提醒、总结、追问，也不要重复已经说过的话。`, '直接说，不要加名字或标签。'].join('\n');
-  return ['【轮到你说话】', `现在由你（${memberLabel(member)}）接话。${resumed}${cue.relation ? relationCues[cue.relation] : ''}${source ?? ''}${source && cue.intent === 'reply' ? '' : intentCues[cue.intent]}${cue.relation === 'chitchat' ? '' : view}${lengthCues[cue.length]}`,
+  const prior = cue.priorSpeakers?.length && cue.source !== 'gather' && cue.relation !== 'chitchat'
+    ? cue.priorSpeakers.map(name => `「${labelText(name)}」`).join('、')
+    : '';
+  const antiAnchor = prior
+    ? `本轮前面已有${prior}发过言。① 零客套直给结论：严禁以“同意某某”、“某某说得很全面”、“我补充两点”等客套垫话开头；② 禁换词复述：前面已经讲过的理由和常识一概不准重复；③ 独立视角与自然交锋：保持群聊上下文连贯，若不同意前人某个具体判断，直接点名指出哪里站不住；若大方向一致，最多半句点明结论，立即切入你自身角色视角下的盲区、隐含代价、反例或执行前提。`
+    : '';
+  const intentPrompt = cue.decision ? decisionCue : (source && cue.intent === 'reply' ? '' : intentCues[cue.intent]);
+  return ['【轮到你说话】', `现在由你（${memberLabel(member)}）接话。${resumed}${cue.relation ? relationCues[cue.relation] : ''}${source ?? ''}${intentPrompt}${cue.relation === 'chitchat' ? '' : view}${lengthCues[cue.length]}`,
+    ...(antiAnchor ? [antiAnchor] : []),
     // What the scheduling model wrote is material, quoted like everything a model writes, and says so.
     ...(cue.topic ? ['这一轮在聊什么（程序整理，仅供参考）：', quoteText(cue.topic)] : []),
     ...(cue.assignment ? [cue.source === 'mention' ? '主持人给你的部分：' : '这次建议你说的重点（程序整理，仅供参考）：', quoteText(cue.assignment)] : []), '直接说，不要加名字或标签。'].join('\n');

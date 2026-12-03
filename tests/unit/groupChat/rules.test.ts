@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksEveryone, classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isGather, isSimpleQuestion, isStopMessage, isVeryShort, memberHints, namedMembers, parseMentions, parseScheduleOutput, ruleSpeakers, scheduleReadFailure, skipsThinking } from '../../../src/shared/groupChat';
+import { asksEveryone, asksOpenView, classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isDecisionRequest, isGather, isSimpleQuestion, isStopMessage, isVeryShort, memberHints, namedMembers, parseMentions, parseScheduleOutput, ruleSpeakers, scheduleReadFailure, skipsThinking } from '../../../src/shared/groupChat';
 import { fastReplyBodyOf, serviceCatalog } from '../../../src/shared/serviceCatalog';
 import { buildScheduleMessages } from '../../../src/main/groupChat/schedulePrompt';
 import { boundaryText, discussionRulesText, groupChatBoundaryText, groupChatCueText, groupChatDateText, groupChatRulesText, turnCueText } from '../../../src/main/context/transcript';
@@ -97,9 +97,10 @@ describe('D150 the rules', () => {
     expect(order(5)).toBe(order(5));
     expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(order)).size).toBeGreaterThan(1);
   });
-  it('without a model, one or two speak; work gets its delivery and a short answer to it', () => {
-    expect(ruleSpeakers('这事你们怎么看', roster, 1).map(item => [item.intent, item.length])).toEqual([['reply', 'medium'], ['reply', 'medium']]);
-    expect(ruleSpeakers('写一份试点方案', roster, 1).map(item => [item.intent, item.length])).toEqual([['report', 'long'], ['challenge', 'short']]);
+  it('without a model, open views reach everyone; work gets its delivery and a medium challenge; plain fallback picks up to two', () => {
+    expect(ruleSpeakers('这事你们怎么看', roster, 1).map(item => [item.intent, item.length])).toEqual([['reply', 'medium'], ['reply', 'medium'], ['reply', 'medium'], ['reply', 'medium']]);
+    expect(ruleSpeakers('随便聊聊近况', roster, 1).map(item => [item.intent, item.length])).toEqual([['reply', 'medium'], ['reply', 'medium']]);
+    expect(ruleSpeakers('写一份试点方案', roster, 1).map(item => [item.intent, item.length])).toEqual([['report', 'long'], ['challenge', 'medium']]);
     expect(ruleSpeakers('写一份试点方案', roster.slice(0, 1), 1)).toHaveLength(1);
   });
   it('a member naming someone is only a hint, and not themself', () => {
@@ -155,8 +156,12 @@ describe('D160 the reading of a host message', () => {
     expect(batch.speakers[0]).toEqual({ agentId: 'b', intent: 'challenge', length: 'medium', source: 'schedule', assignment: '说说风险' });
     expect(batch.speakers.map(item => item.agentId).sort()).toEqual(['a', 'b', 'c']);
   });
-  it('otherwise the reading decides who, what and how long', () => {
-    expect(firstBatch('登录用手机号还是邮箱？', three, 1, false, answer([['a', 'reply', 'short']], true))).toEqual({ speakers: [{ agentId: 'a', intent: 'reply', length: 'short', source: 'schedule' }], more: true });
+  it('otherwise a direct reading decides who, what and how long, while an open-view question fills the room and stops', () => {
+    expect(firstBatch('推进一下接下来的联调', three, 1, false, answer([['a', 'reply', 'short']], true))).toEqual({ speakers: [{ agentId: 'a', intent: 'reply', length: 'short', source: 'schedule' }], more: true });
+    const opinion = firstBatch('登录用手机号还是邮箱？', three, 1, false, answer([['a', 'reply', 'medium', '从留存看']], true));
+    expect(opinion.more).toBe(false);
+    expect(opinion.speakers[0]).toEqual({ agentId: 'a', intent: 'reply', length: 'medium', source: 'schedule', assignment: '从留存看' });
+    expect(opinion.speakers.map(item => item.agentId).sort()).toEqual(['a', 'b', 'c']);
   });
   it('with no reading, or one that names nobody, the rules decide as before', () => {
     for (const read of [undefined, answer([])]) {
@@ -256,19 +261,28 @@ describe('D163 nobody the host is talking to stays silent', () => {
 
 describe('D165 one thing asked for, one thing delivered; a yes is only a yes', () => {
   const three = [{ agentId: 'a', displayName: '林舟' }, { agentId: 'b', displayName: '阿哲' }, { agentId: 'c', displayName: '小雨' }];
-  it('where the host did not hand out the parts, only the first long turn stays long', () => {
-    const read = { speakers: [{ agentId: 'a', intent: 'claim' as const, length: 'long' as const, brief: '给出七天计划' }, { agentId: 'b', intent: 'claim' as const, length: 'long' as const, brief: '补充工程练习' }, { agentId: 'c', intent: 'challenge' as const, length: 'long' as const }], more: false };
-    expect(firstBatch('给我策划一下一周学完C语言的全部内容', three, 1, false, read).speakers).toEqual([
+  it('keeps up to two complementary long sub-modules with distinct briefs, and downgrades duplicate or third+ longs', () => {
+    const split = { speakers: [{ agentId: 'a', intent: 'claim' as const, length: 'long' as const, brief: '给出七天计划' }, { agentId: 'b', intent: 'claim' as const, length: 'long' as const, brief: '补充工程练习' }, { agentId: 'c', intent: 'challenge' as const, length: 'long' as const }], more: false };
+    expect(firstBatch('给我策划一下一周学完C语言的全部内容', three, 1, false, split).speakers).toEqual([
       { agentId: 'a', intent: 'claim', length: 'long', source: 'schedule', assignment: '给出七天计划' },
-      { agentId: 'b', intent: 'reply', length: 'short', source: 'schedule' }, { agentId: 'c', intent: 'challenge', length: 'short', source: 'schedule' }]);
+      { agentId: 'b', intent: 'claim', length: 'long', source: 'schedule', assignment: '补充工程练习' },
+      { agentId: 'c', intent: 'challenge', length: 'medium', source: 'schedule' }]);
+    const duplicate = { speakers: [{ agentId: 'a', intent: 'claim' as const, length: 'long' as const }, { agentId: 'b', intent: 'claim' as const, length: 'long' as const }, { agentId: 'c', intent: 'challenge' as const, length: 'medium' as const }], more: false };
+    expect(firstBatch('给我策划一下一周学完C语言的全部内容', three, 1, false, duplicate).speakers).toEqual([
+      { agentId: 'a', intent: 'claim', length: 'long', source: 'schedule' },
+      { agentId: 'b', intent: 'reply', length: 'short', source: 'schedule' },
+      { agentId: 'c', intent: 'challenge', length: 'medium', source: 'schedule' }]);
   });
   it('where the host did, each part is its own and stays long', () => {
     expect(firstBatch('@林舟 写前端，@阿哲 写后端', three, 1, false, undefined).speakers.map(item => item.length)).toEqual(['long', 'long']);
   });
-  it('你们谁来 looks for one person, and is not a question for each of them', () => {
+  it('你们谁来 looks for one person to deliver (not everyone to reply), and backs a task delivery with one challenger', () => {
     for (const text of ['你们谁最终给我设计一个学习计划，一定要全面完整', '你们谁来写一下', '哪位能帮我看看', '各位哪位有空出个方案']) expect(asksEveryone(text), text).toBe(false);
     const read = { speakers: [{ agentId: 'a', intent: 'claim' as const, length: 'long' as const }], more: false };
-    expect(firstBatch('你们谁最终给我设计一个学习计划，一定要全面完整', three, 1, false, read).speakers.map(item => item.agentId)).toEqual(['a']);
+    const planned = firstBatch('你们谁最终给我设计一个学习计划，一定要全面完整', three, 1, false, read).speakers;
+    expect(planned).toHaveLength(2);
+    expect(planned[0]).toMatchObject({ agentId: 'a', intent: 'claim', length: 'long' });
+    expect(planned[1]).toMatchObject({ intent: 'challenge', length: 'medium', source: 'rule' });
     expect(asksEveryone('你觉得你们三个人谁的模型更强大')).toBe(true);
   });
   it('a yes is the whole message, or it is something else', () => {
@@ -364,9 +378,10 @@ describe('D154 what the first real run showed', () => {
     expect(groupChatDateText(new Date(2026, 10, 5))).toBe('今天是 2026 年 11 月 5 日，星期四（这台电脑的日期）。');
     expect(groupChatDateText(new Date(2026, 10, 8))).toContain('星期日');
   });
-  it('the schedule answers the latest, keeps a summary for when there is something to sum up, and does not fill the room', () => {
+  it('the schedule answers the latest, routes by four modes, keeps a summary for when needed, and asks for everyone on open views', () => {
     const prompt = String(buildScheduleMessages({ task: 'x', taskImages: 0, members: [member], lines: [], turnsUsed: 0, hinted: [] })[0]!.content);
-    for (const word of ['回应主持人最新这条', '旧话题不再排', '只有主持人要求，或者这一轮已有实质分歧或多个结论时才排 summarize', '人设是总结的，不代表每轮都要说', '别让所有人都说', '一般不写']) expect(prompt).toContain(word);
+    for (const word of ['回应主持人最新这条', '旧话题不再排', '只有主持人要求，或者这一轮已有实质分歧或多个结论时才排 summarize', '人设是总结的，不代表每轮都要说', '"mode":"direct|opinion|task|decision"', '默认排齐全部在席成员', 'challenge 加 medium', '一般不写']) expect(prompt).toContain(word);
+    expect(prompt).not.toContain('别让所有人都说');
   });
   it('a default colleague is a character and an angle, not a job with a past', () => {
     for (const template of starterTemplates) expect(template.prompt).not.toMatch(/团队|经理|工程师|同事/u);
@@ -396,5 +411,110 @@ describe('D155 a question to everyone', () => {
   });
   it('1 stays one reply', () => {
     expect(classifyHostMessage('1', roster, 5).speakers).toHaveLength(1);
+  });
+});
+
+describe('D177 & D178 group-chat phase 2a four-mode routing and anti-anchoring', () => {
+  const three = [{ agentId: 'a', displayName: '林舟' }, { agentId: 'b', displayName: '阿哲' }, { agentId: 'c', displayName: '小雨' }];
+  const member = { agentId: 'b', displayName: '阿哲', roleTemplateId: '工程', systemPrompt: '', providerId: 'p', modelId: 'm', displayOrder: 1 };
+
+  it('parses valid mode in schedule output and safely drops malformed mode without invalidating speakers', () => {
+    for (const mode of ['direct', 'opinion', 'task', 'decision'] as const) {
+      const parsed = parseScheduleOutput(JSON.stringify({ mode, speakers: [{ name: '林舟', intent: 'reply', length: 'medium' }] }), three);
+      expect(parsed?.mode).toBe(mode);
+    }
+    const malformed = parseScheduleOutput(JSON.stringify({ mode: 'unknown_mode', speakers: [{ name: '林舟', intent: 'reply', length: 'short' }] }), three);
+    expect(malformed).toEqual({ speakers: [{ agentId: 'a', intent: 'reply', length: 'short' }], more: false });
+  });
+
+  it('recognizes explicit host final-decision requests apart from neutral summaries, enabling thinking', () => {
+    for (const text of ['拍板', '请做最终决策', '你来做最终决定', '给出最终结论', '定一下最终方案', '拿个主意', '请你定夺', '一锤定音', '做最后决定', '选定哪个方案']) {
+      expect(isDecisionRequest(text), text).toBe(true);
+      const speaker = classifyHostMessage(`@林舟 ${text}`, three, 1).speakers[0]!;
+      expect(speaker.intent, text).toBe('propose_merge');
+      expect(speaker.length, text).toBe('medium');
+      expect(skipsThinking(speaker), text).toBe(false);
+    }
+    const longDecision = classifyHostMessage(`@林舟 请结合前面产品、工程与总结三方的全部分歧观点，做出最终决策并给出选定方案的完整技术边界说明、核心取舍依据、线上风险兜底预案以及第一周落地的具体推进步骤与验收门槛`, three, 1).speakers[0]!;
+    expect(longDecision).toMatchObject({ intent: 'propose_merge', length: 'long' });
+    expect(skipsThinking(longDecision)).toBe(false);
+
+    for (const text of ['总结一下', '小结', '帮忙理一理', '你们谁最终给我设计一个学习计划', '写一份试点方案']) {
+      expect(isDecisionRequest(text), text).toBe(false);
+    }
+    // Even if a scheduling model misclassifies an @decision turn as a short reply, firstBatch preserves propose_merge + >= medium.
+    const protectedDecision = firstBatch('@林舟 你来拍板定最终方案', three, 1, false, { mode: 'direct', speakers: [{ agentId: 'a', intent: 'reply', length: 'short' }], more: false });
+    expect(protectedDecision.speakers).toEqual([{ agentId: 'a', intent: 'propose_merge', length: 'medium', source: 'mention', assignment: '你来拍板定最终方案' }]);
+  });
+
+  it('recognizes open-view questions without 大家/你们 and excludes acknowledgements, gathers, single-person asks and heavy deliverables', () => {
+    for (const text of ['登录用手机号还是邮箱？', '评估一下这套定价策略', '这个架构怎么定？', '这个方向怎么看', '对比一下自研和采购的利弊', '微服务值不值得上？', '现在重构合适吗？', '双写迁移可行吗？']) {
+      expect(asksOpenView(text), text).toBe(true);
+      expect(isSimpleQuestion(text), text).toBe(false);
+      const fallback = ruleSpeakers(text, three, 2);
+      expect(fallback.map(item => item.agentId).sort(), text).toEqual(['a', 'b', 'c']);
+      expect(fallback.every(item => item.intent === 'reply' && item.length === 'medium'), text).toBe(true);
+    }
+    for (const text of ['好的', '收到', '集合开会！', '1', '今天几号？', '你们谁来写接口', '写一份试点方案', '帮我写个提纲？', '设计一套支付系统架构文档']) {
+      expect(asksOpenView(text), text).toBe(false);
+    }
+  });
+
+  it('guarantees a challenger in firstBatch when a complex delivery omits challenge, unless more=true defers it or a single member was named', () => {
+    // Missing challenge with more=false -> pads 1 rule challenger from remaining roster.
+    const padded = firstBatch('帮我写一份架构设计方案', three, 1, false, {
+      mode: 'task',
+      speakers: [{ agentId: 'a', intent: 'claim', length: 'long', brief: '写整体架构' }],
+      more: false,
+    });
+    expect(padded.more).toBe(false);
+    expect(padded.speakers).toHaveLength(2);
+    expect(padded.speakers[0]).toEqual({ agentId: 'a', intent: 'claim', length: 'long', source: 'schedule', assignment: '写整体架构' });
+    expect(padded.speakers[1]).toMatchObject({ intent: 'challenge', length: 'medium', source: 'rule' });
+    expect(padded.speakers[1]!.agentId).not.toBe('a');
+
+    // Missing challenge with more=true -> keeps more=true so batch 2 schedules challenge after reading the draft.
+    const deferred = firstBatch('帮我写一份架构设计方案', three, 1, false, {
+      mode: 'task',
+      speakers: [{ agentId: 'a', intent: 'claim', length: 'long', brief: '写整体架构' }],
+      more: true,
+    });
+    expect(deferred.speakers).toHaveLength(1);
+    expect(deferred.more).toBe(true);
+
+    // Single named member without @ -> solo delivery, does not pad unsolicited challenger.
+    const soloNamed = firstBatch('林舟写一份架构设计方案', three, 1, false, {
+      mode: 'task',
+      speakers: [{ agentId: 'a', intent: 'claim', length: 'long' }],
+      more: false,
+    });
+    expect(soloNamed.speakers.map(item => item.agentId)).toEqual(['a']);
+  });
+
+  it('injects anti-anchoring, deep audit challenge and final-decision cues dynamically in groupChatCueText', () => {
+    const second = groupChatCueText(member, { intent: 'reply', length: 'medium', source: 'schedule', priorSpeakers: ['林舟'] });
+    expect(second).toContain('本轮前面已有「林舟」发过言');
+    expect(second).toContain('① 零客套直给结论');
+    expect(second).toContain('② 禁换词复述');
+    expect(second).toContain('③ 独立视角与自然交锋');
+
+    // Suppressed for ack, gather, and chitchat.
+    expect(groupChatCueText(member, { intent: 'reply', length: 'short', source: 'rule', ack: true, priorSpeakers: ['林舟'] })).not.toContain('零客套直给结论');
+    expect(groupChatCueText(member, { intent: 'reply', length: 'short', source: 'gather', priorSpeakers: ['林舟'] })).not.toContain('零客套直给结论');
+    expect(groupChatCueText(member, { intent: 'reply', length: 'medium', source: 'schedule', relation: 'chitchat', priorSpeakers: ['林舟'] })).not.toContain('零客套直给结论');
+
+    // Deep challenge audit cue.
+    const challenge = groupChatCueText(member, { intent: 'challenge', length: 'medium', source: 'schedule' });
+    expect(challenge).toContain('严格审计标准');
+    expect(challenge).toContain('隐含假设');
+    expect(challenge).toContain('严禁笼统夸奖或只说一句“没问题”敷衍过关');
+
+    // Host-designated final decision cue replaces generic propose_merge.
+    const decision = groupChatCueText(member, { intent: 'propose_merge', length: 'medium', source: 'mention', decision: true, assignment: '拍板定方案' });
+    expect(decision).toContain('主持人已指定由你做最终拍板');
+    expect(decision).toContain('① 最终拍板结论');
+    expect(decision).toContain('② 核心取舍依据');
+    expect(decision).toContain('③ 风险兜底与下一步第一件具体行动');
+    expect(decision).not.toContain('大家的说法能合到一起的话');
   });
 });
