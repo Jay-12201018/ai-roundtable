@@ -11,6 +11,7 @@ import { turnFailureText } from '../../subscriptions/rendererSession';
 import type { HostCommands } from '../host/useHostCommands';
 import { usageOfMessage } from '../usage';
 import { Markdown } from './Markdown';
+import { ReasoningBlock } from './ReasoningBlock';
 import { usageDetail, usageLabel, memberOf, messageStatusText, modelLabel, providerLabel, slotAbilities, upstream, type ProviderNames } from './model';
 import { useTimelineHold } from './hold';
 import { stageOfTurn } from '../workflows/productionAdapter';
@@ -121,6 +122,10 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
   const chat = Boolean(snapshot.groupChat);
   const chatTag = chat ? groupChatMessageTag(snapshot, can.turn?.turnId) : undefined;
   const status = messageStatusText(shown.message);
+  const reasoning = shown.message.reasoning ?? '';
+  const hasReasoning = reasoning.trim().length > 0;
+  const hasContent = Boolean(shown.message.content);
+  const attemptStartedAt = snapshot.attempts?.find(attempt => attempt.messageId === shown.messageId)?.startedAt;
   return <article className={cx('msg', chat && 'is-chat', chat && streaming && 'is-live', replaced && 'is-covered')} data-slot={slot.slotId} aria-label={`第 ${slot.number} 条 · ${name}`}>
     <div className="msg-head">
       <Avatar name={name} /><span className="msg-name">{name}</span><span className="msg-meta">{modelLabel(member, providers)}</span>
@@ -134,12 +139,26 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
       {slot.number !== undefined && <span className="msg-num" aria-hidden>#{slot.number}</span>}
     </div>
     {editing ? <EditForm label="修改消息内容" help="修改为新版本（原文保留；之后的发言会标出受影响）" initial={shown.message.content} disabled={disabled} onSave={save} onCancel={() => setEditing(false)} />
-      : chat && shown.message.status === 'failed' && !shown.message.content ? null : <div className="msg-body">{shown.message.content
-        // One sign that a reply is on its way, in the place where its words appear: the application's mark, turning. Before the first word it
-        // says how long the wait has been; once words are arriving they speak for themselves and the mark alone follows them.
-        ? <><Markdown text={shown.message.content} />{streaming && <span className="typing-mark" role="status" aria-label={chat ? `${name} 正在输入` : `${name} 正在发言`}><Logo size={16} /></span>}</>
-        : streaming ? <p className="typing-line" role="status"><Logo size={16} /><span>{chat ? <>正在输入… <WaitingSeconds since={snapshot.attempts?.find(attempt => attempt.messageId === shown.messageId)?.startedAt} /></> : <WaitingText since={snapshot.attempts?.find(attempt => attempt.messageId === shown.messageId)?.startedAt} />}</span></p>
-          : <p className="muted small">（没有生成文字）</p>}</div>}
+      : chat && shown.message.status === 'failed' && !hasContent && !hasReasoning ? null : <div className="msg-body">
+        {hasReasoning && (
+          <ReasoningBlock
+            key={shown.messageId}
+            messageId={shown.messageId}
+            reasoning={reasoning}
+            streaming={streaming}
+            hasContent={hasContent}
+            elapsed={<WaitingSeconds since={attemptStartedAt} />}
+            startedAt={attemptStartedAt}
+          />
+        )}
+        {hasContent
+          // One sign that a reply is on its way, in the place where its words appear: the application's mark, turning. Before the first word it
+          // says how long the wait has been; once words are arriving they speak for themselves and the mark alone follows them.
+          ? <><Markdown text={shown.message.content} />{streaming && <span className="typing-mark" role="status" aria-label={chat ? `${name} 正在输入` : `${name} 正在发言`}><Logo size={16} /></span>}</>
+          : streaming
+            ? (hasReasoning ? null : <p className="typing-line" role="status"><Logo size={16} /><span>{chat ? <>正在输入… <WaitingSeconds since={attemptStartedAt} /></> : <WaitingText since={attemptStartedAt} />}</span></p>)
+            : (hasReasoning ? null : <p className="muted small">（没有生成文字）</p>)}
+      </div>}
     {can.truncated && !shown.message.content.trim() && <Note icon={Scissors}
       action={shown.active && can.regenerate ? <Button size="sm" disabled={disabled} onClick={regenerate}>重新生成</Button> : undefined}>
       <b>这位成员的输出额度在思考阶段就用完了</b>，没有写出正文。可以到“设置 › 模型服务”调高这个模型的最大输出，再重新生成。</Note>}
@@ -153,7 +172,7 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
       <b>受影响</b> · 写这条时依据的{upstream(snapshot, shown.affectedBy)}已被修改、重新生成或本身受影响，内容可能过时。{can.regenerate ? '' : '运行暂停或结束后可以重新生成。'}
     </Note>}
     {can.generating && <Note tone="info" icon={Sparkles} role="status">
-      <b>正在重新生成版本 {can.generating.versionNumber}</b>{can.generating.message.content ? '：' : ' · 正在思考或生成，还没有输出文字…'}{can.generating.message.content && <span className="note-stream">{can.generating.message.content}</span>}
+      <b>正在重新生成版本 {can.generating.versionNumber}</b>{can.generating.message.content ? '：' : can.generating.message.reasoning?.trim() ? ` · 正在思考（约 ${can.generating.message.reasoning.trim().length.toLocaleString('zh-CN')} 字）…` : ' · 正在思考或生成，还没有输出文字…'}{can.generating.message.content && <span className="note-stream">{can.generating.message.content}</span>}
     </Note>}
     {chat && shown.message.status === 'aborted' ? <p className="chat-stop" role="note">{chatStopText(snapshot, shown.message)}</p>
       : chat && shown.message.status === 'failed' && shown.active ? <Note tone="danger" icon={TriangleAlert} role="note"

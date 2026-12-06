@@ -625,7 +625,7 @@ test('D146 a discussion that reaches its duration limit says so and carries on i
   await page.getByRole('button', { name: '开始讨论' }).click();
 
   // Still waiting: it says so, for how long, and how to leave.
-  await expect(page.getByText(/还没有输出文字… 已等待 \d+ 秒/u)).toBeVisible();
+  await expect(page.getByRole('button', { name: /正在思考….*已等待 \d+ 秒/u })).toBeVisible();
   await expect(page.getByRole('button', { name: '停止' }).first()).toBeVisible();
   await capture(running, 'limit-thinking', '模型在思考，一个字没出：写明还在等、等了多久，“停止”就在手边。');
 
@@ -885,8 +885,11 @@ test('a member that thinks: the block stays out of the discussion, the wait says
   await page.getByRole('button', { name: '开始讨论' }).click();
 
   await expect(memberTexts(page).first()).toHaveText('起草者的方案正文。');
-  await expect(page.getByText('正在思考或生成，还没有输出文字…')).toBeVisible();
-  await capture(running, 'thinking-wait', '思考期间：<think> 块和 reasoning_content 都不显示；第二位成员还没有正文，写明正在思考或生成，不像卡住。');
+  const reviewerThinkingToggle = page.getByRole('button', { name: /正在思考…/u });
+  await expect(reviewerThinkingToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('内部推演：思考内容')).toBeVisible();
+  await expect(page.getByText('正在思考或生成，还没有输出文字…')).toHaveCount(0);
+  await capture(running, 'thinking-wait', '思考期间：实时流式思考块自动展开，显示“正在思考…”与思考内容，无重复占位行。');
   await expect.poll(() => fixture.release(), { message: 'The reviewer is held after its reasoning' }).toBeGreaterThan(0);
   await statusHas(page, '已完成');
 
@@ -896,13 +899,15 @@ test('a member that thinks: the block stays out of the discussion, the wait says
   await expect(note).toContainText('调高这个模型的最大输出');
   await capture(running, 'quota-used-up', '额度用完：第三位成员 8192 全用在思考上，没有正文。写明原因和解决办法，旁边就是“重新生成”。');
 
-  // Thinking is nowhere: not on the page, not in the next member's request, not in the database.
+  // Thinking never leaks into public prose, collapsed timeline view, next-member prompts, or message content; it is stored only in reasoning_text.
+  expect(await page.locator('.thread-item .msg-body .md').allTextContents().then(texts => texts.join(''))).not.toContain('内部推演');
   expect(await page.locator('.thread').allTextContents().then(texts => texts.join(''))).not.toContain('内部推演');
   const sent = fixture.requests.filter(request => request.model !== '');
   expect(JSON.stringify(sent[1]!.messages)).toContain('起草者的方案正文。');
   expect(JSON.stringify(sent.map(request => request.messages))).not.toContain('内部推演');
-  const [messages] = harness.sql('SELECT content FROM messages');
-  expect(JSON.stringify(messages)).not.toContain('内部推演');
+  const [messages] = harness.sql('SELECT content, reasoning_text FROM messages');
+  expect(JSON.stringify(messages.map((m: { content: string }) => m.content))).not.toContain('内部推演');
+  expect(JSON.stringify(messages.map((m: { reasoning_text: string | null }) => m.reasoning_text))).toContain('内部推演');
 
   // Raising the model's limit takes effect on the retry.
   await page.locator('.sidebar .sb-item', { hasText: '设置' }).click();

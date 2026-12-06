@@ -128,21 +128,34 @@ export function createRendererStore() {
         if (event.type !== 'text_delta' && event.type !== 'reasoning_summary_delta' && event.type !== 'usage_updated') return false;
         const turnIndex = snapshot.turns.findIndex((turn) => turn.turnId === event.turnId);
         const turn = snapshot.turns[turnIndex];
-        const messageIndex = snapshot.messages.findIndex((message) => message.id === turn?.messageId);
+        const generationJob = snapshot.host?.generation;
+        const isRegenerationJob = Boolean(
+          generationJob && generationJob.turnId === event.turnId && generationJob.requestId === event.requestId,
+        );
+        const targetMessageId = isRegenerationJob ? generationJob!.messageId : turn?.messageId;
+        const messageIndex = snapshot.messages.findIndex((message) => message.id === targetMessageId);
         const message = snapshot.messages[messageIndex];
         const attempt = snapshot.attempts?.find((item) => item.requestId === event.requestId);
-        if (!turn || !message || turn.runId !== event.runId || turn.requestId !== event.requestId
-          || turn.status !== 'running' || message.status !== 'streaming'
-          || snapshot.currentTurnId !== undefined && snapshot.currentTurnId !== turn.turnId
+        if (!turn || !message || turn.runId !== event.runId
+          || (!isRegenerationJob && (turn.requestId !== event.requestId || turn.status !== 'running'
+            || snapshot.currentTurnId !== undefined && snapshot.currentTurnId !== turn.turnId))
+          || (isRegenerationJob && (turn.status !== 'completed' || snapshot.currentTurnId !== undefined))
+          || message.status !== 'streaming'
           || snapshot.attempts !== undefined && (!attempt || attempt.runId !== event.runId
             || attempt.turnId !== turn.turnId || attempt.messageId !== message.id)
           || event.type !== 'usage_updated' && (event.payload.messageId !== message.id || event.payload.senderName !== message.senderName)) return false;
         if (event.type === 'text_delta') {
           const turns = [...snapshot.turns];
           const messages = [...snapshot.messages];
-          turns[turnIndex] = { ...turn, outputText: (turn.outputText ?? message.content) + event.payload.text };
+          if (!isRegenerationJob) {
+            turns[turnIndex] = { ...turn, outputText: (turn.outputText ?? message.content) + event.payload.text };
+          }
           messages[messageIndex] = { ...message, content: message.content + event.payload.text };
           snapshot = { ...snapshot, turns, messages };
+        } else if (event.type === 'reasoning_summary_delta' && event.payload.text) {
+          const messages = [...snapshot.messages];
+          messages[messageIndex] = { ...message, reasoning: (message.reasoning ?? '') + event.payload.text };
+          snapshot = { ...snapshot, messages };
         }
         snapshot = { ...snapshot, sequence: event.sequence, updatedAt: event.timestamp };
       }

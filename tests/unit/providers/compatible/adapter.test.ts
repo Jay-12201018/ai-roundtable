@@ -231,17 +231,19 @@ describe('Compatible request mapping and stream normalization', () => {
     ]);
   });
 
-  it('normalizes fragmented UTF-8 SSE and real usage while hiding undocumented reasoning fields', async () => {
+  it('normalizes fragmented UTF-8 SSE, emits reasoning_summary_delta, and hides undocumented fields', async () => {
     const { fetcher, requests } = networkFixture(() => sse([
       chunk({ role: 'assistant', content: '' }),
-      chunk({ reasoning_content: 'hidden-thought', reasoning: 'hidden-thought' }),
+      chunk({ reasoning_content: '先比较方案利弊', reasoning: '忽略重复字段', undocumented_secret: 'hidden-thought' }),
       chunk({ content: '你好🙂' }), chunk({ content: '完成' }), chunk({}, 'stop'),
       { id: 'vendor-request', object: 'chat.completion.chunk', created: 1, model: 'manual-chat-model', choices: [], usage: { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 } },
     ], true));
     const events = await collect(provider(fetcher).streamChat(input));
     expect(events.filter(event => event.type === 'start')).toHaveLength(1);
+    expect(events.filter(event => event.type === 'reasoning_summary_delta')).toEqual([
+      { type: 'reasoning_summary_delta', requestId: 'main-request', text: '先比较方案利弊' },
+    ]);
     expect(events.filter(event => event.type === 'text_delta').map(event => event.text).join('')).toBe('你好🙂完成');
-    expect(events.filter(event => event.type === 'reasoning_summary_delta')).toEqual([]);
     expect(events.filter(event => event.type === 'usage')).toEqual([{ type: 'usage', requestId: 'main-request', inputTokens: 12, outputTokens: 4 }]);
     expect(events.filter(event => event.type === 'finish')).toEqual([{ type: 'finish', requestId: 'main-request', reason: 'stop' }]);
     expect(events.every(event => event.requestId === 'main-request')).toBe(true);
@@ -386,6 +388,7 @@ describe('D135 one adapter stays tolerant of what services do differently', () =
   const raw = (body: string) => new Response(new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new TextEncoder().encode(body)); controller.close(); } }), { headers: { 'content-type': 'text/event-stream' } });
   const stream = (response: () => Response) => { const { fetcher } = networkFixture(response); return collect(provider(fetcher).streamChat(input)); };
   const textOf = (events: NormalizedChunk[]) => events.flatMap(event => event.type === 'text_delta' ? [event.text] : []).join('');
+  const reasoningOf = (events: NormalizedChunk[]) => events.flatMap(event => event.type === 'reasoning_summary_delta' ? [event.text] : []).join('');
   const pieces = (...texts: string[]) => () => sse([...texts.map(content => chunk({ content })), chunk({}, 'stop')]);
 
   describe('a <think> block at the start of a reply', () => {
@@ -393,30 +396,47 @@ describe('D135 one adapter stays tolerant of what services do differently', () =
       ['in one chunk', ['<think>先想想</think>正文']],
       ['with its tags cut across chunks', ['<th', 'ink>先', '想想</th', 'ink>正', '文']],
       ['with white space before and after it', ['\n  ', '<think>先想想</think>', '\n\n', '正文']],
-    ])('is dropped %s, and nothing of it is kept', async (_name, texts) => {
+    ])('routes leading thinking %s to reasoning_summary_delta without polluting text_delta', async (_name, texts) => {
       const events = await stream(pieces(...texts));
       expect(textOf(events)).toBe('正文');
-      expect(JSON.stringify(events)).not.toContain('先想想');
+      expect(reasoningOf(events)).toBe('先想想');
       expect(events.at(-1)).toMatchObject({ type: 'finish', reason: 'stop' });
     });
     it('is left alone anywhere else, and text that only looks like its start stays text', async () => {
-      expect(textOf(await stream(pieces('正文 <think>引用</think> 继续')))).toBe('正文 <think>引用</think> 继续');
+      const middle = await stream(pieces('正文 <think>引用</think> 继续'));
+      expect(textOf(middle)).toBe('正文 <think>引用</think> 继续');
+      expect(reasoningOf(middle)).toBe('');
+
       expect(textOf(await stream(pieces('  <thin', 'g>')))).toBe('  <thing>');
       expect(textOf(await stream(pieces('<th')))).toBe('<th');
-      expect(textOf(await stream(pieces('<think>a</think>b<think>c</think>')))).toBe('b<think>c</think>');
+
+      const mixed = await stream(pieces('<think>a</think>b<think>c</think>'));
+      expect(textOf(mixed)).toBe('b<think>c</think>');
+      expect(reasoningOf(mixed)).toBe('a');
     });
-    it.each(['stop', 'length'] as const)('never closed: the reply is empty, and it ends with %s', async reason => {
-      const events = await stream(() => sse([chunk({ content: '<think>一直在想' }), chunk({}, reason)]));
+    it.each(['stop', 'length'] as const)('never closed: text stays empty and only trailing thinking flushes on %s', async reason => {
+      const events = await stream(() => sse([chunk({ content: '<think>一直在想' }), chunk({ content: '</th' }), chunk({}, reason)]));
       expect(textOf(events)).toBe('');
-      expect(JSON.stringify(events)).not.toContain('一直在想');
+      expect(reasoningOf(events)).toBe('一直在想</th');
       expect(events.at(-1)).toMatchObject({ type: 'finish', reason });
+    });
+    it('never leaks an empty unclosed <think> tag into text_delta', async () => {
+      const events = await stream(() => sse([chunk({ content: '<think>' }), chunk({}, 'stop')]));
+      expect(textOf(events)).toBe('');
+      expect(reasoningOf(events)).toBe('');
+      expect(events.at(-1)).toMatchObject({ type: 'finish', reason: 'stop' });
     });
   });
 
-  it('ignores reasoning_content, and a reply spent on it alone ends with length and no text', async () => {
-    const events = await stream(() => sse([chunk({ reasoning_content: '思考' }), chunk({ reasoning_content: '继续' }, 'length')]));
+  it('routes delta.reasoning and delta.reasoning_content to reasoning_summary_delta, preferring reasoning_content', async () => {
+    const events = await stream(() => sse([
+      chunk({ reasoning_content: '主思考' }),
+      chunk({ reasoning: '兼容字段思考' }),
+      chunk({ reasoning_content: '优先思考', reasoning: '不应重复' }),
+      chunk({ reasoning_content: '继续' }, 'length'),
+    ]));
     expect(textOf(events)).toBe('');
-    expect(JSON.stringify(events)).not.toContain('思考');
+    expect(reasoningOf(events)).toBe('主思考兼容字段思考优先思考继续');
     expect(events.at(-1)).toMatchObject({ type: 'finish', reason: 'length' });
   });
   it('ignores a choice after finish, and still takes the last usage', async () => {

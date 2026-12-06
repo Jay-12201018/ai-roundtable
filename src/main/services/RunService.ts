@@ -2039,6 +2039,16 @@ export class RunService {
     });
     const {signal}=input;
     let content = extend?.prefix ?? '';
+    let reasoningText = '';
+    let persistedReasoningLength = 0;
+    const REASONING_PERSIST_INTERVAL_CHARS = 400;
+    const persistReasoningIfNeeded = () => {
+      if (reasoningText.trim().length > 0 && persistedReasoningLength !== reasoningText.length) {
+        const nextLength = reasoningText.length;
+        this.database.updateMessageReasoning(messageId, reasoningText);
+        this.database.afterCommit(() => { persistedReasoningLength = nextLength; });
+      }
+    };
     let iterator: AsyncIterator<unknown> | undefined;
     let drained = false;
     let finishReason: 'stop' | 'length' | 'content_filter' | undefined;
@@ -2081,13 +2091,27 @@ export class RunService {
           if (chunk.type === 'text_delta') {
             content += chunk.text;
             this.database.transaction(() => {
+              persistReasoningIfNeeded();
               this.database.updateMessage(messageId, content, 'streaming');
               if (!job) this.database.updateTurn(turnId, { partialContent: content });
               this.persistElapsed(context);
               this.appendEvent(context.runId, 'text_delta', { turnId, messageId, senderName: member.displayName, text: chunk.text });
             });
           } else if (chunk.type === 'reasoning_summary_delta') {
-            this.appendAndNotify(context.runId, 'reasoning_summary_delta', { turnId, messageId, senderName: member.displayName, text: chunk.text });
+            if (chunk.text) {
+              reasoningText += chunk.text;
+              const shouldPersist = reasoningText.trim().length > 0
+                && (persistedReasoningLength === 0 || reasoningText.length - persistedReasoningLength >= REASONING_PERSIST_INTERVAL_CHARS);
+              if (shouldPersist) {
+                this.database.transaction(() => {
+                  persistReasoningIfNeeded();
+                  this.persistElapsed(context);
+                  this.appendEvent(context.runId, 'reasoning_summary_delta', { turnId, messageId, senderName: member.displayName, text: chunk.text });
+                });
+              } else {
+                this.appendAndNotify(context.runId, 'reasoning_summary_delta', { turnId, messageId, senderName: member.displayName, text: chunk.text });
+              }
+            }
           } else if (chunk.type === 'usage') {
             usage = { inputTokens: chunk.inputTokens, outputTokens: chunk.outputTokens };
             cacheHitInputTokens = chunk.cacheHitInputTokens;
@@ -2104,6 +2128,7 @@ export class RunService {
       // D102: reaching the output limit is not a failure. The reply is complete-but-truncated and the Run goes on.
       const completedReason = finishReason;
       this.database.transaction(() => {
+        persistReasoningIfNeeded();
         this.database.updateMessage(messageId, content, 'completed');
         // A completed regeneration becomes its slot's effective version; the Turn's own state is unchanged.
         if (job) this.database.activateVersion(messageId);
@@ -2122,6 +2147,7 @@ export class RunService {
       // D155: in a group chat one member failing leaves the others free to speak.
       if (!aborted && context.groupChat) context.turnFailed = true;
       this.database.transaction(() => {
+        persistReasoningIfNeeded();
         this.database.updateMessage(messageId, content, aborted ? 'aborted' : 'failed');
         if (!job) this.database.updateTurn(turnId, { status: transitionTurn('running', aborted ? 'aborted' : 'failed'), partialContent: content });
         this.database.updateAttempt(requestId, { status: aborted ? 'aborted' : 'failed' });

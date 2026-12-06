@@ -77,12 +77,48 @@ describe('Renderer authoritative projection', () => {
     expect(input).toMatchObject({ sequence: 2, messages: [{ content: '保留' }], turns: [{ outputText: '保留' }] });
   });
 
-  it('advances public reasoning and usage events without inventing message text', () => {
+  it('accumulates reasoning_summary_delta onto message.reasoning without polluting content or outputText', () => {
     const store = selected();
-    const reasoning: RunEvent = { ...delta(3, '公开摘要'), type: 'reasoning_summary_delta' };
-    const usage: RunEvent = { version: 1, type: 'usage_updated', runId: 'run', turnId: 'turn', requestId: 'request', sequence: 4, timestamp: later, payload: { turnId: 'turn', inputTokens: 3, outputTokens: 4 } };
-    expect(store.getState().applyDeltas([reasoning, usage], store.getState().generation)).toBe(true);
-    expect(store.getState().snapshot).toMatchObject({ sequence: 4, messages: [{ content: '保留' }], turns: [{ outputText: '保留' }] });
+    const reasoning1: RunEvent = { ...delta(3, '先分析需求，'), type: 'reasoning_summary_delta' };
+    const reasoning2: RunEvent = { ...delta(4, '再核对边界。'), type: 'reasoning_summary_delta' };
+    const emptyReasoning: RunEvent = { ...delta(5, ''), type: 'reasoning_summary_delta' };
+    const usage: RunEvent = { version: 1, type: 'usage_updated', runId: 'run', turnId: 'turn', requestId: 'request', sequence: 6, timestamp: later, payload: { turnId: 'turn', inputTokens: 3, outputTokens: 4 } };
+    expect(store.getState().applyDeltas([reasoning1, reasoning2, emptyReasoning, usage], store.getState().generation)).toBe(true);
+    expect(store.getState().snapshot).toMatchObject({
+      sequence: 6,
+      messages: [{ content: '保留', reasoning: '先分析需求，再核对边界。' }],
+      turns: [{ outputText: '保留' }],
+    });
+  });
+
+  it('accumulates reasoning and text deltas onto an in-flight regeneration job message without touching active turn output', () => {
+    const store = selected({
+      status: 'completed',
+      currentTurnId: undefined,
+      activeAgentId: undefined,
+      turns: [{ runId: 'run', turnId: 'turn', agentId: 'agent', requestId: 'request', messageId: 'message', status: 'completed', outputText: '原正文' }],
+      messages: [
+        { id: 'message', senderName: '起草者', content: '原正文', status: 'completed' },
+        { id: 'regen-message', senderName: '起草者', content: '', status: 'streaming' },
+      ],
+      host: {
+        instructions: [],
+        actions: [],
+        generation: { requestId: 'regen-request', turnId: 'turn', messageId: 'regen-message' },
+      },
+    });
+    const rDelta: RunEvent = {
+      version: 1, type: 'reasoning_summary_delta', runId: 'run', turnId: 'turn', requestId: 'regen-request', sequence: 3, timestamp: later,
+      payload: { turnId: 'turn', messageId: 'regen-message', senderName: '起草者', text: '重生成思考' },
+    };
+    const tDelta: RunEvent = {
+      version: 1, type: 'text_delta', runId: 'run', turnId: 'turn', requestId: 'regen-request', sequence: 4, timestamp: later,
+      payload: { turnId: 'turn', messageId: 'regen-message', senderName: '起草者', text: '新正文' },
+    };
+    expect(store.getState().applyDeltas([rDelta, tDelta], store.getState().generation)).toBe(true);
+    expect(store.getState().snapshot?.messages[0]).toMatchObject({ content: '原正文' });
+    expect(store.getState().snapshot?.messages[1]).toMatchObject({ content: '新正文', reasoning: '重生成思考' });
+    expect(store.getState().snapshot?.turns[0]).toMatchObject({ outputText: '原正文' });
   });
 
   it.each([

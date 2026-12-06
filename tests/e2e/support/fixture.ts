@@ -17,6 +17,8 @@ export class DeepSeekFixture {
   reply: (body: ReplyBody) => string = () => '好的。';
   /** What a compatible service streams as reasoning_content before any text. */
   reasoning: (body: ReplyBody) => string | undefined = () => undefined;
+  /** Number of SSE chunks to split `reasoning` across (default 1 keeps existing spec timings unchanged). */
+  reasoningChunks = 1;
   /** Holds the reply after its reasoning, until `release`. */
   holdAfterReasoning: (body: ReplyBody) => boolean = () => false;
   finishReason: (body: ReplyBody) => 'stop' | 'length' = () => 'stop';
@@ -69,7 +71,13 @@ export class DeepSeekFixture {
       const emit = (value: unknown, event?: string) => { if (!res.destroyed) res.write(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(value)}\n\n`); };
       const reasoning = this.reasoning(body);
       if (reasoning) {
-        emit({ id: 'e2e-fixture', choices: [{ index: 0, delta: { reasoning_content: reasoning }, finish_reason: null }] });
+        const count = Math.max(1, this.reasoningChunks);
+        const rSize = Math.max(1, Math.ceil(reasoning.length / count));
+        for (let offset = 0; offset < reasoning.length; offset += rSize) {
+          emit({ id: 'e2e-fixture', choices: [{ index: 0, delta: { reasoning_content: reasoning.slice(offset, offset + rSize) }, finish_reason: null }] });
+          if (count > 1 && offset + rSize < reasoning.length) await new Promise(done => setTimeout(done, this.chunkMs));
+          if (res.destroyed) return;
+        }
         if (this.holdAfterReasoning(body)) await new Promise<void>(release => this.hung.push(release));
         if (res.destroyed) return;
       }

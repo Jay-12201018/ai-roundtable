@@ -31,6 +31,7 @@ const tokenCount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const completionChunk = z.object({
   choices: z.array(z.object({ index: z.literal(0), delta: z.object({
     role: z.string().nullable().optional(), content: z.string().nullable().optional(),
+    reasoning_content: z.string().nullable().optional(), reasoning: z.string().nullable().optional(),
     refusal: z.string().nullable().optional(), tool_calls: z.unknown().optional(),
     function_call: z.unknown().optional(), audio: z.unknown().optional(),
   }).nullish(), finish_reason: z.string().nullable().optional() })).max(1),
@@ -42,38 +43,72 @@ const modelList = z.object({ data: z.array(z.object({ id: z.string() })).max(100
 const thinkOpen = '<think>';
 const thinkClose = '</think>';
 
+function partialTagTail(text: string, tag: string): number {
+  const max = Math.min(text.length, tag.length - 1);
+  for (let len = max; len > 0; len -= 1) {
+    if (tag.startsWith(text.slice(-len))) return len;
+  }
+  return 0;
+}
+
+type ThinkPart = { reasoning: string; text: string };
+
 /**
- * D135: some services write their thinking as a `<think>` block at the start of the reply. It is dropped as it streams and
- * never stored, whichever chunks the tags fall into. Only the start of a reply counts; the same words later on are text.
+ * D135 / D181: some services write their thinking as a `<think>` block at the start of the reply. Its content is
+ * streamed as `reasoning_summary_delta` without entering `text_delta`, whichever chunks the tags fall into.
+ * Only the start of a reply counts; the same words later on are text.
  */
 class LeadingThink {
   private state: 'start' | 'inside' | 'after' | 'body' = 'start';
   private held = '';
-  push(text: string): string {
-    if (this.state === 'body') return text;
+  push(text: string): ThinkPart {
+    if (this.state === 'body') return { reasoning: '', text };
     this.held += text;
     if (this.state === 'start') {
       const trimmed = this.held.trimStart();
-      if (thinkOpen.startsWith(trimmed)) return '';
-      if (!trimmed.startsWith(thinkOpen)) { this.state = 'body'; return this.take(this.held); }
-      this.state = 'inside'; this.held = trimmed.slice(thinkOpen.length);
+      if (trimmed.startsWith(thinkOpen)) {
+        this.state = 'inside';
+        this.held = trimmed.slice(thinkOpen.length);
+      } else {
+        if (thinkOpen.startsWith(trimmed)) return { reasoning: '', text: '' };
+        this.state = 'body';
+        return { reasoning: '', text: this.take(this.held) };
+      }
     }
+    let reasoning = '';
     if (this.state === 'inside') {
       const end = this.held.indexOf(thinkClose);
-      // Only what could be the first part of the closing tag is kept.
-      if (end < 0) { this.held = this.held.slice(-(thinkClose.length - 1)); return ''; }
-      this.state = 'after'; this.held = this.held.slice(end + thinkClose.length);
+      // Only keep a trailing suffix that could start the closing tag so reasoning streams live without leaking `</think>`.
+      if (end < 0) {
+        const keep = partialTagTail(this.held, thinkClose);
+        const emitLen = this.held.length - keep;
+        if (emitLen <= 0) return { reasoning: '', text: '' };
+        const out = this.held.slice(0, emitLen);
+        this.held = this.held.slice(emitLen);
+        return { reasoning: out, text: '' };
+      }
+      reasoning = this.held.slice(0, end);
+      this.state = 'after';
+      this.held = this.held.slice(end + thinkClose.length);
     }
     this.held = this.held.trimStart();
-    if (!this.held) return '';
+    if (!this.held) return { reasoning, text: '' };
     this.state = 'body';
-    return this.take(this.held);
+    return { reasoning, text: this.take(this.held) };
   }
-  /** The reply ended: what looked like the start of a tag was text; an unclosed block leaves nothing. */
-  flush(): string {
-    if (this.state !== 'start') return '';
+  /** The reply ended: what looked like the start of a tag was text; an unclosed block only flushes trailing thinking, never text. */
+  flush(): ThinkPart {
+    if (this.state === 'start') {
+      this.state = 'body';
+      return { reasoning: '', text: this.take(this.held) };
+    }
+    if (this.state === 'inside') {
+      this.state = 'body';
+      return { reasoning: this.take(this.held), text: '' };
+    }
+    this.held = '';
     this.state = 'body';
-    return this.take(this.held);
+    return { reasoning: '', text: '' };
   }
   private take(text: string): string { this.held = ''; return text; }
 }
@@ -177,11 +212,23 @@ export class CompatibleProvider implements ProviderAdapter {
               // Any other reason a service names still ended the reply normally, and what arrived is kept.
               finish = reason === 'length' || reason === 'content_filter' ? reason : 'stop';
             }
-            const text = delta?.content ? think.push(delta.content) : '';
-            if (text) yield { type: 'text_delta', requestId, text };
-            scope.check();
-            if (delta?.refusal) yield { type: 'text_delta', requestId, text: delta.refusal };
-            scope.check();
+            const reasoning = delta?.reasoning_content ? delta.reasoning_content : (delta?.reasoning ?? '');
+            if (reasoning) {
+              yield { type: 'reasoning_summary_delta', requestId, text: reasoning };
+              scope.check();
+            }
+            if (delta?.content) {
+              const part = think.push(delta.content);
+              if (part.reasoning) {
+                yield { type: 'reasoning_summary_delta', requestId, text: part.reasoning };
+                scope.check();
+              }
+              if (part.text) {
+                yield { type: 'text_delta', requestId, text: part.text };
+                scope.check();
+              }
+            }
+            if (delta?.refusal) { yield { type: 'text_delta', requestId, text: delta.refusal }; scope.check(); }
           }
           if (chunk.usage != null) {
             const { prompt_tokens: inputTokens, prompt_cache_hit_tokens: hit, prompt_cache_miss_tokens: miss } = chunk.usage;
@@ -196,7 +243,8 @@ export class CompatibleProvider implements ProviderAdapter {
       }
       if (finish === undefined) throw new ContractError('invalid_response');
       const rest = think.flush();
-      if (rest) { yield { type: 'text_delta', requestId, text: rest }; scope.check(); }
+      if (rest.reasoning) { yield { type: 'reasoning_summary_delta', requestId, text: rest.reasoning }; scope.check(); }
+      if (rest.text) { yield { type: 'text_delta', requestId, text: rest.text }; scope.check(); }
       if (usage) { yield usage; scope.check(); }
       yield { type: 'finish', requestId, reason: finish };
     } catch (error) {

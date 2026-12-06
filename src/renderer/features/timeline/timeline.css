@@ -152,3 +152,43 @@
 .task-step-member { font-weight: 600; color: var(--text); white-space: nowrap; }
 .task-step-brief { flex: 1 1 200px; min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .task-stage-dot, .task-step-dot { animation: none; } }
+
+/* D181: restrained collapsible reasoning panel above message prose. */
+.reasoning-block {
+  margin: 0 0 10px;
+  border-left: 2px solid var(--line-strong);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: transparent;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.reasoning-block:last-child { margin-bottom: 0; }
+.reasoning-block.is-open { background: var(--surface-2); }
+.reasoning-block.is-live { border-left-color: var(--accent); }
+.reasoning-head { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.reasoning-toggle {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  min-height: 32px; padding: 4px 10px;
+  border: 0; border-radius: var(--r-sm); background: transparent;
+  text-align: left; font-size: 13px; line-height: 20px; color: var(--text-2);
+}
+.reasoning-block:not(.is-open) .reasoning-toggle { flex: 0 1 auto; }
+.reasoning-toggle:hover { background: var(--surface-2); color: var(--text); }
+.reasoning-block.is-open .reasoning-toggle:hover { background: transparent; color: var(--text); }
+.reasoning-chevron { flex: none; color: var(--text-3); }
+.reasoning-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; animation: ui-pulse 1.6s ease-in-out infinite; }
+.reasoning-title { font-weight: 500; color: var(--text-2); }
+.reasoning-block.is-live .reasoning-title { color: var(--text); }
+.reasoning-meta { color: var(--text-3); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.reasoning-copy { flex: none; margin-right: 4px; color: var(--text-3); }
+.reasoning-copy:hover:enabled { color: var(--text); }
+.reasoning-body {
+  max-height: 220px; overflow-y: auto;
+  padding: 6px 12px 10px 30px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  font-size: 13px; line-height: 21px; color: var(--text-2);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reasoning-dot { animation: none; }
+}
