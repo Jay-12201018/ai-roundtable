@@ -8,6 +8,21 @@
 .next-strip b { color: var(--text); font-weight: 600; }
 .next-strip .strip-warn { display: block; color: var(--warn); }
 .next-strip .strip-note { display: block; color: var(--text-3, var(--muted)); }
+.next-strip.decision-strip { gap: 6px 8px; }
+.next-strip > .decision-label { flex: 0 1 auto; }
+.decision-pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.strip-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 24px; padding: 2px 9px; border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+  font-size: 12.5px; line-height: 18px; font-weight: 500; white-space: nowrap;
+  cursor: pointer;
+}
+.chat-status .strip-pill { margin: 0 2px; vertical-align: -1px; }
+.strip-pill:hover:enabled { background: var(--surface-2); border-color: var(--accent); color: var(--accent); }
+.strip-pill.is-picked:enabled { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.strip-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.strip-pill:disabled { background: var(--surface-2); border-color: var(--line); color: var(--text-3); cursor: default; }
 .composer-feedback { margin: 0 6px 8px; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
 .composer-feedback p { margin: 0; }
 .composer-alerts { display: grid; gap: 6px; margin: 0 6px 8px; font-size: 13px; line-height: 20px; }

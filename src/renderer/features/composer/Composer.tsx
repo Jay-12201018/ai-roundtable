@@ -243,22 +243,42 @@ function readFailedNote(reason: 'timeout' | 'handshake' | 'connection' | 'refuse
 }
 
 /** Who is typing and who comes next. One at a time, and nothing here is made to look slower than it is. */
-function ChatStatus({ snapshot }: { snapshot: RunSnapshot }) {
+export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }: { snapshot: RunSnapshot; disabled?: boolean; draft?: string; onPrefill: (value: string) => void }) {
   const round = snapshot.groupChat?.round;
   const members = snapshot.execution?.membersSnapshot ?? [];
   const name = (agentId: string | undefined) => members.find(member => member.agentId === agentId)?.displayName ?? '成员';
   const turn = snapshot.turns.find(item => item.turnId === snapshot.currentTurnId);
-  const since = snapshot.attempts?.filter(attempt => attempt.turnId === turn?.turnId).at(-1);
   const queue = round?.state === 'open' ? round.queue : [];
   if (!turn && !round?.scheduling && !(queue.length && ['running', 'pausing'].includes(snapshot.status))) {
     // D163: a member who says nothing looks broken unless the page says it was not their turn, and how to hear from them.
-    const quiet = round && (round.state === 'done' || round.state === 'limit') && round.spoke.length > 0 ? members.filter(member => !round.spoke.includes(member.agentId)) : [];
-    if (!quiet.length && !round?.readFailed) return null;
-    return <div className="next-strip chat-status" role="status" aria-label="这条消息由谁回应">
-      <AtSign aria-hidden size={14} />
-      <span>{quiet.length > 0 && <>这条由 <b>{round!.spoke.map(name).join('、')}</b> 回应，{quiet.map(member => member.displayName).join('、')}没被安排发言。想听 TA 的，发 <b>@{quiet[0]!.displayName}</b> 就行。</>}
-        {round?.readFailed && <span className="strip-note">{readFailedNote(round.readFailure)}</span>}</span>
-    </div>;
+    const settledRound = round && (round.state === 'done' || round.state === 'limit') ? round : undefined;
+    const quiet = settledRound && settledRound.spoke.length > 0 ? members.filter(member => !settledRound.spoke.includes(member.agentId)) : [];
+    const showStatus = quiet.length > 0 || Boolean(round?.readFailed);
+    // D179: after a multi-member opinion or task round settles, offer one-click member pills to prefill a final-decision prompt.
+    const showDecision = Boolean(
+      settledRound
+      && members.length > 0
+      && (settledRound.mode === 'opinion' || settledRound.mode === 'task')
+      && settledRound.spoke.length >= 2
+      && (settledRound.steps?.some(step => step.state === 'started' && step.length !== 'short') ?? true),
+    );
+    if (!showStatus && !showDecision) return null;
+    return <>
+      {showStatus && <div className="next-strip chat-status" role="status" aria-label="这条消息由谁回应">
+        <AtSign aria-hidden size={14} />
+        <span>{quiet.length > 0 && <>这条由 <b>{settledRound!.spoke.map(name).join('、')}</b> 回应，{quiet.map(member => member.displayName).join('、')}没被安排发言。想听 TA 的，发 <button type="button" className="strip-pill" disabled={disabled} onClick={() => onPrefill(`@${quiet[0]!.displayName} `)}>@{quiet[0]!.displayName}</button> 就行。</>}
+          {round?.readFailed && <span className="strip-note">{readFailedNote(round.readFailure)}</span>}</span>
+      </div>}
+      {showDecision && <div className="next-strip decision-strip" role="group" aria-label="指定最终拍板">
+        <span className="decision-label">已听取 <b>{settledRound!.spoke.length}</b> 位成员观点 · 指定最终拍板：</span>
+        <div className="decision-pills">
+          {members.map(member => <button key={member.agentId} type="button"
+            className={cx('strip-pill', draft.trimStart().startsWith(`@${member.displayName} `) && 'is-picked')}
+            disabled={disabled} aria-label={`指定${member.displayName}做最终拍板`}
+            onClick={() => onPrefill(`@${member.displayName} 请综合以上各位的观点，明确取舍并给出最终拍板结论。`)}>{member.displayName}</button>)}
+        </div>
+      </div>}
+    </>;
   }
   // Whoever is typing says so in their own message, once. Here is only what the thread cannot show: who comes after them, and the moment
   // before anyone has started.
@@ -344,6 +364,17 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
     setText(value); setMenu({ start: position - 1, query: '' }); setActive(Math.max(0, options.findIndex(option => option.available)));
     requestAnimationFrame(() => { areaNode?.focus(); areaNode?.setSelectionRange(position, position); });
   };
+  const prefill = (value: string) => {
+    setText(value);
+    chatMentions.close();
+    setMenu(undefined);
+    requestAnimationFrame(() => {
+      const node = area.current;
+      if (!node) return;
+      node.focus();
+      node.setSelectionRange(value.length, value.length);
+    });
+  };
   const send = async () => {
     if (!hasContent || busy || !commands.available) return;
     if (chat) {
@@ -400,7 +431,7 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
       {notices}
       {chat && chatMentions.menu && <MentionMenu id={menuId} options={filtered} query={chatMentions.menu.query} active={chatMentions.active} onPick={chatMentions.pick} onHover={chatMentions.setActive} continuing={false} chat />}
       {!chat && menu && <MentionMenu id={menuId} options={filtered} query={menu.query} active={active} onPick={pick} onHover={setActive} continuing={continuing} />}
-      {chat && <ChatStatus snapshot={snapshot} />}
+      {chat && <ChatStatus snapshot={snapshot} disabled={busy || !commands.available} draft={text} onPrefill={prefill} />}
       {chat && <MentionStrip text={text} members={options} />}
       {continuing && <div className="next-strip" role="status" aria-label="继续后谁回应">
         <Clock aria-hidden size={14} />

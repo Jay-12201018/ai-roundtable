@@ -206,7 +206,8 @@ test('when the rules cannot tell, a fast model decides; bad JSON or a failing se
   fixture.reply = body => isSchedule(body) ? JSON.stringify({ speakers: [{ name: '阿哲', intent: 'challenge', length: 'medium' }, { name: '小雨', intent: 'summarize', length: 'short' }] }) : `${memberOf(body)}的看法`;
   await first(running, '这个方向怎么看');
   await waiting(running);
-  expect(await spoke(page)).toEqual(['阿哲', '小雨']);
+  // D177: open-view questions include every enabled member (keeping the scheduling model's order first).
+  expect(await spoke(page)).toEqual(['阿哲', '小雨', '林舟']);
   const asked = fixture.requests.filter(isSchedule);
   expect(asked).toHaveLength(1);
   expect(asked[0]!.model).toBe('deepseek-flash');
@@ -219,7 +220,7 @@ test('when the rules cannot tell, a fast model decides; bad JSON or a failing se
   await say(running, '换个角度又怎么看');
   await waiting(running);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect((await spoke(page)).length).toBe(4);
+  expect((await spoke(page)).length).toBe(6);
   await capture(running, 'schedule-invalid-json');
 
   // The service fails for the scheduling request only.
@@ -227,7 +228,7 @@ test('when the rules cannot tell, a fast model decides; bad JSON or a failing se
   await say(running, '再换个角度怎么看');
   await waiting(running);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect((await spoke(page)).length).toBe(6);
+  expect((await spoke(page)).length).toBe(9);
   await capture(running, 'schedule-service-failed');
   fixture.chatError = undefined;
 

@@ -9,6 +9,7 @@ import type { SummaryCommands } from '../host/useSummaryCommands';
 import { Markdown } from './Markdown';
 import { stageOfTurn } from '../workflows/productionAdapter';
 import { RequestDetails, SlotItem } from './MessageItem';
+import { GroupChatPlanCard, activeTaskSteps } from './GroupChatPlanCard';
 import { SummaryCard } from './SummaryCard';
 import { Timeline, type TimelineItem } from './Timeline';
 import { memberOf, messageStatusText, modelLabel, providerLabel, type ProviderNames } from './model';
@@ -19,6 +20,7 @@ export { Timeline, VIRTUALIZE_AT, type TimelineItem } from './Timeline';
 export { RunNotices, ContextHint } from './RunNotices';
 export { SummaryDialog } from './SummaryDialog';
 export { requestFailureText } from './failure';
+export { GroupChatPlanCard, GROUP_CHAT_INTENT_LABELS, activeTaskSteps, groupChatMessageTag } from './GroupChatPlanCard';
 export { SummaryCard } from './SummaryCard';
 export { AgentMessage, HostMessage, SlotItem } from './MessageItem';
 export { providerNamesFrom, modelLabel, providerLabel, type ProviderNames } from './model';
@@ -35,13 +37,31 @@ export function DiscussionTimeline({ snapshot, commands, providers, summaries, o
     const slots = timelineSlots(snapshot);
     if (!slots) return snapshot.messages.map(message => ({ key: message.id, render: () => <LegacyMessage snapshot={snapshot} messageId={message.id} providers={providers} /> }));
     const used = usedSummary(snapshot);
-    return slots.map(slot => ({
+    const list: TimelineItem[] = slots.map(slot => ({
       key: slot.slotId,
       render: () => slot.author === 'summary'
         ? <SummaryCard slot={slot} snapshot={snapshot} commands={commands} summaries={summaries} onRegenerate={onRegenerateSummary} onChoose={onChooseSummary} />
         : <SlotItem slot={slot} snapshot={snapshot} commands={commands} providers={providers} onRetryTurn={onRetryTurn}
           coveredBy={used?.coveredSlotIds.includes(slot.slotId) ? used : undefined} revisedAfterSummary={used?.revisedSlotIds?.includes(slot.slotId) ?? false} />,
     }));
+    // D179: mount the lightweight collaboration-plan card right before the first turn of this task round (or right after the triggering host message while steps are still queued).
+    const taskSteps = activeTaskSteps(snapshot);
+    const round = snapshot.groupChat?.round;
+    if (round && taskSteps.length >= 2) {
+      const planItem: TimelineItem = { key: `group-chat-plan:${round.roundId}`, render: () => <GroupChatPlanCard snapshot={snapshot} /> };
+      const roundTurnIds = new Set(taskSteps.flatMap(step => step.turnId ? [step.turnId] : []));
+      const firstRoundIndex = roundTurnIds.size ? slots.findIndex(slot => slot.turnId !== undefined && roundTurnIds.has(slot.turnId)) : -1;
+      if (firstRoundIndex >= 0) {
+        list.splice(firstRoundIndex, 0, planItem);
+      } else {
+        let lastHostIndex = -1;
+        for (let index = slots.length - 1; index >= 0; index -= 1) {
+          if (slots[index]!.author === 'host') { lastHostIndex = index; break; }
+        }
+        list.splice(lastHostIndex + 1, 0, planItem);
+      }
+    }
+    return list;
   }, [snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, onRetryTurn]);
   const last = snapshot.messages.at(-1);
   return <Timeline viewKey={snapshot.runId} label="讨论时间线" items={items} header={header} footer={footer}

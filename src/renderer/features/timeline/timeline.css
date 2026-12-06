@@ -113,10 +113,42 @@
 }
 
 /* D149: a chat is many short lines. What a reply offers appears on the reply being looked at, in a row that keeps its place; keyboard focus shows it too. */
-.thread-item:has(> .msg.is-chat) { padding-bottom: 20px; }
+.thread > .msg.is-host { margin-bottom: 20px; }
+.thread-item:has(> .msg.is-chat), .thread-item:has(> .task-plan-card) { padding-bottom: 20px; }
 /* The row sits over the reply's own first line, at its right, so it takes no room of its own between two replies. */
 .msg.is-chat .msg-foot { position: absolute; top: 0; right: 0; margin: 0; min-height: 28px; padding-left: 12px; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .12s; }
 .msg.is-chat .msg-foot .grow { display: none; }
 .msg.is-chat:hover .msg-foot, .msg.is-chat:focus-within .msg-foot { pointer-events: auto; }
 .msg.is-chat:hover .msg-foot, .msg.is-chat:focus-within .msg-foot { opacity: 1; }
 .chat-stop { margin: 4px 0 0 var(--msg-indent); color: var(--text-3); font-size: 13px; line-height: 20px; }
+
+/* D179: lightweight task collaboration pulse card; restrained surfaces and clear non-color status hierarchy. */
+.task-plan-card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+.task-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.task-plan-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; line-height: 20px; color: var(--text); }
+.task-plan-title > svg { flex: none; color: var(--text-2); }
+.task-plan-title b { font-weight: 600; white-space: nowrap; }
+.task-plan-topic { color: var(--text-2); overflow-wrap: anywhere; }
+.task-plan-stages { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 18px; }
+.task-stage-sep { display: inline-flex; align-items: center; color: var(--text-3); }
+.task-stage { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: var(--r-pill); color: var(--text-3); white-space: nowrap; }
+.task-stage.is-done { color: var(--text-2); }
+.task-stage.is-done > svg { color: var(--accent); flex: none; }
+.task-stage.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.task-stage.is-attention { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.task-stage-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; animation: ui-pulse 1.6s ease-in-out infinite; }
+.task-stage-state { font-size: 11.5px; font-weight: 500; }
+.task-plan-steps { margin: 0; padding: 4px 14px 8px; list-style: none; display: grid; }
+.task-step { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; font-size: 13px; line-height: 20px; }
+.task-step + .task-step { border-top: 1px solid var(--line); }
+.task-step-status { display: inline-flex; align-items: center; gap: 5px; min-width: 66px; padding: 1px 7px; border-radius: var(--r-pill); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; flex: none; }
+.task-step-status > svg { flex: none; }
+.task-step-status.is-completed { color: var(--success); background: var(--accent-soft); }
+.task-step-status.is-running { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.task-step-status.is-queued { color: var(--text-3); background: var(--surface-2); }
+.task-step-status.is-failed { color: var(--danger); background: var(--danger-soft); }
+.task-step-status.is-stopped { color: var(--text-2); background: var(--surface-2); }
+.task-step-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; animation: ui-pulse 1.6s ease-in-out infinite; }
+.task-step-member { font-weight: 600; color: var(--text); white-space: nowrap; }
+.task-step-brief { flex: 1 1 200px; min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .task-stage-dot, .task-step-dot { animation: none; } }

@@ -156,12 +156,15 @@ describe('D160 the reading of a host message', () => {
     expect(batch.speakers[0]).toEqual({ agentId: 'b', intent: 'challenge', length: 'medium', source: 'schedule', assignment: '说说风险' });
     expect(batch.speakers.map(item => item.agentId).sort()).toEqual(['a', 'b', 'c']);
   });
-  it('otherwise a direct reading decides who, what and how long, while an open-view question fills the room and stops', () => {
+  it('otherwise a direct reading decides who, what and how long, while an open-view question fills the room and stops when mode is opinion', () => {
     expect(firstBatch('推进一下接下来的联调', three, 1, false, answer([['a', 'reply', 'short']], true))).toEqual({ speakers: [{ agentId: 'a', intent: 'reply', length: 'short', source: 'schedule' }], more: true });
-    const opinion = firstBatch('登录用手机号还是邮箱？', three, 1, false, answer([['a', 'reply', 'medium', '从留存看']], true));
+    const opinion = firstBatch('登录用手机号还是邮箱？', three, 1, false, { ...answer([['a', 'reply', 'medium', '从留存看']], true), mode: 'opinion' });
     expect(opinion.more).toBe(false);
     expect(opinion.speakers[0]).toEqual({ agentId: 'a', intent: 'reply', length: 'medium', source: 'schedule', assignment: '从留存看' });
     expect(opinion.speakers.map(item => item.agentId).sort()).toEqual(['a', 'b', 'c']);
+    const untypedMore = firstBatch('这个方向怎么样，再想想', three, 1, false, answer([['a', 'reply', 'short']], true));
+    expect(untypedMore.more).toBe(true);
+    expect(untypedMore.speakers.map(item => item.agentId).sort()).toEqual(['a', 'b', 'c']);
   });
   it('with no reading, or one that names nobody, the rules decide as before', () => {
     for (const read of [undefined, answer([])]) {

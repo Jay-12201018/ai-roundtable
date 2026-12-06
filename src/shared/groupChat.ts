@@ -264,7 +264,7 @@ export function firstBatch(text: string, roster: readonly RosterMember[], seed: 
   // D163 / D177: named members, group-addressed questions, and open opinion questions include every owed member.
   const owed = named.length ? named : (asksEveryone(text) || openOpinion) ? order : [];
   for (const member of owed) if (!said.has(member.agentId)) chosen.push({ agentId: member.agentId, intent: 'reply', length: 'medium', source: 'rule' });
-  let more = openOpinion ? false : answer.more;
+  let more = answer.mode === 'opinion' ? false : answer.more;
   // D177: complex delivery tasks with >= 2 members (not single-person directed) guarantee at least one challenger.
   const deliverers = chosen.filter(hasDelivery);
   const hasOtherChallenge = chosen.some(s => s.intent === 'challenge' && deliverers.some(d => d.agentId !== s.agentId));
