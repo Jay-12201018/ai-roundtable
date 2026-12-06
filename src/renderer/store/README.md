@@ -55,7 +55,7 @@ Create/Start/Pause/Stop/Step/Resume 共用 pending。Main 确认状态变化后�
 
 ## 文件归属
 
-本轮 R06 独占 App 的首次状态拆分，此后 App 页面组装交还总控。R07/R08/R11–R16 只修改自身 Feature，消费已登记 selector/action；公共 Store 的字段或行为扩展须由总控协调 R06 单一负责人。共享 DTO/事件/命令及可选字段均须先申请 Shared 契约，不能通过私有 IPC、复制 Schema 或另一套 Store 绕过。具体共享申请、验证证据与集成条件见 [R06_HANDOFF](R06_HANDOFF.md)。
+本轮 R06 独占 App 的首次状态拆分，此后 App 页面组装交还总控。R07/R08/R11–R16 只修改自身 Feature，消费已登记 selector/action；公共 Store 的字段或行为扩展须由总控协调 R06 单一负责人。共享 DTO/事件/命令及可选字段均须先申请 Shared 契约，不能通过私有 IPC、复制 Schema 或另一套 Store 绕过。
 
 
 ## 联合候选接线
