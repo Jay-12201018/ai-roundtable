@@ -28,6 +28,7 @@ import { mockModelBudget } from '../providers/mock/tokenBudget';
 import { artifactGenerateInputSchema, artifactPreviewInputSchema, MAX_ARTIFACT_ISSUES, type ArtifactCommandResult, type ArtifactGenerateInput, type ArtifactKind,
   type ArtifactPreview, type ArtifactPreviewInput } from '../../shared/schemas/artifact';
 import { parseArtifact } from '../../shared/schemas/artifactParse';
+import { distillDiscussionTitle, sanitizeDiscussionTitle } from './distillTitle';
 import { artifactOutputTokenLimit, buildArtifactRequest } from '../artifact/prompt';
 import { continuationPreviewInputSchema, continueDiscussionInputSchema, type ContinuationPreview, type ContinuationPreviewInput,
   type ContinueDiscussionInput, type ContinueDiscussionResult, type RunContinuation } from '../../shared/schemas/continuation';
@@ -220,7 +221,11 @@ export class RunService {
       this.database.insertRun({ id: runId, roomId: input.roomId, status: 'idle', workflowSnapshot: workflow ?? input.workflowSnapshot ?? {}, mode: context.mode, maxTurns: context.maxTurns, maxDurationMs: context.maxDurationMs, outputTokenLimit: context.outputTokenLimit,
         task: input.task, membersSnapshot: members, nextTurnIndex: 0, elapsedExecutionMs: 0 }, taskAttachmentIds, input.artifactVersionIds ?? []);
       this.setRunState(runId, { status: 'running', startedAt: new Date().toISOString() }, { status: 'running' });
-      if (groupChat) this.openRound(context, input.task, undefined, runId, taskAttachmentIds.length > 0);
+      const willSchedule = groupChat ? this.openRound(context, input.task, undefined, runId, taskAttachmentIds.length > 0) : false;
+      if (!willSchedule) {
+        const distilled = distillDiscussionTitle(input.task);
+        if (distilled) this.database.updateRunTitle(runId, distilled, { onlyIfUnset: true });
+      }
     });
     if (input.workflowPreviewId) this.workflowPreviews.delete(input.workflowPreviewId);
     return this.getSnapshot(runId);
@@ -1585,7 +1590,7 @@ export class RunService {
    * Opens the round for one host message. The latest message is what counts: an earlier round ends here, and whoever was queued in it stands
    * down. D154: a message telling everyone to stop leaves a round with nobody in it, closed at once, so the page can say so.
    */
-  private openRound(context: RunContext, text: string, messageId: string | undefined, seed: string, hasImages: boolean): void {
+  private openRound(context: RunContext, text: string, messageId: string | undefined, seed: string, hasImages: boolean): boolean {
     const stopping = !hasImages && isStopMessage(text);
     const previous = this.database.openGroupChatRound(context.runId);
     if (previous) { this.database.closeGroupChatRound(previous.id, stopping ? 'stopped' : 'superseded'); this.appendEvent(context.runId, 'group_chat_updated', { roundId: previous.id, state: stopping ? 'stopped' : 'superseded' }); }
@@ -1594,7 +1599,7 @@ export class RunService {
     if (stopping) {
       this.database.insertGroupChatRound({ ...identity, classification: 'simple', scheduleMore: false, speakers: [] });
       this.closeRound(context.runId, roundId, 'stopped');
-      return;
+      return false;
     }
     const roster = this.chatRoster(context);
     if (!roster.length) throw new ContractError('invalid_state');
@@ -1604,7 +1609,7 @@ export class RunService {
     if (interrupted && resumed.length) {
       this.database.insertGroupChatRound({ ...identity, classification: interrupted.classification, scheduleMore: false, speakers: resumed });
       this.appendEvent(context.runId, 'group_chat_updated', { roundId, state: 'open' });
-      return;
+      return false;
     }
     // D165: the host only said yes. Whoever spoke last says a word back; nothing is read, and nothing more is arranged.
     if (!hasImages && isAcknowledgement(text)) {
@@ -1612,7 +1617,7 @@ export class RunService {
       const answering = roster.find(member => member.agentId === last) ?? roster[0]!;
       this.database.insertGroupChatRound({ ...identity, classification: 'simple', scheduleMore: false, speakers: [{ agentId: answering.agentId, intent: 'reply', length: 'short', source: 'rule' }] });
       this.appendEvent(context.runId, 'group_chat_updated', { roundId, state: 'open' });
-      return;
+      return false;
     }
     const plan = classifyHostMessage(text, roster, seedOf(seed), hasImages);
     // D160: a call for everyone is answered at once. Anything else is read by the scheduling model first, where there is one to ask; the round
@@ -1620,6 +1625,7 @@ export class RunService {
     const read = !(plan.classification === 'gather' && isGather(text)) && this.scheduleTargets(context).length > 0;
     this.database.insertGroupChatRound({ ...identity, classification: plan.classification, scheduleMore: read || plan.classification === 'open', speakers: read ? [] : plan.speakers });
     this.appendEvent(context.runId, 'group_chat_updated', { roundId, state: 'open' });
+    return read;
   }
 
   private closeRound(runId: string, roundId: string, state: Exclude<GroupChatRoundState, 'open' | 'superseded'>): void {
@@ -1717,6 +1723,9 @@ export class RunService {
       answer = asked.answer;
       if (!asked.refused || context.interrupt || context.stopRequested) break;
     }
+    if (first && this.firstRoundOf(context, round.id)) {
+      this.distillFallbackTitleIfUnset(context, this.roundText(context, round));
+    }
     if (context.interrupt || context.stopRequested) return 'again';
     this.deadlineReached(context);
     if (context.timedOut) throw new ContractError('timeout');
@@ -1793,6 +1802,16 @@ export class RunService {
   private firstRoundOf(context: RunContext, roundId: string): boolean {
     return this.database.firstGroupChatRoundId(context.runId) === roundId;
   }
+
+  private distillFallbackTitleIfUnset(context: RunContext, text: string): void {
+    const distilled = distillDiscussionTitle(text);
+    if (!distilled) return;
+    this.database.transaction(() => {
+      if (this.database.updateRunTitle(context.runId, distilled, { onlyIfUnset: true })) {
+        this.appendEvent(context.runId, 'run_title_updated', { title: distilled });
+      }
+    });
+  }
   private roundHasImages(context: RunContext, round: GroupChatRound): boolean {
     const message = round.messageId ? this.database.getMessage(round.messageId) : undefined;
     return message ? (message.attachments?.length ?? 0) > 0 : (this.database.readRunSnapshot(context.runId).taskAttachments?.length ?? 0) > 0;
@@ -1868,10 +1887,16 @@ export class RunService {
     let usage: { inputTokens: number; outputTokens: number } | undefined; let cacheHit: number | undefined; let dispatched = false;
     // D162: a request that failed keeps the code of its failure where its answer would be, so the next choice of model can tell a refusal from
     // a connection that dropped. Only a completed request's text is ever read as an answer.
-    const close = (status: Parameters<Database['finishScheduleRequest']>[1], failure?: string) => this.database.transaction(() => {
+    const close = (status: Parameters<Database['finishScheduleRequest']>[1], failure?: string, rawTopic?: string) => this.database.transaction(() => {
       this.database.finishScheduleRequest(requestId, status, status === 'failed' && failure ? `[error:${failure}]` : text);
       this.closeRequestUsage(requestId, finishReason, usage, cacheHit, dispatched);
       this.appendEvent(context.runId, 'group_chat_updated', { roundId: round.id, state: 'open' });
+      if (status === 'completed' && rawTopic && this.firstRoundOf(context, round.id)) {
+        const topic = sanitizeDiscussionTitle(rawTopic);
+        if (topic && this.database.updateRunTitle(context.runId, topic, { onlyIfUnset: true })) {
+          this.appendEvent(context.runId, 'run_title_updated', { title: topic });
+        }
+      }
     });
     try {
       const provider = this.registry!.getAdapter(target.providerId, target.modelId, () => { dispatched = true; });
@@ -1895,7 +1920,7 @@ export class RunService {
       }
       if (!finishReason) throw new ContractError('invalid_response');
       const answer = parseScheduleOutput(text, roster.map(({ agentId, displayName }) => ({ agentId, displayName })));
-      close(answer ? 'completed' : 'invalid');
+      close(answer ? 'completed' : 'invalid', undefined, answer?.topic);
       return { ...(answer ? { answer } : {}), refused: false };
     } catch (error) {
       const failure = toPublicError(error);

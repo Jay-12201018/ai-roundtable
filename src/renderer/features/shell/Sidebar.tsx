@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ChartColumn, Folder, FolderOpen, PanelLeftClose, Plus, Settings2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ChartColumn, Folder, FolderOpen, PanelLeftClose, Plus, Search, Settings2, X } from 'lucide-react';
 import type { RoomConfiguration, RoomManagementApiContract, RunSummary, StandaloneDiscussion } from '../../../shared/contracts/configuration';
 import { Avatar, Button, IconButton, cx } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
@@ -9,7 +9,16 @@ const RUNS_SHOWN = 12;
 const RECENT_SHOWN = 12;
 const FACES_SHOWN = 3;
 const liveStatuses = ['running', 'pausing', 'paused', 'cancelling'];
-const taskOf = (run: Pick<RunSummary, 'task'>) => run.task?.trim() || '旧任务（目标未知）';
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent);
+const modPrefix = isMac ? '⌘' : 'Ctrl+';
+const modK = isMac ? '⌘K' : 'Ctrl+K';
+const titleOf = (run: Pick<RunSummary, 'title' | 'task'>) => run.title?.trim() || run.task?.trim() || '旧任务（目标未知）';
+const clipRaw = (text: string, limit = 120) => text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+const runTooltip = (run: Pick<RunSummary, 'title' | 'task'>) => {
+  const shownTitle = titleOf(run);
+  const rawTask = run.task?.trim();
+  return run.title?.trim() && rawTask && rawTask !== shownTitle ? `${shownTitle}（原目标：${clipRaw(rawTask)}）` : shownTitle;
+};
 
 /**
  * What the sidebar lists (D167): the projects (with how many members take part), every 独立讨论 that has started, the room now
@@ -73,6 +82,7 @@ type Props = {
   /** The room now open, and whether it is a 独立讨论 that has not started (the 新讨论 page). */
   roomId?: string; composing?: boolean; runId?: string; page: string; ready: boolean; monthTokens?: string; noRealProvider?: boolean; emptyText?: string;
   onOpenRoom: (id: string) => void; onSelectRun: (id: string) => void; onNewDiscussion: () => void; onNewRoom: () => void; onNewInRoom?: (id: string) => void;
+  onOpenPalette?: () => void;
   onArchiveDiscussion?: (roomId: string, archived: boolean) => void;
   onOpenUsage: () => void; onOpenSettings: () => void; onHome?: () => void;
   onCollapse?: () => void; onClose?: () => void;
@@ -92,7 +102,7 @@ function Faces({ names }: { names: readonly string[] }) {
  * 最近讨论 lists the discussions that belong to no project, newest first, with who took part; usage and settings at the bottom.
  */
 export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed, onRetry, recent, archivedRecent = [], recentFailed, roomId, composing, runId, page, ready, monthTokens, noRealProvider, emptyText,
-  onOpenRoom, onSelectRun, onNewDiscussion, onNewRoom, onNewInRoom, onArchiveDiscussion, onOpenUsage, onOpenSettings, onHome, onCollapse, onClose }: Props) {
+  onOpenRoom, onSelectRun, onNewDiscussion, onNewRoom, onNewInRoom, onOpenPalette, onArchiveDiscussion, onOpenUsage, onOpenSettings, onHome, onCollapse, onClose }: Props) {
   const [showAll, setShowAll] = useState(false);
   const [showAllRecent, setShowAllRecent] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -101,12 +111,15 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   const [folded, setFolded] = useState<string | undefined>();
   useEffect(() => { setShowAll(false); setFolded(undefined); }, [roomId]);
   const shown = showAll ? runs : runs.slice(0, RUNS_SHOWN);
-  const runItem = (run: RunSummary) => <li key={run.id}>
-    <button type="button" className="sb-item" aria-current={run.id === runId && page === 'discussion' ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
-      title={`${taskOf(run)} · ${runStatusLabel(run)}`}>
-      <span className={cx('run-dot', liveStatuses.includes(run.status) && 'is-live', run.status === 'error' && 'is-warn')} aria-hidden />
-      <span className="t">{taskOf(run)}</span><span className="sr-only">（{runStatusLabel(run)}）</span></button>
-  </li>;
+  const runItem = (run: RunSummary) => {
+    const title = titleOf(run);
+    return <li key={run.id}>
+      <button type="button" className="sb-item" aria-current={run.id === runId && page === 'discussion' ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
+        title={`${runTooltip(run)} · ${runStatusLabel(run)}`}>
+        <span className={cx('run-dot', liveStatuses.includes(run.status) && 'is-live', run.status === 'error' && 'is-warn')} aria-hidden />
+        <span className="t">{title}</span><span className="sr-only">（{runStatusLabel(run)}）</span></button>
+    </li>;
+  };
   const roomItem = (room: RoomConfiguration) => {
     const current = room.id === roomId; const count = counts?.get(room.id); const open = current && !room.archivedAt && folded !== room.id;
     const Icon = open ? FolderOpen : Folder;
@@ -125,10 +138,10 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
     </li>;
   };
   const recentItem = ({ room, run, members }: StandaloneDiscussion) => {
-    const live = liveStatuses.includes(run.status); const title = taskOf(run); const archivedRow = Boolean(room.archivedAt);
+    const live = liveStatuses.includes(run.status); const title = titleOf(run); const archivedRow = Boolean(room.archivedAt);
     return <li key={run.id} className="sb-recent">
       <button type="button" className="sb-item" aria-current={run.id === runId && page === 'discussion' ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
-        title={`${title} · ${members.length ? members.join('、') : '成员未记录'} · ${runStatusLabel(run)}`}>
+        title={`${runTooltip(run)} · ${members.length ? members.join('、') : '成员未记录'} · ${runStatusLabel(run)}`}>
         <Faces names={members} /><span className="t">{title}</span>
         {(live || run.status === 'error' || run.status === 'interrupted') && <span className={cx('run-dot', live ? 'is-live' : 'is-warn')} aria-hidden />}
         <span className="sr-only">（{members.length ? `成员：${members.join('、')}；` : ''}{runStatusLabel(run)}）</span></button>
@@ -141,8 +154,13 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   const archivedCount = archived.length + archivedRecent.length;
   return <nav className="sidebar" aria-label="应用导航">
     <div className="sb-top">{onHome ? <button type="button" className="brand brand-home" onClick={onHome} title="回到首页（新讨论或欢迎页）">{<Logo />}AI 圆桌</button> : <div className="brand"><Logo />AI 圆桌</div>}
-      {onClose ? <IconButton icon={X} label="关闭导航" onClick={onClose} data-autofocus /> : onCollapse && <IconButton icon={PanelLeftClose} label="收起导航" onClick={onCollapse} />}</div>
-    <Button className="sb-new" icon={Plus} disabled={!ready} aria-current={composing && page === 'discussion' ? 'page' : undefined} title="直接开一场讨论，不用先建项目；成员是常用阵容，开始前可以换" onClick={onNewDiscussion}>新讨论</Button>
+      {onClose ? <IconButton icon={X} label="关闭导航" onClick={onClose} data-autofocus /> : onCollapse && <IconButton icon={PanelLeftClose} label="收起导航" title={`收起导航（${modPrefix}\\）`} onClick={onCollapse} />}</div>
+    <Button className="sb-new" icon={Plus} disabled={!ready} aria-current={composing && page === 'discussion' ? 'page' : undefined} title={`直接开一场讨论，不用先建项目；成员是常用阵容，开始前可以换（${modPrefix}N）`} onClick={onNewDiscussion}>新讨论</Button>
+    {onOpenPalette && <button type="button" className="sb-search" onClick={onOpenPalette} title={`搜索讨论、项目或命令（${modK}）`}>
+      <Search aria-hidden size={15} />
+      <span className="sb-search-label">搜索或命令</span>
+      <kbd className="kbd sb-search-kbd" aria-hidden>{modK}</kbd>
+    </button>}
     <div className="sb-scroll">
       <div className="sb-label"><span id="sb-projects">项目</span><IconButton size="sm" icon={Plus} label="新建项目" disabled={!ready} onClick={onNewRoom} /></div>
       {failed && <p className="sb-empty" role="alert">项目列表没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}

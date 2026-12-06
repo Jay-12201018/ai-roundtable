@@ -63,7 +63,7 @@ export function canRecover(state:RendererState,decision:InterruptedRunDecision):
 }
 
 export function selectTaskTitle(state: RendererState): string {
-  if (state.snapshot) return state.snapshot.execution?.task?.trim() || '历史任务（目标未记录）';
+  if (state.snapshot) return state.snapshot.title?.trim() || state.snapshot.execution?.task?.trim() || '历史任务（目标未记录）';
   return state.roomTask?.trim() || '新任务';
 }
 
@@ -119,6 +119,10 @@ export function createRendererStore() {
           const messages = [...snapshot.messages];
           messages[index] = { ...messages[index], content: messages[index].content + event.payload.text };
           snapshot = { ...snapshot, messages, sequence: event.sequence, updatedAt: event.timestamp };
+          continue;
+        }
+        if (event.type === 'run_title_updated') {
+          snapshot = { ...snapshot, title: event.payload.title, sequence: event.sequence, updatedAt: event.timestamp };
           continue;
         }
         if (event.type !== 'text_delta' && event.type !== 'reasoning_summary_delta' && event.type !== 'usage_updated') return false;

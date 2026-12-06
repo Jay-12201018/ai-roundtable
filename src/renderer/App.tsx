@@ -20,6 +20,7 @@ import { ArtifactReader, ArtifactsPanel, GenerateDialog, useArtifacts, useProjec
 import type { ArtifactKind, ProjectArtifact } from '../shared/schemas/artifact';
 import { Sidebar, useRoomDirectory } from './features/shell/Sidebar';
 import { Topbar } from './features/shell/Topbar';
+import { CommandPalette } from './features/shell/CommandPalette';
 import { Avatar, Button, Drawer, Pill } from './components/ui';
 import { useLayout, useTheme } from './theme/useTheme';
 import { statusLabels, runStatusLabel } from './locales/zhCN';
@@ -71,6 +72,7 @@ export function App() {
   const layout = useLayout();
   const [theme, setTheme] = useTheme();
   const [navOpen, setNavOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => remembered('roundtable.sidebarCollapsed', false));
   const [panelPinned, setPanelPinned] = useState(() => remembered('roundtable.panelOpen', true));
   const [panelDrawer, setPanelDrawer] = useState(false);
@@ -167,7 +169,7 @@ export function App() {
   if (drawersLayout !== layout) { setDrawersLayout(layout); setNavOpen(false); setPanelDrawer(false); }
 
   // Sidebar data: the projects, the 独立讨论 that have started, the open room and its discussions.
-  const directoryKey = `${generation}:${snapshot?.runId ?? ''}:${snapshot?.status ?? ''}:${page}`;
+  const directoryKey = `${generation}:${snapshot?.runId ?? ''}:${snapshot?.status ?? ''}:${snapshot?.title ?? ''}:${page}`;
   const directory = useRoomDirectory(api.rooms, roomId, directoryKey);
   // A 独立讨论 just made is known before the lists are read again, so its page never shows as anything else first.
   const room = directory.current ?? (madeRoom?.id === roomId ? madeRoom : undefined) ?? [...(directory.rooms ?? []), ...directory.archived].find(item => item.id === roomId);
@@ -394,9 +396,9 @@ export function App() {
   const [liveRun, setLiveRun] = useState<{ runId: string; task: string; status: string }>();
   useEffect(() => {
     if (!snapshot) return;
-    if (liveStatuses.includes(snapshot.status)) setLiveRun({ runId: snapshot.runId, task: snapshot.execution?.task?.trim() || '上一场讨论', status: snapshot.status });
+    if (liveStatuses.includes(snapshot.status)) setLiveRun({ runId: snapshot.runId, task: snapshot.title?.trim() || snapshot.execution?.task?.trim() || '上一场讨论', status: snapshot.status });
     else setLiveRun(previous => previous?.runId === snapshot.runId ? undefined : previous);
-  }, [snapshot?.runId, snapshot?.status]);
+  }, [snapshot?.runId, snapshot?.status, snapshot?.title]);
   const watchedRun = liveRun && liveRun.runId !== snapshot?.runId ? liveRun.runId : undefined;
   useEffect(() => {
     if (!watchedRun) return;
@@ -462,11 +464,90 @@ export function App() {
   if (prevSplitArtifact !== canSplitArtifact) { setPrevSplitArtifact(canSplitArtifact); if (canSplitArtifact) setPanelDrawer(false); }
   const sidebarInline = !sidebarAsDrawer && !sidebarCollapsed;
   const collapseSidebar = (value: boolean) => { setSidebarCollapsed(value); remember('roundtable.sidebarCollapsed', value); };
+  const toggleSidebar = useCallback(() => {
+    if (sidebarAsDrawer) setNavOpen(value => !value);
+    else setSidebarCollapsed(value => { const next = !value; remember('roundtable.sidebarCollapsed', next); return next; });
+  }, [sidebarAsDrawer]);
   const anyDrawer = navOpen && sidebarAsDrawer || panelDrawer && panelAvailable && layout !== 'wide' && !canSplitArtifact;
+  const anyOverlay = anyDrawer || paletteOpen;
 
   // First use: no service, no project and no discussion yet. Projects without a service (an older demo) still open normally.
   const firstUse = providerLoadState === 'ready' && providers.length === 0 && directory.rooms?.length === 0 && directory.archived.length === 0
     && directory.recent?.length === 0 && directory.archivedRecent.length === 0 && !snapshot && !runId && !standalone && page === 'discussion';
+  const canRenameCurrentRun = page === 'discussion' && Boolean(snapshot) && !room?.archivedAt && Boolean(api.run.rename);
+  const reloadDirectory = directory.reload;
+  const renameCurrentRun = useCallback(async (nextTitle: string) => {
+    const currentRunId = snapshot?.runId;
+    if (!currentRunId || !api.run.rename) return;
+    const result = await api.run.rename({ runId: currentRunId, title: nextTitle });
+    if (session.store.getState().snapshot?.runId === result.runId) {
+      if (session.store.getState().snapshot?.title !== result.title) {
+        await session.synchronize();
+      } else {
+        void reloadDirectory();
+      }
+    }
+  }, [api.run, reloadDirectory, session, snapshot?.runId]);
+  const rawExecutionTask = snapshot?.execution?.task?.trim();
+  const titleTooltip = snapshot && rawExecutionTask && rawExecutionTask !== title ? `${title}\n原目标：${rawExecutionTask}` : undefined;
+
+  const hasAppModal = roomDialog || connectOpen || workflowOpen || Boolean(generateTarget) || Boolean(summaryTarget) || Boolean(readerTarget && !canSplitArtifact);
+  const shortcutRef = useRef({
+    firstUse,
+    hasAppModal,
+    paletteOpen,
+    canNewDiscussion: bootReady,
+    canTogglePanel: panelAvailable,
+    togglePalette: () => {},
+    newDiscussion: () => {},
+    toggleSidebar: () => {},
+    togglePanel: () => {},
+  });
+  shortcutRef.current = {
+    firstUse,
+    hasAppModal,
+    paletteOpen,
+    canNewDiscussion: bootReady,
+    canTogglePanel: panelAvailable,
+    togglePalette: () => setPaletteOpen(value => !value),
+    newDiscussion: () => { setNavOpen(false); void newStandalone(); },
+    toggleSidebar,
+    togglePanel,
+  };
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      const current = shortcutRef.current;
+      const openDialog = typeof document !== 'undefined' && Boolean(document.querySelector('dialog[open]'));
+      const key = event.key.toLowerCase();
+      if (key === 'k') {
+        if (current.firstUse || openDialog || current.hasAppModal) return;
+        event.preventDefault();
+        current.togglePalette();
+        return;
+      }
+      if (current.paletteOpen || current.firstUse || openDialog || current.hasAppModal) return;
+      if (key === 'n') {
+        if (!current.canNewDiscussion) return;
+        event.preventDefault();
+        current.newDiscussion();
+        return;
+      }
+      if (event.key === '\\' || event.code === 'Backslash') {
+        event.preventDefault();
+        current.toggleSidebar();
+        return;
+      }
+      if (event.key === '.' || event.code === 'Period') {
+        if (!current.canTogglePanel) return;
+        event.preventDefault();
+        current.togglePanel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   // D167: with nothing open, the app opens a new 独立讨论, the way a chat app opens on a new chat.
   // Not while 开始试玩 or the connect wizard is at work: each of them opens its own discussion when it is done.
   const landingDue = bootReady && !runId && !roomId && page === 'discussion' && !connectOpen && !demo.busy && !landingFailed && providerLoadState === 'ready'
@@ -636,6 +717,7 @@ export function App() {
     roomId={roomId} composing={standalone && !snapshot && !runId} runId={snapshot?.runId ?? runId} page={page} ready={bootReady} monthTokens={monthTokens}
     noRealProvider={providerLoadState === 'ready' && !providers.some(provider => provider.kind !== 'mock' && provider.kind !== null && provider.enabled)}
     onOpenRoom={openRoom} onSelectRun={selectRun} onNewDiscussion={() => { setNavOpen(false); void newStandalone(); }} onNewRoom={() => { setNavOpen(false); setRoomDialog(true); }}
+    onOpenPalette={() => { setNavOpen(false); setPaletteOpen(true); }}
     onOpenUsage={() => { setPage('usage'); setNavOpen(false); }} onOpenSettings={() => openSettings()} onHome={goDiscussion}
     onCollapse={drawer ? undefined : () => collapseSidebar(true)} onClose={drawer ? () => setNavOpen(false) : undefined} />;
   const panel = <RunPanel snapshot={snapshot} commands={hostCommands} providers={providerNames} tab={panelTab} onTab={setPanelTab}
@@ -655,16 +737,17 @@ export function App() {
     : null;
 
   return <div className="app app-shell" data-layout={layout}>
-    {sidebarInline && <div className="app-side" inert={anyDrawer || undefined}>{sidebar(false)}</div>}
-    <main className="app-main" inert={anyDrawer || undefined}>
+    {sidebarInline && <div className="app-side" inert={anyOverlay || undefined}>{sidebar(false)}</div>}
+    <main className="app-main" inert={anyOverlay || undefined}>
       {firstUse ? <>
         {layout === 'narrow' && <Topbar title="AI 圆桌" onMenu={() => setNavOpen(true)} />}
         <Welcome onConnect={() => setConnectOpen(true)} onDemo={() => void tryDemo()} demoBusy={demo.busy} demoError={demo.error} />
       </> : page === 'discussion' ? <>
-        <Topbar title={snapshot ? title : roomId ? '新讨论' : 'AI 圆桌'} status={statusPill ?? (roomName ? <span>{roomName}</span> : undefined)}
+        <Topbar title={snapshot ? title : roomId ? '新讨论' : 'AI 圆桌'} titleTooltip={titleTooltip} status={statusPill ?? (roomName ? <span>{roomName}</span> : undefined)}
           detail={statusDetail || (!snapshot && enabledMembers ? `${roomName ? '· ' : ''}${enabledMembers.length} 位成员` : undefined)}
           members={layout === 'narrow' ? undefined : runMembers}
           panel={panelAvailable ? { open: panelOpen, onToggle: togglePanel, controls: 'run-panel' } : undefined}
+          onRename={canRenameCurrentRun ? renameCurrentRun : undefined} renameKey={snapshot?.runId}
           onMenu={sidebarAsDrawer ? () => setNavOpen(true) : undefined} onExpandSidebar={!sidebarAsDrawer && sidebarCollapsed ? () => collapseSidebar(false) : undefined} />
         {discussionBody}
         {!centeredNewDiscussion && composer}
@@ -680,7 +763,7 @@ export function App() {
         {pageBody.rooms()}
       </> : <>{(layout === 'narrow' || sidebarCollapsed) && pageTopbar(page)}{pageBody[page]()}</>}
     </main>
-    {panelInline && <div className="app-context" id="run-panel" inert={anyDrawer || undefined}>{panel}</div>}
+    {panelInline && <div className="app-context" id="run-panel" inert={anyOverlay || undefined}>{panel}</div>}
     <Drawer side="left" label="应用导航" open={navOpen && sidebarAsDrawer} onClose={() => setNavOpen(false)}>{sidebar(true)}</Drawer>
     <Drawer side="right" label="本场信息" open={panelDrawer && panelAvailable && layout !== 'wide' && !canSplitArtifact} onClose={() => setPanelDrawer(false)}><div id="run-panel" style={{ height: '100%' }}>{panel}</div></Drawer>
     {workflowOpen && roomId && <WorkflowDialog key={`${roomId}:${workflowVersion}`} roomName={roomName ?? '这里'} members={modeMembers} initial={stored.draft}
@@ -691,10 +774,33 @@ export function App() {
       const created = await createStarterRoom(api.rooms, value, defaultModelFor(providers, readiness.rows));
       setRoomDialog(false); void directory.reload(); openRoom(created.id);
     }} />}
-    {artifactNode && <div className={canSplitArtifact ? 'app-artifact' : 'app-artifact-modal'} inert={canSplitArtifact && anyDrawer ? true : undefined}>{artifactNode}</div>}
+    {artifactNode && <div className={canSplitArtifact ? 'app-artifact' : 'app-artifact-modal'} inert={(canSplitArtifact && anyOverlay) ? true : undefined}>{artifactNode}</div>}
     {snapshot && generateTarget && <GenerateDialog key={`${generateTarget.kind}:${generateTarget.artifactId ?? 'new'}`} snapshot={snapshot} kind={generateTarget.kind}
       artifactId={generateTarget.artifactId} commands={artifactCommands} onClose={() => setGenerateTarget(undefined)}
       onStarted={result => { setGenerateTarget(undefined); setPanelDrawer(false); setReaderTarget({ artifactId: result.artifactId, versionId: result.versionId }); }} />}
     {snapshot && summaryTarget && <SummaryDialog key={summaryTarget.summaryId ?? 'new'} snapshot={snapshot} summaries={summaryCommands} summaryId={summaryTarget.summaryId} onClose={() => setSummaryTarget(undefined)} />}
+    <CommandPalette
+      open={paletteOpen}
+      onClose={() => setPaletteOpen(false)}
+      recent={directory.recent ?? []}
+      projectRuns={room?.kind === 'project' ? directory.runs : []}
+      currentProject={room?.kind === 'project' ? room : undefined}
+      currentSnapshot={snapshot}
+      rooms={directory.rooms ?? []}
+      counts={directory.counts}
+      theme={theme}
+      sidebarCollapsed={sidebarAsDrawer ? !navOpen : sidebarCollapsed}
+      panelAvailable={panelAvailable}
+      panelOpen={panelOpen}
+      onSelectRun={selectRun}
+      onOpenRoom={openRoom}
+      onNewDiscussion={() => { setNavOpen(false); void newStandalone(); }}
+      onNewRoom={() => { setNavOpen(false); setRoomDialog(true); }}
+      onSetTheme={setTheme}
+      onOpenSettings={() => openSettings()}
+      onOpenUsage={() => { setPage('usage'); setNavOpen(false); }}
+      onToggleSidebar={toggleSidebar}
+      onTogglePanel={panelAvailable ? togglePanel : undefined}
+    />
   </div>;
 }

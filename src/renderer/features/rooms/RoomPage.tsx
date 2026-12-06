@@ -204,10 +204,14 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
 
     {!lineup && <section className="section" aria-labelledby="room-runs"><h2 id="room-runs"><span className="grow">讨论</span></h2>
       {runs.length === 0 ? <p className="muted small">这个项目还没有讨论。点右上角的「新讨论」开始第一场。</p>
-        : <ul className="card run-list">{runs.map(run => <li key={run.id} className="card-row">
-          <span className={cx('run-dot', liveStatuses.includes(run.status) && 'is-live', run.status === 'error' && 'is-warn')} aria-hidden />
-          <div className="grow"><b>{run.task ?? '旧任务（目标未记录）'}</b><small>{runStatusLabel(run)} · {when(run.createdAt)}</small></div>
-          <Button size="sm" variant="quiet" onClick={() => onOpenRun(run.id)}>打开</Button></li>)}</ul>}
+        : <ul className="card run-list">{runs.map(run => {
+          const runTitle = run.title?.trim() || run.task?.trim() || '旧任务（目标未记录）';
+          const rawTask = run.task?.trim();
+          return <li key={run.id} className="card-row">
+            <span className={cx('run-dot', liveStatuses.includes(run.status) && 'is-live', run.status === 'error' && 'is-warn')} aria-hidden />
+            <div className="grow"><b title={rawTask && rawTask !== runTitle ? `${runTitle}\n原目标：${rawTask}` : runTitle}>{runTitle}</b><small>{runStatusLabel(run)} · {when(run.createdAt)}</small></div>
+            <Button size="sm" variant="quiet" onClick={() => onOpenRun(run.id)}>打开</Button></li>;
+        })}</ul>}
     </section>}
 
     {!lineup && !archivedRoom && <section className="section" aria-labelledby="room-danger"><h2 id="room-danger">归档或删除</h2>
