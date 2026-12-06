@@ -77,6 +77,33 @@
 .suggest button { max-width: 100%; padding: 8px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest button:hover { border-color: var(--line-strong); color: var(--text); }
 .discussion-empty { flex: 1; min-height: 0; overflow: auto; }
+.discussion-empty.is-new { display: flex; flex-direction: column; }
+.discussion-empty.is-new .empty-room {
+  display: flex; flex-direction: column; justify-content: flex-start;
+  box-sizing: border-box; width: 100%; max-width: 740px; min-width: 0; min-height: 0;
+  margin: auto; padding: 16px 24px 18px;
+}
+@media (min-height: 680px) {
+  .discussion-empty.is-new .empty-room { max-height: 100%; }
+}
+@media (max-height: 679px) {
+  .discussion-empty.is-new .empty-room { flex: none; padding: 10px 16px 14px; }
+  .discussion-empty.is-new .empty-head { margin-bottom: 10px; }
+}
+.discussion-empty.is-new .empty-room > * { flex: none; }
+.discussion-empty.is-new .empty-head { text-align: center; margin-bottom: 14px; }
+.discussion-empty.is-new .empty-head h2 { margin: 0; font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -.01em; }
+.discussion-empty.is-new .empty-head p.empty-sub {
+  display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 6px 8px; margin: 6px 0 0; font-size: 13px; line-height: 20px; color: var(--text-2);
+}
+.discussion-empty.is-new .empty-head .empty-sub-avatars { gap: 3px; }
+.discussion-empty.is-new .empty-head .empty-sub-avatars .avatar { width: 22px; height: 22px; font-size: 11px; margin-left: 0; box-shadow: none; }
+.discussion-empty.is-new .suggest { justify-content: center; margin-top: 10px; max-height: 36px; overflow: hidden; }
+.discussion-empty.is-new .suggest button { padding: 5px 12px; border-radius: var(--r-pill); font-size: 12.5px; line-height: 18px; max-width: 220px; }
+@media (max-width: 1023px) {
+  .discussion-empty.is-new .empty-room { padding: 14px 16px 16px; }
+}
 
 /* Pages that are not redesigned yet (rooms, workflow, usage, settings): new tokens, own scroll, a way back. */
 .page { flex: 1; min-height: 0; overflow: auto; }

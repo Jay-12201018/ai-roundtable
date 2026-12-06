@@ -35,12 +35,12 @@ const AudienceNotes = ({ notes }: { notes: readonly string[] }) => <>{notes.map(
 /** Enter while an IME composition is active only confirms the candidate (keyCode 229 covers IMEs that end first). */
 export const isComposing = (event: KeyboardEvent, composing: boolean) => composing || event.nativeEvent.isComposing || event.keyCode === 229;
 
-function useAutosize(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
+function useAutosize(ref: RefObject<HTMLTextAreaElement | null>, value: string, minHeight = 48) {
   useLayoutEffect(() => {
     const area = ref.current; if (!area) return;
     area.style.height = 'auto';
-    area.style.height = `${Math.min(200, Math.max(48, area.scrollHeight))}px`;
-  }, [ref, value]);
+    area.style.height = `${Math.min(200, Math.max(minHeight, area.scrollHeight))}px`;
+  }, [ref, value, minHeight]);
 }
 
 const noImages: ImageDraft = { available: false, items: [], error: '', uploading: false, attachmentIds: [], addFiles: () => {}, remove: () => {}, clear: () => {} };
@@ -52,13 +52,15 @@ export type TaskSettings = {
 };
 
 /** 未开始: a multi-line goal, the discussion settings as chips, and 开始讨论 in the slot 暂停 will take (D098). */
-export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint, label = '讨论目标', placeholder, images, imageNotes = [], chat }: {
+export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint, label = '讨论目标', placeholder, images, imageNotes = [], chat, centered = false }: {
   draft: string; setDraft: (value: string) => void; canStart: boolean; starting: boolean; onStart: () => void; settings: TaskSettings;
   notices?: ReactNode; hint?: ReactNode; label?: string; placeholder?: string;
   /** D147: images going with the goal, and who will not see them. */
   images?: ImageDraft; imageNotes?: readonly string[];
   /** D149: this is the first message of a group chat: Enter sends, and `@` names people. */
   chat?: { members: ReadonlyArray<{ agentId: string; name: string }> };
+  /** Renders the hero composer centered on the new-discussion canvas rather than pinned at the bottom dock. */
+  centered?: boolean;
 }) {
   const imageInput = useImageInput(images ?? noImages);
   const startable = canStart && !images?.uploading;
@@ -75,49 +77,51 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
   const open = moreOpen || invalid;
   const close = useCallback(() => setMoreOpen(false), []);
   useDismiss(moreOpen && !invalid, close, [popover, trigger]);
-  useAutosize(area, draft);
+  useAutosize(area, draft, centered ? 56 : 48);
   const panelId = useId();
-  return <div className="dock">
+  return <div className={cx('dock', centered && 'is-centered')}>
     <div className="dock-inner" ref={chatDock}>
       {notices}
-      {chat && mentions.menu && <MentionMenu id={`${panelId}-mention`} options={mentions.filtered} query={mentions.menu.query} active={mentions.active} onPick={mentions.pick} onHover={mentions.setActive} continuing={false} chat />}
       {chat && <MentionStrip text={draft} members={chat.members} />}
-      {open && <div ref={popover} id={panelId} className="popover settings-pop" role="group" aria-label="更多设置">
-        <label className="field"><span>单次发言上限</span>
-          <span className="inline-field"><input className="input" style={{ width: 110 }} aria-label="单次输出上限（token）" inputMode="numeric" value={settings.outputLimitText}
-            aria-invalid={!settings.outputLimitValid} aria-describedby="output-limit-help" onChange={event => settings.setOutputLimitText(event.target.value)} /><span className="muted small">tokens</span></span>
-          {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员每次最多写这么长（8192 约 6,000 汉字），模型的思考也算在内。写到上限会保留并标注，可以续写。超过某位成员模型的最大输出时，按那个模型的上限发送；最大输出可以在“设置 › 模型服务”里改。</span>
-            : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
-        </label>
-      </div>}
-      <div className={cx('composer', imageInput.dropping && 'is-dropping')}>
-        {images && <ImageTray draft={images} notes={<>{!draft.trim() && <p className="image-note muted" role="note">{chat ? '第一条消息要写一句文字，图片作为补充。' : '讨论目标要写一句文字，图片作为补充。'}</p>}<AudienceNotes notes={imageNotes} /></>} />}
-        <div className="composer-text">
-          <textarea ref={area} aria-label={chat ? '第一条消息' : label} value={draft} rows={2} placeholder={chat ? '和大家说点什么，比如“集合开会！”。输入 @ 可以点名一位或几位' : placeholder ?? '这场讨论要解决什么？写下目标和约束，例如范围、时间、要交付什么…'}
-            onChange={event => { setDraft(event.target.value); if (chat) mentions.sync(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
-            onCompositionStart={() => { composing.current = true; mentions.setComposing(true); }} onCompositionEnd={event => { composing.current = false; mentions.setComposing(false); if (chat) mentions.sync(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length); }}
-            onKeyDown={event => {
-              if (chat) {
-                if (mentions.onKey(event, isComposing(event, composing.current))) return;
-                if (event.key !== 'Enter' || event.shiftKey || isComposing(event, composing.current)) return;
+      <div className="composer-stage">
+        {chat && mentions.menu && <MentionMenu id={`${panelId}-mention`} options={mentions.filtered} query={mentions.menu.query} active={mentions.active} onPick={mentions.pick} onHover={mentions.setActive} continuing={false} chat />}
+        {open && <div ref={popover} id={panelId} className="popover settings-pop" role="group" aria-label="更多设置">
+          <label className="field"><span>单次发言上限</span>
+            <span className="inline-field"><input className="input" style={{ width: 110 }} aria-label="单次输出上限（token）" inputMode="numeric" value={settings.outputLimitText}
+              aria-invalid={!settings.outputLimitValid} aria-describedby="output-limit-help" onChange={event => settings.setOutputLimitText(event.target.value)} /><span className="muted small">tokens</span></span>
+            {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员每次最多写这么长（8192 约 6,000 汉字），模型的思考也算在内。写到上限会保留并标注，可以续写。超过某位成员模型的最大输出时，按那个模型的上限发送；最大输出可以在“设置 › 模型服务”里改。</span>
+              : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
+          </label>
+        </div>}
+        <div className={cx('composer', imageInput.dropping && 'is-dropping')}>
+          {images && <ImageTray draft={images} notes={<>{!draft.trim() && <p className="image-note muted" role="note">{chat ? '第一条消息要写一句文字，图片作为补充。' : '讨论目标要写一句文字，图片作为补充。'}</p>}<AudienceNotes notes={imageNotes} /></>} />}
+          <div className="composer-text">
+            <textarea ref={area} aria-label={chat ? '第一条消息' : label} value={draft} rows={2} placeholder={chat ? '和大家说点什么，比如“集合开会！”。输入 @ 可以点名一位或几位' : placeholder ?? '这场讨论要解决什么？写下目标和约束，例如范围、时间、要交付什么…'}
+              onChange={event => { setDraft(event.target.value); if (chat) mentions.sync(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
+              onCompositionStart={() => { composing.current = true; mentions.setComposing(true); }} onCompositionEnd={event => { composing.current = false; mentions.setComposing(false); if (chat) mentions.sync(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length); }}
+              onKeyDown={event => {
+                if (chat) {
+                  if (mentions.onKey(event, isComposing(event, composing.current))) return;
+                  if (event.key !== 'Enter' || event.shiftKey || isComposing(event, composing.current)) return;
+                  event.preventDefault(); if (startable) onStart();
+                  return;
+                }
+                if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || isComposing(event, composing.current)) return;
                 event.preventDefault(); if (startable) onStart();
-                return;
-              }
-              if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || isComposing(event, composing.current)) return;
-              event.preventDefault(); if (startable) onStart();
-            }} />
-        </div>
-        <div className="composer-row">
-          <div className="chips" ref={trigger}>
-            {images && <AttachImageButton draft={images} />}
-            {chat && <button type="button" className="chip" aria-expanded={mentions.menu !== undefined} onClick={() => mentions.toggle()}><AtSign aria-hidden size={15} />点名</button>}
-            {settings.onOpenWorkflow && <button type="button" className="chip" onClick={settings.onOpenWorkflow} aria-label={`讨论方式：${settings.workflowLabel}`} title="选择谁在什么时候发言"><Workflow aria-hidden size={15} />{settings.workflowLabel}<ChevronDown aria-hidden size={14} /></button>}
-            {!chat && <label className={cx('chip', 'chip-check', settings.stepMode && 'is-on')} title="每位成员说完一次就停下，方便你插话或点名，再点「下一步」或「继续」">
-              <input type="checkbox" checked={settings.stepMode} onChange={event => settings.setStepMode(event.target.checked)} />每回合后暂停</label>}
-            <IconButton icon={Ellipsis} label="更多设置" className="chip-icon" aria-expanded={open} aria-controls={panelId} onClick={() => setMoreOpen(value => !value)} />
+              }} />
           </div>
-          <div className="controls">
-            <Button variant="primary" className="slot" disabled={!startable} onClick={onStart}>{starting ? '正在开始…' : chat ? '发送' : '开始讨论'}</Button>
+          <div className="composer-row">
+            <div className="chips" ref={trigger}>
+              {images && <AttachImageButton draft={images} />}
+              {chat && <button type="button" className="chip" aria-expanded={mentions.menu !== undefined} onClick={() => mentions.toggle()}><AtSign aria-hidden size={15} />点名</button>}
+              {settings.onOpenWorkflow && <button type="button" className="chip" onClick={settings.onOpenWorkflow} aria-label={`讨论方式：${settings.workflowLabel}`} title="选择谁在什么时候发言"><Workflow aria-hidden size={15} />{settings.workflowLabel}<ChevronDown aria-hidden size={14} /></button>}
+              {!chat && <label className={cx('chip', 'chip-check', settings.stepMode && 'is-on')} title="每位成员说完一次就停下，方便你插话或点名，再点「下一步」或「继续」">
+                <input type="checkbox" checked={settings.stepMode} onChange={event => settings.setStepMode(event.target.checked)} />每回合后暂停</label>}
+              <IconButton icon={Ellipsis} label="更多设置" className="chip-icon" aria-expanded={open} aria-controls={panelId} onClick={() => setMoreOpen(value => !value)} />
+            </div>
+            <div className="controls">
+              <Button variant="primary" className="slot" disabled={!startable} onClick={onStart}>{starting ? '正在开始…' : chat ? '发送' : '开始讨论'}</Button>
+            </div>
           </div>
         </div>
       </div>

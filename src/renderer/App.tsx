@@ -423,8 +423,8 @@ export function App() {
     return () => { current = false; };
   }, [api, settledKey]);
 
-  // Shown before the start too, so starting never narrows the column and moves 暂停 away from the pointer (D098).
-  const panelAvailable = page === 'discussion' && Boolean(snapshot || roomId);
+  // Hide the empty right-hand 本场信息 panel on the new-discussion landing screen so the centered hero canvas has breathing room.
+  const panelAvailable = page === 'discussion' && Boolean(snapshot);
   const panelInline = layout === 'wide' && panelPinned && panelAvailable;
   const panelOpen = layout === 'wide' ? panelInline : panelDrawer && panelAvailable;
   const togglePanel = () => {
@@ -480,16 +480,26 @@ export function App() {
     pause: { enabled: pauseEnabled, run: () => void session.control('pause') }, resume: { enabled: resumeEnabled, run: () => void session.control('resumeRun') },
     step: { enabled: stepEnabled, run: () => void session.control('step') }, stop: { enabled: stopEnabled, run: () => void session.control('stop') },
   } : undefined;
+  const centeredNewDiscussion = page === 'discussion' && !snapshot && !runId && Boolean(roomId) && !room?.archivedAt;
   const syncNotices = <>{syncStatus === 'syncing' && !snapshot && <p role="status" className="muted">正在同步运行状态…</p>}</>;
   const modeNotice = workflowNotice?.roomId === roomId ? workflowNotice?.text
     : stored.damaged ? `这台电脑上保存的流程细节读不出来，这次按「${stored.draft ? templateLabel(stored.draft.template) : shownMode}」的默认流程进行。` : undefined;
   const taskNotices = (error && !snapshot && syncStatus !== 'error') || modeNotice || workflowMembersError || otherLive || blockedMembers.length > 0 ? <div className="composer-alerts">
-    {blockedMembers.length > 0 && <p role="note" className="composer-blocked">还不能开始：{blockedMembers.map(member => member.displayName).join('、')}的模型要先处理，原因写在上面的成员那一行。</p>}
+    {blockedMembers.length > 0 && <p role="note" className="composer-blocked">还不能开始：{blockedMembers.map(member => member.displayName).join('、')}的模型要先处理，原因写在{centeredNewDiscussion ? '下方成员那一行' : '上面的成员那一行'}。</p>}
     {otherLive && <p role="alert" className="composer-blocked">「{otherLive.task}」还没有结束（{statusLabels[otherLive.status] ?? '进行中'}）。同一时间只能进行一场讨论：先回到那场讨论停止它，或等它结束，再开始或继续别的讨论。<button type="button" className="link-btn" onClick={() => selectRun(otherLive.runId)}>回到那场讨论</button></p>}
     {error && !snapshot && syncStatus !== 'error' && !otherLive && <p role="alert" className="field-error">{error}</p>}
     {modeNotice && <p role={workflowNotice ? 'alert' : 'note'} className={workflowNotice ? 'composer-blocked' : 'composer-target'}>{modeNotice}<button type="button" className="link-btn" onClick={() => setWorkflowOpen(true)}>更改讨论方式</button></p>}
     {workflowMembersError && <p role="alert" className="field-error">没有读出成员，请稍后重试。</p>}
   </div> : undefined;
+
+  const renderTaskComposer = (centered = false) => <TaskComposer centered={centered} draft={draft} setDraft={value => session.store.getState().setDraft(value)}
+    canStart={startEnabled && modeReady && !otherLive && !startChecking && !room?.archivedAt && outputTokenLimit !== undefined && blockedMembers.length === 0}
+    starting={pending?.command === 'start' || startChecking} onStart={() => void startRun()} notices={<>{syncNotices}{taskNotices}</>}
+    placeholder={snapshot ? standalone ? '用同一批成员再开一场，写下目标和约束…' : '在这个项目里开始新的讨论，写下目标和约束…' : undefined}
+    chat={!snapshot && chatting ? { members: speakersOf(undefined, roomMembers ?? []).map(member => ({ agentId: member.id, name: member.displayName })) } : undefined}
+    images={taskImages} imageNotes={roomMembers ? imageAudienceNotes(speakersOf(stored.draft, roomMembers).map(member => ({ name: member.displayName, support: member.providerId || member.builtInDemo ? memberImageSupport(member, providers, readiness.rows) : undefined }))) : []}
+    settings={{ outputLimitText, setOutputLimitText, outputLimitValid: outputTokenLimit !== undefined,
+      stepMode, setStepMode, workflowLabel, onOpenWorkflow: roomId && snapshot ? () => setWorkflowOpen(true) : undefined }} />;
 
   const composer = (() => {
     if (page !== 'discussion') return null;
@@ -502,14 +512,7 @@ export function App() {
       continueApi={api.run} onContinued={synchronizeHost} attachmentApi={api.attachment} imageSupport={member => memberImageSupport(member, providers, readiness.rows)}
       settledSlot={<Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
         onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button>} />;
-    return <TaskComposer draft={draft} setDraft={value => session.store.getState().setDraft(value)}
-      canStart={startEnabled && modeReady && !otherLive && !startChecking && !room?.archivedAt && outputTokenLimit !== undefined && blockedMembers.length === 0}
-      starting={pending?.command === 'start' || startChecking} onStart={() => void startRun()} notices={<>{syncNotices}{taskNotices}</>}
-      placeholder={snapshot ? standalone ? '用同一批成员再开一场，写下目标和约束…' : '在这个项目里开始新的讨论，写下目标和约束…' : undefined}
-      chat={!snapshot && chatting ? { members: speakersOf(undefined, roomMembers ?? []).map(member => ({ agentId: member.id, name: member.displayName })) } : undefined}
-      images={taskImages} imageNotes={roomMembers ? imageAudienceNotes(speakersOf(stored.draft, roomMembers).map(member => ({ name: member.displayName, support: member.providerId || member.builtInDemo ? memberImageSupport(member, providers, readiness.rows) : undefined }))) : []}
-      settings={{ outputLimitText, setOutputLimitText, outputLimitValid: outputTokenLimit !== undefined,
-        stepMode, setStepMode, workflowLabel, onOpenWorkflow: roomId && snapshot ? () => setWorkflowOpen(true) : undefined }} />;
+    return renderTaskComposer(false);
   })();
 
   const recentTasks = [...new Set(directory.runs.map(run => run.task).filter((task): task is string => Boolean(task?.trim())))].slice(0, 3);
@@ -535,14 +538,29 @@ export function App() {
       {landingFailed ? <><h2>没能准备好新讨论</h2><p role="alert">常用阵容没有读出来，或者数据库暂时写不进去。已有的项目和讨论不受影响，可以从左侧打开。</p>
         <Button variant="primary" icon={Plus} disabled={!bootReady} onClick={() => void newStandalone()}>再试一次</Button></>
         : <p role="status">正在准备新讨论…</p>}</div></div>;
+    const heroSpeakers = roomMembers ? speakersOf(stored.draft, roomMembers) : [];
+    const heroNames = roomMembers
+      ? heroSpeakers.length === 0 ? '暂无参与成员'
+        : heroSpeakers.length <= 4 ? heroSpeakers.map(member => member.displayName).join('、')
+          : `${heroSpeakers.slice(0, 3).map(member => member.displayName).join('、')} 等 ${heroSpeakers.length} 位成员`
+      : undefined;
+    const heroSub = roomMembers
+      ? [room?.kind === 'project' ? room.name : undefined, workflowLabel, heroNames].filter(Boolean).join(' · ')
+      : '正在读取成员…';
     return <div className="discussion-empty is-new"><div className="empty-room">
-      <h2>{chatting ? '想和大家聊点什么？' : '这场讨论要解决什么？'}</h2>
-      {!roomMembers && <p>正在读取成员…</p>}
+      <div className="empty-head">
+        <h2>{chatting ? '想和大家聊点什么？' : '这场讨论要解决什么？'}</h2>
+        <p className="empty-sub">
+          {heroSpeakers.length > 0 && <span className="avatar-stack empty-sub-avatars" aria-hidden>{heroSpeakers.slice(0, 5).map(member => <Avatar key={member.id} name={member.displayName} size="sm" />)}</span>}
+          <span>{heroSub}</span>
+        </p>
+      </div>
+      {centeredNewDiscussion && renderTaskComposer(true)}
+      {recentTasks.length > 0 && <div className="suggest" aria-label="最近的讨论目标">{recentTasks.map(task => <button key={task} type="button" title={`填入：${task}`} onClick={() => session.store.getState().setDraft(task)}>{task}</button>)}</div>}
       {roomMembers && <NewDiscussionSetup api={api.rooms} roomId={roomId} members={roomMembers} draft={stored.draft} mode={roomMode} providers={providers} readiness={readiness.rows} readOnly={Boolean(room?.archivedAt)}
         reload={reloadRoomMembers} onDraft={saveWorkflow} onCustomFlow={() => setWorkflowOpen(true)} onOpenSettings={() => openSettings()} onConnectMore={() => { setConnectKeepsRoom(true); setConnectOpen(true); }}
         onShown={() => refreshStaleModels(settingsApi, providers)} standalone={standalone} onOpenLineup={() => openSettings('lineup')}
         projectArtifacts={room?.kind === 'project' ? projectArtifactDirectory.artifacts : undefined} selectedArtifactVersionIds={selectedArtifactVersionIds} onArtifactSelectionChange={setSelectedArtifactVersionIds} />}
-      {recentTasks.length > 0 && <div className="suggest" aria-label="最近的讨论目标">{recentTasks.map(task => <button key={task} type="button" title={`填入：${task}`} onClick={() => session.store.getState().setDraft(task)}>{task}</button>)}</div>}
     </div></div>;
   })();
 
@@ -612,7 +630,7 @@ export function App() {
           panel={panelAvailable ? { open: panelOpen, onToggle: togglePanel, controls: 'run-panel' } : undefined}
           onMenu={layout === 'narrow' ? () => setNavOpen(true) : undefined} onExpandSidebar={layout !== 'narrow' && sidebarCollapsed ? () => collapseSidebar(false) : undefined} />
         {discussionBody}
-        {composer}
+        {!centeredNewDiscussion && composer}
       </> : page === 'settings' ? <>
         {(layout === 'narrow' || sidebarCollapsed) && pageTopbar('settings')}
         <SettingsPage api={settingsApi} memory={api.memory} providers={providers} providerLoadState={providerLoadState} onProvidersChanged={() => { void reloadProviders(); void readiness.reload(); }}
