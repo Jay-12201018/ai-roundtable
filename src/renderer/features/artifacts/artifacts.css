@@ -8,14 +8,29 @@
 .art-entry-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 dialog.modal.artifact-reader { width: min(880px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 32px)); }
+.artifact-pane { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--surface); color: var(--text); }
+.art-pane-head { flex: none; padding: 14px 16px 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.art-pane-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.art-pane-title-row h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.art-pane-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.art-pane-head .art-head { padding-top: 10px; }
+.art-pane-body { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 14px 20px 20px; }
+.art-pane-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; padding: 12px 16px 14px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+.art-foot-group { display: contents; }
+.artifact-pane .art-foot-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.artifact-pane .art-foot-group.is-export { flex: 1 1 auto; }
 .art-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 12px; }
+.art-version { min-width: 0; max-width: 100%; }
 .art-version .select { max-width: min(420px, 100%); }
+.art-back-split { margin-left: auto; }
 .art-status-text { margin: 0 0 12px; color: var(--text-2); font-size: 14px; line-height: 22px; }
 .art-status-text.is-bad { color: var(--danger); }
 .artifact-reader .note { margin-bottom: 12px; }
 .artifact-reader .tabs { margin: 4px -24px 0; padding: 0 20px; }
-.art-body { padding-top: 16px; }
+.artifact-pane .tabs { margin: 4px -20px 0; padding: 0 16px; }
+.art-body { padding-top: 16px; min-width: 0; }
 .art-save { position: relative; display: inline-flex; }
+.artifact-pane .art-save, .artifact-pane .art-write-btn { margin-left: auto; }
 .art-save-menu { position: absolute; right: 0; bottom: calc(100% + 6px); display: grid; gap: 6px; padding: 8px; min-width: 190px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); z-index: 2; }
 
@@ -24,7 +39,7 @@ dialog.modal.artifact-reader { width: min(880px, calc(100vw - 32px)); height: mi
 .art-empty .art-label { margin: 0 0 4px; }
 
 /* The document */
-.art-doc { max-width: var(--reading-width); }
+.art-doc { max-width: var(--reading-width); min-width: 0; }
 .art-title { margin: 0 0 16px; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
 .art-sec { margin: 0 0 22px; }
 .art-sec > h3 { margin: 0 0 10px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-2); }
@@ -55,10 +70,10 @@ dialog.modal.artifact-reader { width: min(880px, calc(100vw - 32px)); height: mi
 .art-source { display: inline-flex; align-items: center; padding: 0 6px; border-radius: var(--r-xs); border: 1px solid var(--line); background: var(--surface-2);
   color: var(--text-2); font: inherit; font-size: 12px; line-height: 18px; }
 button.art-source { cursor: pointer; }
-button.art-source:hover { color: var(--accent); border-color: var(--accent); }
+button.art-source:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .art-safe { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--info-soft); color: var(--text); font-size: 13px; line-height: 20px; }
 .art-safe svg { flex: none; margin-top: 2px; color: var(--info); }
-.art-file { margin: 0 0 16px; }
+.art-file { margin: 0 0 16px; min-width: 0; }
 .art-file > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
 .art-path { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
 

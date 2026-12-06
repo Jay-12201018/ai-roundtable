@@ -79,7 +79,7 @@ test('preview and cancel write nothing; confirming writes only the ticked files;
   await expect(dialog).toHaveCount(0);
   expect(tree(project), 'Cancelling wrote nothing').toEqual(projectBefore);
 
-  const reader = page.locator('dialog.artifact-reader');
+  const reader = page.locator('.artifact-reader');
   await reader.getByRole('button', { name: '写入文件夹…' }).click();
   await expect(dialog).toContainText('没有勾选的文件不会写入');
   await dialog.getByRole('checkbox', { name: '新建 docs/说明.md' }).click();

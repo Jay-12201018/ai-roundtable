@@ -343,11 +343,15 @@ export function App() {
   const projectArtifactDirectory = useProjectArtifacts(api.artifact, room?.kind === 'project' ? room.id : undefined, directoryKey);
   const [generateTarget, setGenerateTarget] = useState<{ kind: ArtifactKind; artifactId?: string }>();
   const [readerTarget, setReaderTarget] = useState<{ artifactId: string; versionId?: string }>();
+  const [readerExpanded, setReaderExpanded] = useState(false);
   const [projectReaderTarget, setProjectReaderTarget] = useState<ProjectArtifact>();
   const [reveal, setReveal] = useState<{ key: string; nonce: number }>();
-  useEffect(() => { setGenerateTarget(undefined); setReaderTarget(undefined); setReveal(undefined); }, [snapshot?.runId]);
+  useEffect(() => { setGenerateTarget(undefined); setReaderTarget(undefined); setReaderExpanded(false); setReveal(undefined); }, [snapshot?.runId]);
+  useEffect(() => { if (!readerTarget) setReaderExpanded(false); }, [readerTarget]);
   useEffect(() => {
     if (projectReaderTarget && snapshot?.runId === projectReaderTarget.runId) {
+      setPanelDrawer(false);
+      setReaderExpanded(false);
       setReaderTarget({ artifactId: projectReaderTarget.artifactId, versionId: projectReaderTarget.versionId });
       setProjectReaderTarget(undefined);
     }
@@ -362,11 +366,19 @@ export function App() {
     setGenerateTarget({ kind, ...(artifactId ? { artifactId } : {}) });
   }, [artifactCommands]);
   const readerArtifact = readerTarget ? artifactCommands.artifacts?.find(artifact => artifact.artifactId === readerTarget.artifactId) : undefined;
+  const canSplitArtifact = page === 'discussion' && Boolean(snapshot && readerArtifact) && layout !== 'narrow' && !readerExpanded;
+  const closeReader = useCallback(() => {
+    setReaderTarget(undefined);
+    setReaderExpanded(false);
+  }, []);
   const revealNumber = useCallback((number: number) => {
     const slotId = timelineSlots(snapshot)?.find(slot => slot.number === number)?.slotId;
     if (!slotId) return;
-    setReaderTarget(undefined); setPanelDrawer(false); setReveal({ key: slotId, nonce: Date.now() });
-  }, [snapshot]);
+    // Keep the split artifact pane open on wide/medium viewports so the host can read source & artifact side by side.
+    if (!canSplitArtifact) closeReader();
+    setPanelDrawer(false);
+    setReveal({ key: slotId, nonce: Date.now() });
+  }, [snapshot, canSplitArtifact, closeReader]);
 
   const retryChatTurn = useCallback((turnId: string) => void session.retryChatTurn(turnId), [session]);
   const runStatus = snapshot?.status;
@@ -424,17 +436,33 @@ export function App() {
   }, [api, settledKey]);
 
   // Hide the empty right-hand 本场信息 panel on the new-discussion landing screen so the centered hero canvas has breathing room.
+  // Yield inline 本场信息 and medium sidebar to the split artifact workbench so panes never crowd.
   const panelAvailable = page === 'discussion' && Boolean(snapshot);
-  const panelInline = layout === 'wide' && panelPinned && panelAvailable;
-  const panelOpen = layout === 'wide' ? panelInline : panelDrawer && panelAvailable;
+  const panelInline = layout === 'wide' && panelPinned && panelAvailable && !canSplitArtifact;
+  const panelOpen = layout === 'wide' ? panelInline : panelDrawer && panelAvailable && !canSplitArtifact;
   const togglePanel = () => {
+    if (canSplitArtifact) {
+      closeReader();
+      if (layout === 'wide') { setPanelPinned(true); remember('roundtable.panelOpen', true); }
+      else setPanelDrawer(true);
+      return;
+    }
     if (layout === 'wide') { setPanelPinned(value => { remember('roundtable.panelOpen', !value); return !value; }); }
     else setPanelDrawer(value => !value);
   };
-  const showPanel = (tab: PanelTab) => { setPanelTab(tab); if (layout === 'wide') { setPanelPinned(true); remember('roundtable.panelOpen', true); } else setPanelDrawer(true); };
-  const sidebarInline = layout !== 'narrow' && !sidebarCollapsed;
+  const showPanel = (tab: PanelTab) => {
+    if (canSplitArtifact) closeReader();
+    setPanelTab(tab);
+    if (layout === 'wide') { setPanelPinned(true); remember('roundtable.panelOpen', true); } else setPanelDrawer(true);
+  };
+  const sidebarAsDrawer = layout === 'narrow' || layout === 'medium' && canSplitArtifact;
+  const [prevNavDrawerAllowed, setPrevNavDrawerAllowed] = useState(sidebarAsDrawer);
+  if (prevNavDrawerAllowed !== sidebarAsDrawer) { setPrevNavDrawerAllowed(sidebarAsDrawer); if (!sidebarAsDrawer) setNavOpen(false); }
+  const [prevSplitArtifact, setPrevSplitArtifact] = useState(canSplitArtifact);
+  if (prevSplitArtifact !== canSplitArtifact) { setPrevSplitArtifact(canSplitArtifact); if (canSplitArtifact) setPanelDrawer(false); }
+  const sidebarInline = !sidebarAsDrawer && !sidebarCollapsed;
   const collapseSidebar = (value: boolean) => { setSidebarCollapsed(value); remember('roundtable.sidebarCollapsed', value); };
-  const anyDrawer = navOpen || panelDrawer && panelAvailable && layout !== 'wide';
+  const anyDrawer = navOpen && sidebarAsDrawer || panelDrawer && panelAvailable && layout !== 'wide' && !canSplitArtifact;
 
   // First use: no service, no project and no discussion yet. Projects without a service (an older demo) still open normally.
   const firstUse = providerLoadState === 'ready' && providers.length === 0 && directory.rooms?.length === 0 && directory.archived.length === 0
@@ -615,7 +643,16 @@ export function App() {
     onSummarize={() => void summarizeNow()} onChooseSummary={() => openSummary()} onOpenWorkflow={roomId && !snapshot?.groupChat ? () => { setPanelDrawer(false); setWorkflowOpen(true); } : undefined} syncLabel={syncStatus === 'ready' ? '主进程快照 · 已同步' : syncStatus === 'syncing' ? '正在同步' : syncStatus === 'error' ? '同步失败' : '未同步'}
     artifactCount={artifactCommands.artifacts?.length}
     artifacts={snapshot && artifactCommands.available ? <ArtifactsPanel snapshot={snapshot} commands={artifactCommands}
-      onGenerate={kind => void generateNow(kind)} onChoose={kind => { setPanelDrawer(false); setGenerateTarget({ kind }); }} onOpen={artifactId => { setPanelDrawer(false); setReaderTarget({ artifactId }); }} /> : undefined} />;
+      onGenerate={kind => void generateNow(kind)} onChoose={kind => { setPanelDrawer(false); setGenerateTarget({ kind }); }} onOpen={artifactId => { setPanelDrawer(false); setReaderExpanded(false); setReaderTarget({ artifactId }); }} /> : undefined} />;
+
+  const artifactNode = page === 'discussion' && snapshot && readerArtifact
+    ? <ArtifactReader key={readerArtifact.artifactId} snapshot={snapshot} artifact={readerArtifact} commands={artifactCommands} host={hostCommands}
+        initialVersionId={readerTarget?.versionId} presentation={canSplitArtifact ? 'pane' : 'modal'} expanded={readerExpanded}
+        onToggleExpand={layout !== 'narrow' ? () => setReaderExpanded(value => !value) : undefined}
+        onClose={closeReader} onReveal={revealNumber}
+        onRegenerate={() => void generateNow(readerArtifact.kind, readerArtifact.artifactId)}
+        onChoose={() => setGenerateTarget({ kind: readerArtifact.kind, artifactId: readerArtifact.artifactId })} />
+    : null;
 
   return <div className="app app-shell" data-layout={layout}>
     {sidebarInline && <div className="app-side" inert={anyDrawer || undefined}>{sidebar(false)}</div>}
@@ -628,7 +665,7 @@ export function App() {
           detail={statusDetail || (!snapshot && enabledMembers ? `${roomName ? '· ' : ''}${enabledMembers.length} 位成员` : undefined)}
           members={layout === 'narrow' ? undefined : runMembers}
           panel={panelAvailable ? { open: panelOpen, onToggle: togglePanel, controls: 'run-panel' } : undefined}
-          onMenu={layout === 'narrow' ? () => setNavOpen(true) : undefined} onExpandSidebar={layout !== 'narrow' && sidebarCollapsed ? () => collapseSidebar(false) : undefined} />
+          onMenu={sidebarAsDrawer ? () => setNavOpen(true) : undefined} onExpandSidebar={!sidebarAsDrawer && sidebarCollapsed ? () => collapseSidebar(false) : undefined} />
         {discussionBody}
         {!centeredNewDiscussion && composer}
       </> : page === 'settings' ? <>
@@ -644,8 +681,8 @@ export function App() {
       </> : <>{(layout === 'narrow' || sidebarCollapsed) && pageTopbar(page)}{pageBody[page]()}</>}
     </main>
     {panelInline && <div className="app-context" id="run-panel" inert={anyDrawer || undefined}>{panel}</div>}
-    <Drawer side="left" label="应用导航" open={navOpen && layout === 'narrow'} onClose={() => setNavOpen(false)}>{sidebar(true)}</Drawer>
-    <Drawer side="right" label="本场信息" open={panelDrawer && panelAvailable && layout !== 'wide'} onClose={() => setPanelDrawer(false)}><div id="run-panel" style={{ height: '100%' }}>{panel}</div></Drawer>
+    <Drawer side="left" label="应用导航" open={navOpen && sidebarAsDrawer} onClose={() => setNavOpen(false)}>{sidebar(true)}</Drawer>
+    <Drawer side="right" label="本场信息" open={panelDrawer && panelAvailable && layout !== 'wide' && !canSplitArtifact} onClose={() => setPanelDrawer(false)}><div id="run-panel" style={{ height: '100%' }}>{panel}</div></Drawer>
     {workflowOpen && roomId && <WorkflowDialog key={`${roomId}:${workflowVersion}`} roomName={roomName ?? '这里'} members={modeMembers} initial={stored.draft}
       onCheck={checkWorkflow} onSave={value => saveWorkflow(value)} onClose={() => setWorkflowOpen(false)} />}
     {connectOpen && <ConnectWizard api={settingsApi} providers={providers} onClose={() => { setConnectOpen(false); setConnectKeepsRoom(false); void reloadProviders(); void readiness.reload(); }}
@@ -654,12 +691,10 @@ export function App() {
       const created = await createStarterRoom(api.rooms, value, defaultModelFor(providers, readiness.rows));
       setRoomDialog(false); void directory.reload(); openRoom(created.id);
     }} />}
-    {snapshot && readerArtifact && <ArtifactReader key={readerArtifact.artifactId} snapshot={snapshot} artifact={readerArtifact} commands={artifactCommands} host={hostCommands}
-      initialVersionId={readerTarget?.versionId} onClose={() => setReaderTarget(undefined)} onReveal={revealNumber}
-      onRegenerate={() => void generateNow(readerArtifact.kind, readerArtifact.artifactId)} onChoose={() => setGenerateTarget({ kind: readerArtifact.kind, artifactId: readerArtifact.artifactId })} />}
+    {artifactNode && <div className={canSplitArtifact ? 'app-artifact' : 'app-artifact-modal'} inert={canSplitArtifact && anyDrawer ? true : undefined}>{artifactNode}</div>}
     {snapshot && generateTarget && <GenerateDialog key={`${generateTarget.kind}:${generateTarget.artifactId ?? 'new'}`} snapshot={snapshot} kind={generateTarget.kind}
       artifactId={generateTarget.artifactId} commands={artifactCommands} onClose={() => setGenerateTarget(undefined)}
-      onStarted={result => { setGenerateTarget(undefined); setReaderTarget({ artifactId: result.artifactId, versionId: result.versionId }); }} />}
+      onStarted={result => { setGenerateTarget(undefined); setPanelDrawer(false); setReaderTarget({ artifactId: result.artifactId, versionId: result.versionId }); }} />}
     {snapshot && summaryTarget && <SummaryDialog key={summaryTarget.summaryId ?? 'new'} snapshot={snapshot} summaries={summaryCommands} summaryId={summaryTarget.summaryId} onClose={() => setSummaryTarget(undefined)} />}
   </div>;
 }

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Copy, Download, FilePen, FolderInput, RefreshCw, Square } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { AlertTriangle, Check, Copy, Download, FilePen, FolderInput, Maximize2, Minimize2, RefreshCw, Square, X } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
 import { artifactKindLabels, artifactSkeletons, artifactStatusLabels, type ArtifactIssue, type ArtifactSummary, type ArtifactVersion, type ArtifactVersionDetail } from '../../../shared/schemas/artifact';
 import { parseArtifact } from '../../../shared/schemas/artifactParse';
-import { Button, Modal, Note, Tabs, cx } from '../../components/ui';
+import { Button, IconButton, Modal, Note, Tabs, cx } from '../../components/ui';
 import type { HostCommands } from '../host/useHostCommands';
 import { ArtifactContentView } from './ArtifactContent';
 import { requestFailureText } from '../timeline';
@@ -91,8 +91,33 @@ type View = 'content' | 'raw' | 'sources';
  * R14: one artifact, every version. Reading, editing, regenerating and exporting all happen here; a cited
  * message number goes back to that message in the timeline.
  */
-export function ArtifactReader({ snapshot, artifact, commands, host, initialVersionId, onClose, onRegenerate, onChoose, onReveal }: { snapshot: RunSnapshot; artifact: ArtifactSummary;
-  commands: ArtifactCommands; host: HostCommands; initialVersionId?: string; onClose: () => void; onRegenerate: () => void; onChoose?: () => void; onReveal: (number: number) => void }) {
+export function ArtifactReader({
+  snapshot,
+  artifact,
+  commands,
+  host,
+  initialVersionId,
+  presentation = 'modal',
+  expanded = false,
+  onToggleExpand,
+  onClose,
+  onRegenerate,
+  onChoose,
+  onReveal,
+}: {
+  snapshot: RunSnapshot;
+  artifact: ArtifactSummary;
+  commands: ArtifactCommands;
+  host: HostCommands;
+  initialVersionId?: string;
+  presentation?: 'pane' | 'modal';
+  expanded?: boolean;
+  onToggleExpand?: () => void;
+  onClose: () => void;
+  onRegenerate: () => void;
+  onChoose?: () => void;
+  onReveal: (number: number) => void;
+}) {
   const latest = artifact.versions.at(-1)!;
   const [selected, setSelected] = useState(initialVersionId ?? latest.versionId);
   const [follow, setFollow] = useState(!initialVersionId || initialVersionId === latest.versionId);
@@ -105,6 +130,10 @@ export function ArtifactReader({ snapshot, artifact, commands, host, initialVers
   const [view, setView] = useState<View>('content');
   const [saveMenu, setSaveMenu] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const saveWrapRef = useRef<HTMLSpanElement>(null);
+  const saveBtnRef = useRef<HTMLButtonElement>(null);
+  const expandBtnRef = useRef<HTMLButtonElement>(null);
+  const restoreExpandFocus = useRef(false);
   const { getVersion } = commands;
   useEffect(() => {
     let live = true;
@@ -112,52 +141,92 @@ export function ArtifactReader({ snapshot, artifact, commands, host, initialVers
     return () => { live = false; };
   }, [getVersion, version.versionId, version.status, version.updatedAt, version.affectedNumbers.join(',')]);
   useEffect(() => { setEditing(false); setSaveMenu(false); setView(version.status === 'invalid' || version.status === 'failed' || version.status === 'generating' || version.status === 'empty' ? 'raw' : 'content'); }, [version.versionId, version.status]);
+  useEffect(() => {
+    if (!saveMenu) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!saveWrapRef.current?.contains(event.target as Node)) setSaveMenu(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [saveMenu]);
+  useEffect(() => {
+    if (!restoreExpandFocus.current) return;
+    restoreExpandFocus.current = false;
+    expandBtnRef.current?.focus();
+  }, [presentation]);
   const shown = detail?.version.versionId === version.versionId ? detail : undefined;
   const effective = version.status === 'valid' || version.status === 'exported';
   // R15 writes only the version R14 hands over: the latest effective one (D123).
   const latestEffective = [...artifact.versions].reverse().find(item => item.status === 'valid' || item.status === 'exported');
   const writable = artifact.kind === 'code' && effective && version.versionId === latestEffective?.versionId && commands.codeExport !== undefined;
   const label = artifactKindLabels[artifact.kind];
+  const title = `${label} · 第 ${version.number} 版`;
   const pendingKey = commands.pending;
   const busy = pendingKey !== undefined;
   const choose = (versionId: string) => { setSelected(versionId); setFollow(versionId === latest.versionId); };
+  const handleToggleExpand = () => {
+    if (!onToggleExpand) return;
+    restoreExpandFocus.current = true;
+    onToggleExpand();
+  };
+  const handlePaneKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // Keep internal dialogs, active JSON edits, and left-hand composer Escape isolated.
+    if (exporting || editing) return;
+    if (saveMenu) {
+      event.stopPropagation();
+      setSaveMenu(false);
+      saveBtnRef.current?.focus();
+      return;
+    }
+    event.stopPropagation();
+    onClose();
+  };
   const notice = commands.notice; const error = commands.error && !commands.error.key.startsWith('edit:') && commands.error.key !== 'generate' ? commands.error : undefined;
 
   const footer = editing ? undefined : <>
-    {version.status === 'generating' && <Button icon={Square} disabled={host.pending !== undefined}
-      onClick={() => void host.send('abort', { kind: 'abortGeneration' }, '已中止生成，已收到的部分保留。')}>中止生成</Button>}
-    {version.status !== 'generating' && <>
-      {version.status === 'empty' && <Button icon={FilePen} disabled={busy || !shown} onClick={() => { setEditing(true); setView('content'); }}>自己写一版…</Button>}
-      {/* A failed request is fixed by asking again; an invalid output by editing what came back. */}
-      <Button variant={version.status === 'empty' || version.status === 'failed' ? 'primary' : 'quiet'} icon={RefreshCw} disabled={busy} onClick={onRegenerate}>重新生成</Button>
-      {onChoose && <Button variant="quiet" disabled={busy} onClick={onChoose}>换人…</Button>}
-      {version.status !== 'empty' && <Button variant={version.status === 'invalid' ? 'primary' : 'secondary'} icon={FilePen} disabled={busy || !shown}
-        onClick={() => { setEditing(true); setView('content'); }}>{version.status === 'invalid' || version.status === 'failed' ? '修改为有效版本…' : '修改…'}</Button>}
-    </>}
-    {effective && <>
+    <div className="art-foot-group">
+      {version.status === 'generating' && <Button icon={Square} disabled={host.pending !== undefined}
+        onClick={() => void host.send('abort', { kind: 'abortGeneration' }, '已中止生成，已收到的部分保留。')}>中止生成</Button>}
+      {version.status !== 'generating' && <>
+        {version.status === 'empty' && <Button icon={FilePen} disabled={busy || !shown} onClick={() => { setEditing(true); setView('content'); }}>自己写一版…</Button>}
+        {/* A failed request is fixed by asking again; an invalid output by editing what came back. */}
+        <Button variant={version.status === 'empty' || version.status === 'failed' ? 'primary' : 'quiet'} icon={RefreshCw} disabled={busy} onClick={onRegenerate}>重新生成</Button>
+        {onChoose && <Button variant="quiet" disabled={busy} onClick={onChoose}>换人…</Button>}
+        {version.status !== 'empty' && <Button variant={version.status === 'invalid' ? 'primary' : 'secondary'} icon={FilePen} disabled={busy || !shown}
+          onClick={() => { setEditing(true); setView('content'); }}>{version.status === 'invalid' || version.status === 'failed' ? '修改为有效版本…' : '修改…'}</Button>}
+      </>}
+    </div>
+    {effective && <div className="art-foot-group is-export">
       <Button icon={Copy} disabled={busy} onClick={() => void commands.copy(version.versionId, 'markdown')}>复制 Markdown</Button>
       <Button icon={Copy} disabled={busy} onClick={() => void commands.copy(version.versionId, 'json')}>复制 JSON</Button>
-      {artifact.kind === 'code' && commands.codeExport && <Button variant="danger" icon={FolderInput} disabled={busy || !writable || shown?.content?.kind !== 'code'}
+      {artifact.kind === 'code' && commands.codeExport && <Button className="art-write-btn" variant="danger" icon={FolderInput} disabled={busy || !writable || shown?.content?.kind !== 'code'}
         onClick={() => setExporting(true)}>写入文件夹…</Button>}
-      {artifact.kind !== 'code' && <span className="art-save">
-        <Button icon={Download} disabled={busy} aria-expanded={saveMenu} onClick={() => setSaveMenu(value => !value)}>另存为…</Button>
+      {artifact.kind !== 'code' && <span className="art-save" ref={saveWrapRef}>
+        <Button ref={saveBtnRef} icon={Download} disabled={busy} aria-expanded={saveMenu} onClick={() => setSaveMenu(value => !value)}>另存为…</Button>
         {saveMenu && <span className="art-save-menu" role="group" aria-label="另存为">
           <Button size="sm" onClick={() => { setSaveMenu(false); void commands.save(version.versionId, 'markdown'); }}>Markdown 文件（.md）</Button>
           <Button size="sm" onClick={() => { setSaveMenu(false); void commands.save(version.versionId, 'json'); }}>JSON 文件（.json）</Button></span>}
       </span>}
-    </>}
+    </div>}
   </>;
 
-  return <><Modal title={`${label} · 第 ${version.number} 版`} onClose={onClose} className="artifact-reader" footer={footer}
-    below={<div className="art-head">
-      <label className="art-version"><span className="sr-only">版本</span>
-        <select className="select" aria-label="版本" value={version.versionId} onChange={event => choose(event.target.value)}>
-          {[...artifact.versions].reverse().map(item => <option key={item.versionId} value={item.versionId}>
-            第 {item.number} 版 · {originLabels[item.origin]} · {artifactStatusLabels[item.status]}{item.affectedNumbers.length ? ' · 受影响' : ''}</option>)}
-        </select></label>
-      <StatusPill version={version} />
-      {version.firstNumber !== undefined && <span className="small muted">依据第 {version.firstNumber}–{version.lastNumber} 条发言</span>}
-    </div>}>
+  const headMeta = <div className="art-head">
+    <label className="art-version"><span className="sr-only">版本</span>
+      <select className="select" aria-label="版本" value={version.versionId} onChange={event => choose(event.target.value)}>
+        {[...artifact.versions].reverse().map(item => <option key={item.versionId} value={item.versionId}>
+          第 {item.number} 版 · {originLabels[item.origin]} · {artifactStatusLabels[item.status]}{item.affectedNumbers.length ? ' · 受影响' : ''}</option>)}
+      </select></label>
+    <StatusPill version={version} />
+    {version.firstNumber !== undefined && <span className="small muted">依据第 {version.firstNumber}–{version.lastNumber} 条发言</span>}
+    {presentation === 'modal' && onToggleExpand && (
+      <Button ref={expandBtnRef} size="sm" variant="quiet" icon={Minimize2} className="art-back-split" onClick={handleToggleExpand}>
+        回到分栏
+      </Button>
+    )}
+  </div>;
+
+  const bodyContent = <>
     <p className={cx('art-status-text', version.status === 'invalid' || version.status === 'failed' ? 'is-bad' : undefined)} role="status">{statusText(version, label, snapshot.usage?.find(item => item.requestId === version.request?.requestId))}</p>
     {version.affectedNumbers.length > 0 && version.status !== 'generating' && <Note icon={AlertTriangle}
       action={<Button size="sm" disabled={busy} onClick={onRegenerate}>重新生成</Button>}>
@@ -195,8 +264,37 @@ export function ArtifactReader({ snapshot, artifact, commands, host, initialVers
             </>}
         </div>
       </>}
-  </Modal>
-  {exporting && shown?.content?.kind === 'code' && commands.codeExport && <CodeExportDialog api={commands.codeExport} runId={snapshot.runId} versionId={version.versionId}
-    versionNumber={version.number} files={shown.content.data.files} affected={version.affectedNumbers.length > 0} onClose={() => setExporting(false)} />}
+  </>;
+
+  return <>
+    {presentation === 'pane' ? (
+      <aside className="artifact-reader artifact-pane" aria-label={title} onKeyDown={handlePaneKeyDown}>
+        <header className="art-pane-head">
+          <div className="art-pane-title-row">
+            <h2>{title}</h2>
+            <div className="art-pane-actions">
+              {onToggleExpand && (
+                <IconButton
+                  ref={expandBtnRef}
+                  label={expanded ? '回到分栏' : '放大查看'}
+                  icon={expanded ? Minimize2 : Maximize2}
+                  onClick={handleToggleExpand}
+                />
+              )}
+              <IconButton label="关闭" icon={X} onClick={onClose} />
+            </div>
+          </div>
+          {headMeta}
+        </header>
+        <div className="art-pane-body">{bodyContent}</div>
+        {footer && <footer className="art-pane-foot">{footer}</footer>}
+      </aside>
+    ) : (
+      <Modal title={title} onClose={onClose} className="artifact-reader" footer={footer} below={headMeta}>
+        {bodyContent}
+      </Modal>
+    )}
+    {exporting && shown?.content?.kind === 'code' && commands.codeExport && <CodeExportDialog api={commands.codeExport} runId={snapshot.runId} versionId={version.versionId}
+      versionNumber={version.number} files={shown.content.data.files} affected={version.affectedNumbers.length > 0} onClose={() => setExporting(false)} />}
   </>;
 }

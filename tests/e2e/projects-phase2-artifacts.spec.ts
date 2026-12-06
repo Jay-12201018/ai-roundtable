@@ -52,10 +52,10 @@ test('项目成果展示与带入：默认不勾选，勾选后逐行作为参�
   await projectArtifacts.scrollIntoViewIfNeeded();
   await capture(running, 'project-artifacts-list');
   await projectArtifacts.getByRole('button', { name: '校园跑腿会议纪要' }).click();
-  await expect(page.locator('dialog.artifact-reader')).toBeVisible();
-  await expect(page.locator('dialog.artifact-reader')).toContainText('确定先做小范围试点。');
+  await expect(page.locator('.artifact-reader')).toBeVisible();
+  await expect(page.locator('.artifact-reader')).toContainText('确定先做小范围试点。');
   await capture(running, 'project-artifact-reader');
-  await page.locator('dialog.artifact-reader').getByRole('button', { name: '关闭' }).click();
+  await page.locator('.artifact-reader').getByRole('button', { name: '关闭' }).click();
 
   await page.getByRole('button', { name: '成果项目', exact: true }).click();
   await page.locator('.room-page .page-head').getByRole('button', { name: '新讨论' }).click();

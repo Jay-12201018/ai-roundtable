@@ -190,7 +190,7 @@ export async function openArtifacts(page: Page) {
 /** Generates one artifact from the panel with one click (D140); the row order is PRD, minutes, actions, code. */
 export async function generateArtifact(page: Page, row: 0 | 1 | 2 | 3) {
   await page.locator('.artifact').nth(row).getByRole('button', { name: '生成', exact: true }).click();
-  return page.locator('dialog.artifact-reader');
+  return page.locator('.artifact-reader');
 }
 
 /** Opens a new discussion in a sidebar room and writes the goal with the IME. Does not start it. */
