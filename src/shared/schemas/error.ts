@@ -37,7 +37,9 @@ const errorFieldSchema = z.enum(['arguments', 'roomId', 'runId', 'turnId', 'mess
   // R15 code export.
   'rootId', 'previewId', 'files',
   // D147 images.
-  'attachmentIds', 'bytes']);
+  'attachmentIds', 'bytes',
+  // D180 discussion title.
+  'title']);
 export type ErrorField = z.infer<typeof errorFieldSchema>;
 
 /** What the service said went wrong: its HTTP status and its own error code, when that looks like one. Never its words. */

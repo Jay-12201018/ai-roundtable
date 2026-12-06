@@ -179,8 +179,8 @@ async function probe() {
       && [...Object.values(api.summary), ...Object.values(api.usage)].every(value => typeof value === 'function'), 'Unexpected summary/usage API');
     check(JSON.stringify(Object.keys(api.room).sort()) === JSON.stringify(['createDemo', 'getMessages']), 'Unexpected room API');
     // R11 added previewWorkflow (a bounded preview that neither reads a Key nor sends a request).
-    // Discussion continuity added previewContinuation and continueDiscussion (D111).
-    const expected = ['continueDiscussion', 'continueMessage', 'getSnapshot', 'onEvent', 'pause', 'previewContinuation', 'previewWorkflow', 'recoverInterruptedRun', 'resumeRun', 'retryTurn', 'start', 'step', 'stop', 'subscribe'];
+    // Discussion continuity added previewContinuation and continueDiscussion (D111); D180 added rename.
+    const expected = ['continueDiscussion', 'continueMessage', 'getSnapshot', 'onEvent', 'pause', 'previewContinuation', 'previewWorkflow', 'recoverInterruptedRun', 'rename', 'resumeRun', 'retryTurn', 'start', 'step', 'stop', 'subscribe'];
     check(JSON.stringify(Object.keys(api.run).sort()) === JSON.stringify(expected), 'Unexpected run API');
     const configurationKeys = {
       rooms: ['archiveAgent','archiveRoom','createAgent','createRoom','createStandalone','deleteAgent','deleteRoom','getAgentConfiguration','getLineup','getRoomConfiguration','listAgentConfigurations','listRoomMessages','listRoomRuns','listRooms','listStandalone','reorderAgents','updateAgent','updateRoom'],

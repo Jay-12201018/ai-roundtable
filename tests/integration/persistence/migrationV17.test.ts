@@ -78,6 +78,8 @@ describe('migration 17 (D167): rooms become projects', () => {
   it('upgrades version 16 with a verified backup; every room, member, discussion and message is as it was', async () => {
     const path = historical();
     const before = new Sqlite(path, { readonly: true });
+    const columnsOf = (table: string) => (before.pragma(`table_info(${table})`) as Array<{ name: string }>).map(column => column.name).join(',');
+    const tableColumns = Object.fromEntries(tables.map(table => [table, columnsOf(table)]));
     const kept = Object.fromEntries(tables.map(table => [table, rows(before, table)]));
     const counts = Object.fromEntries(tables.map(table => [table, before.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get()]));
     before.close();
@@ -108,10 +110,12 @@ describe('migration 17 (D167): rooms become projects', () => {
 
     const raw = new Sqlite(path);
     try {
-      expect(validateDatabase(raw).schemaVersion).toBe(19);
+      expect(validateDatabase(raw).schemaVersion).toBe(20);
       expect(raw.prepare('SELECT version FROM schema_backups').pluck().all()).toEqual([16]);
-      // Row for row: nothing but the lineup was added, and nothing that was there changed.
-      for (const table of ['workflow_runs', 'turns', 'messages', 'run_events']) expect(rows(raw, table)).toBe(kept[table]);
+      // Row for row: nothing but the lineup was added, and nothing that was there changed (only additive NULL columns in later migrations).
+      for (const table of ['workflow_runs', 'turns', 'messages', 'run_events']) expect(JSON.stringify(raw.prepare(`SELECT ${tableColumns[table]} FROM ${table} ORDER BY rowid`).all())).toBe(kept[table]);
+      expect(raw.prepare('SELECT title FROM workflow_runs').pluck().all().every(value => value === null)).toBe(true);
+      expect(raw.prepare('SELECT reasoning_text FROM messages').pluck().all().every(value => value === null)).toBe(true);
       const old = "id NOT LIKE 'roundtable-lineup%'";
       expect(JSON.stringify(raw.prepare(`SELECT id,name,objective,created_at,updated_at,archived_at FROM rooms WHERE ${old} ORDER BY rowid`).all())).toBe(kept.rooms);
       expect(JSON.stringify(raw.prepare(`SELECT id,room_id,display_name,role_template_id,provider_id,model_id,system_prompt,enabled,display_order,created_at,updated_at,archived_at,configuration_version FROM agents WHERE ${old} ORDER BY rowid`).all())).toBe(kept.agents);
@@ -138,7 +142,7 @@ describe('migration 17 (D167): rooms become projects', () => {
     expect(() => raw.prepare('UPDATE rooms SET brief=? WHERE id=?').run('长'.repeat(4001), 'p')).toThrow();
     // A 独立讨论 may become a project later (the second phase can offer that); the lineup never changes.
     raw.prepare("UPDATE rooms SET kind='project' WHERE id='s'").run();
-    expect(validateDatabase(raw).schemaVersion).toBe(19);
+    expect(validateDatabase(raw).schemaVersion).toBe(20);
     db.close();
   });
 

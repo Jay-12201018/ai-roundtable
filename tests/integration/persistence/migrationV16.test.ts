@@ -61,9 +61,10 @@ describe('migration 16 (D149)', () => {
   it.each([13, 14, 15])('upgrades v%i with a verified backup; what was there reads as it did', async version => {
     const path = historical(version);
     const before = new Sqlite(path, { readonly: true });
-    const rows = (raw: Sqlite.Database, table: string) => JSON.stringify(raw.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all());
+    const rows = (raw: Sqlite.Database, table: string, columns = '*') => JSON.stringify(raw.prepare(`SELECT ${columns} FROM ${table} ORDER BY rowid`).all());
+    const messageColumns = (before.pragma('table_info(messages)') as Array<{ name: string }>).map(column => column.name).join(',');
     const kept = version >= 14 ? rows(before, 'request_usage') : undefined;
-    const messages = rows(before, 'messages'); const turns = rows(before, 'turns'); before.close();
+    const messages = rows(before, 'messages', messageColumns); const turns = rows(before, 'turns'); before.close();
     const db = new Database(path); await db.initialize();
     const service = new RunService(db, new MockProvider());
     const old = db.getRun('run')!;
@@ -78,9 +79,10 @@ describe('migration 16 (D149)', () => {
     db.close();
     const raw = new Sqlite(path);
     try {
-      expect(validateDatabase(raw).schemaVersion).toBe(19);
+      expect(validateDatabase(raw).schemaVersion).toBe(20);
       expect(raw.prepare('SELECT version FROM schema_backups').pluck().all()).toEqual([version]);
-      expect(rows(raw, 'messages')).toBe(messages); expect(rows(raw, 'turns')).toBe(turns);
+      expect(rows(raw, 'messages', messageColumns)).toBe(messages); expect(rows(raw, 'turns')).toBe(turns);
+      expect(raw.prepare('SELECT reasoning_text FROM messages').pluck().all().every(value => value === null)).toBe(true);
       if (kept) expect(rows(raw, 'request_usage')).toBe(kept);
       // The rebuilt table keeps every rule it had.
       if (version >= 14) {

@@ -545,3 +545,14 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `groupChat.ts` & Main 调度/上下文（任务 5A） | 开放观点提问默认全员入列（`asksOpenView` / `firstBatch` / `ruleSpeakers`），保留带独立模块 `brief` 的最多 2 位 `claim/long` 分工，识别主持人 `@指定拍板`（`isDecisionRequest` → `propose_merge`）；`RunService.planNextBatch` 对复杂任务强制保底 `challenge` 交叉质疑，并在 `groupChatView` 投影 `mode / topic / steps`；`context/types.ts` 与 `transcript.ts` 注入 `priorSpeakers` 反锚定连贯协议、深度 `challenge` 审计指令与最终拍板指令 | 内部逻辑与提示词升级；主持人权限边界不变，模型输出仍无调度权 |
 | Renderer 输入区与时间线（任务 5B） | `Composer.tsx`（`ChatStatus`）：多人表态收尾（`spoke.length >= 2` 且 `mode !== 'decision'`）时原地展示「指定最终拍板」成员胶囊（点击填入 `@成员` 拍板指令并聚焦输入框，不自动触发付费请求），未发言成员 `@名字` 同步可点击；`timeline/`：当 `round.mode === 'task'` 且含多步协作时渲染轻量双主题「协作分工 · 阶段脉搏卡片」 | 纯状态投影与可信 UI 预填，发送仍走既有 `host.command (interject)` |
 
+## 前沿工作台升级 · 讨论标题、⌘K 与可折叠思考过程（2026-12-06，总控冻结 migration 20 与契约）
+
+决策见 D180–D181。由总控一次性冻结只增列 `migration 20` 与 `run.rename` 契约，供 `[任务 6C]`（标题提炼、原地重命名与 `⌘K` 全局检索）与 `[任务 6D]`（可折叠思考过程流式展示）依次消费。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Database / migration 20 | 只增两列（零表重建）：`ALTER TABLE workflow_runs ADD COLUMN title TEXT CHECK(title IS NULL OR (length(trim(title)) > 0 AND length(title) <= 80))`、`ALTER TABLE messages ADD COLUMN reasoning_text TEXT`；`validateDatabase` 增加 `v20` 列与 `title` 长度校验；`Database` 增加 `updateRunTitle(id, title, { onlyIfUnset? })` 与 `updateMessageReasoning(id, reasoning)` | migration 1–19 原文不变；历史记录默认 `NULL`，完全向后兼容 |
+| Shared `schemas/run.ts`、`configuration.ts`、`persistence.ts`、`error.ts` | 新增 `RUN_TITLE_MAX_CHARS = 60`、`renameRunInputSchema`、`renameRunResultSchema`；`RunSnapshot`、`RunSummary`、`StoredRun` 增加可选 `title`；`MessageSnapshot` 增加可选 `reasoning`；`RunEvent` 增加 run 级事件 `run_title_updated { title }`；`ErrorField` 增加 `'title'` | 纯追加可选字段/事件；旧快照与历史测试 100% 兼容 |
+| IPC / Preload | 新增受限通道 `run.rename`（校验 `runId` 一致并计入关窗前待完成写入）；`RunApiContract.rename?` 可选以便既有夹具编译，Preload 始终暴露 `window.roundtable.run.rename` | 新增 1 个 typed 方法，无通用 invoke/send |
+| Context 边界 | `wirePublicContext` 在组装 `buildPublicContext` 输入前显式剥离 `MessageRecord.reasoning`，确保思考过程永不进入发给模型的公共上下文 | 强安全/隐私隔离不变量 |
+

@@ -3,7 +3,7 @@ import { workflowPreviewInputSchema, workflowPreviewSchema } from '../schemas/wo
 import { createDemoInputSchema, createDemoResultSchema, roomMessagesSchema } from '../schemas/app';
 import { idSchema, PROTOCOL_VERSION } from '../schemas/common';
 import { apiErrorSchema } from '../schemas/error';
-import { continueMessageInputSchema, recoveryInputSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
+import { continueMessageInputSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
 import { ContractError } from './errors';
 import { roomManagementContracts, providerSettingsContracts } from './configuration';
 import { compareRunPositions } from '../schemas/configuration';
@@ -31,6 +31,7 @@ export const ipcContracts = {
   'run.subscribe': { input: runCursorSchema, output: runSubscriptionSchema },
   'run.previewWorkflow': { input: workflowPreviewInputSchema, output: workflowPreviewSchema },
   'run.start': { input: startRunInputSchema, output: runSnapshotSchema },
+  'run.rename': { input: renameRunInputSchema, output: renameRunResultSchema },
   'run.pause': { input: idSchema, output: z.undefined() },
   'run.stop': { input: idSchema, output: z.undefined() },
   'run.step': { input: idSchema, output: z.undefined() },
@@ -140,7 +141,7 @@ export function parseIpcOutput<C extends IpcChannel>(channel: C, input: IpcInput
     const request = input as IpcInput<'run.continueDiscussion'>;
     matches = result.runId === request.runId && (request.agentId === undefined || result.agentIds.length === 1 && result.agentIds[0] === request.agentId);
   }
-  if (channel === 'run.previewContinuation' || channel === 'summary.preview' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke') {
+  if (channel === 'run.rename' || channel === 'run.previewContinuation' || channel === 'summary.preview' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke') {
     matches = (data as { runId: string }).runId === (input as { runId: string }).runId;
   }
   if (channel.startsWith('artifact.')) {

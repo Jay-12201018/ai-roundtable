@@ -31,6 +31,9 @@ export const interruptedRunDecisionSchema = z.enum(['inspect', 'resume', 'retry'
 export const runCursorSchema = z.object({ runId: idSchema, cursor: sequenceSchema }).strict();
 export const retryTurnInputSchema = z.object({ runId: idSchema, turnId: idSchema }).strict();
 export const continueMessageInputSchema = z.object({ runId: idSchema, messageId: idSchema }).strict();
+export const RUN_TITLE_MAX_CHARS = 60;
+export const renameRunInputSchema = z.object({ runId: idSchema, title: z.string().trim().min(1).max(RUN_TITLE_MAX_CHARS) }).strict();
+export const renameRunResultSchema = z.object({ runId: idSchema, title: z.string().trim().min(1).max(RUN_TITLE_MAX_CHARS) }).strict();
 export const recoveryInputSchema = z.object({ runId: idSchema, decision: interruptedRunDecisionSchema }).strict();
 
 export const turnSnapshotSchema = z.object({
@@ -45,9 +48,13 @@ export const messageSnapshotSchema = z.object({
   id: idSchema, senderName: z.string().trim().min(1), content: z.string(), status: z.enum(messageStatusValues),
   /** D147: what the host attached. Agents never have any. */
   attachments: imageAttachmentsSchema.optional(),
+  /** D181: provider-returned reasoning text persisted for collapsible display; never sent in public context. */
+  reasoning: z.string().optional(),
 }).strict();
 export const runSnapshotSchema = z.object({
   runId: idSchema, roomId: idSchema, status: z.enum(runStatusValues), sequence: sequenceSchema,
+  /** D180: optional concise discussion title (auto-distilled or host-renamed). */
+  title: z.string().trim().min(1).max(80).optional(),
   workflowSnapshot: workflowSnapshotSchema, currentTurnId: idSchema.optional(), activeAgentId: idSchema.optional(),
   turns: z.array(turnSnapshotSchema), messages: z.array(messageSnapshotSchema),
   /** D147: the images attached to the goal. */
@@ -136,6 +143,8 @@ export const runEventSchema = z.discriminatedUnion('type', [
     status: z.enum(['generating', 'completed', 'failed', 'aborted', 'adopted', 'edited', 'exported']) }).strict() }).strict(),
   // D149: the group chat's queue changed; the event only tells the page to read again.
   z.object({ ...base, ...runIdentity, type: z.literal('group_chat_updated'), payload: z.object({ roundId: idSchema, state: z.enum(groupChatRoundStateValues) }).strict() }).strict(),
+  // D180: the discussion's display title changed (auto-distilled or host-renamed).
+  z.object({ ...base, ...runIdentity, type: z.literal('run_title_updated'), payload: z.object({ title: z.string().trim().min(1).max(80) }).strict() }).strict(),
   z.object({ ...base, ...runIdentity, type: z.literal('snapshot_required'), payload: z.object({ reason: z.enum(['invalid_event', 'incompatible_version', 'sequence_gap']) }).strict() }).strict(),
 ]).superRefine((event, ctx) => {
   if ('turnId' in event.payload && event.payload.turnId !== event.turnId
@@ -154,7 +163,7 @@ export const runSubscriptionSchema = z.object({
       || index > 0 && event.sequence !== events[index - 1].sequence + 1)
     || subscription.events.some((event) => {
       if (event.type === 'run_state_changed' || event.type === 'snapshot_required' || event.type === 'host_updated'
-        || event.type === 'budget_updated' || event.type === 'summary_updated' || event.type === 'summary_delta' || event.type === 'artifact_updated' || event.type === 'group_chat_updated') return false;
+        || event.type === 'budget_updated' || event.type === 'summary_updated' || event.type === 'summary_delta' || event.type === 'artifact_updated' || event.type === 'group_chat_updated' || event.type === 'run_title_updated') return false;
       const turn = subscription.snapshot.turns.find((turn) => turn.turnId === event.turnId);
       const attempt = subscription.snapshot.attempts?.find(a=>a.requestId===event.requestId);
       return !turn || (attempt ? attempt.turnId!==turn.turnId || attempt.runId!==event.runId : turn.requestId!==event.requestId)

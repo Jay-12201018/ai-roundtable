@@ -365,6 +365,12 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
       }
       assertNoRows(db, "SELECT 1 FROM memory_organizer_requests WHERE status NOT IN ('generating','completed','invalid','failed','aborted','interrupted') OR NOT json_valid(input_snapshot) LIMIT 1", 'Invalid memory organizer request');
     }
+    if (version >= 20) {
+      const runCols = (db.prepare('PRAGMA table_info(workflow_runs)').all() as Array<{ name: string }>).map(col => col.name);
+      const msgCols = (db.prepare('PRAGMA table_info(messages)').all() as Array<{ name: string }>).map(col => col.name);
+      if (!runCols.includes('title') || !msgCols.includes('reasoning_text')) throw new Error('Recovery v20 schema is incomplete');
+      assertNoRows(db, "SELECT 1 FROM workflow_runs WHERE title IS NOT NULL AND (length(trim(title)) = 0 OR length(title) > 80) LIMIT 1", 'Invalid run title');
+    }
     hash.update(JSON.stringify(schema));
     for (const table of tables) {
       hash.update(JSON.stringify(table));

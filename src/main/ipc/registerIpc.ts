@@ -73,6 +73,7 @@ export function registerIpc(window: BrowserWindow, services: { run: RunService; 
     'run.subscribe': ({ runId, cursor }) => service.subscribe(runId, cursor),
     'run.previewWorkflow': (input) => service.previewWorkflow(input),
     'run.start': (input) => service.start(input),
+    'run.rename': (input) => service.renameRun(input),
     'run.pause': (runId) => service.pause(runId),
     'run.stop': (runId) => service.stop(runId),
     'run.step': (runId) => service.step(runId),
@@ -158,7 +159,7 @@ export function registerIpc(window: BrowserWindow, services: { run: RunService; 
         ensureSender(event);
         return response;
       })();
-      if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion'
+      if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion' || channel === 'run.rename'
         || channel === 'usage.exportCsv' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke'
         || channel === 'artifact.generate' || channel === 'artifact.edit' || channel === 'artifact.export' || channel === 'codeExport.write' || channel === 'attachment.addImage'
         || channel.startsWith('memory.')) {

@@ -2,11 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setImmediate as drainReadyCallbacks } from 'node:timers/promises';
 import type { RunEvent, RunSnapshot, RunSubscription, RunStatus, TurnStatus } from '../../shared/types/run';
 import { assertRunCommand, canRetryTurn, transitionRun, transitionTurn } from '../orchestrator/stateMachine';
-import type { StartRunInput } from '../../shared/contracts/run';
+import type { RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
 import type { InterruptedRunDecision } from '../../shared/types/run';
 import { ContractError, toPublicError } from '../../shared/contracts/errors';
 import { failedBeforeWriting, publicError, type ErrorCode } from '../../shared/schemas/error';
-import { DEFAULT_OUTPUT_TOKEN_LIMIT, interruptedRunDecisionSchema, runEventSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../../shared/schemas/run';
+import { DEFAULT_OUTPUT_TOKEN_LIMIT, interruptedRunDecisionSchema, renameRunInputSchema, renameRunResultSchema, runEventSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../../shared/schemas/run';
 import { compileWorkflow, nextWorkflowStep, readWorkflowSnapshot } from '../workflow';
 import type { WorkflowConfig, WorkflowSnapshot, WorkflowStep } from '../workflow';
 import { DEFAULT_RUN_DURATION_MS, workflowPreviewInputSchema } from '../../shared/schemas/workflow';
@@ -235,15 +235,32 @@ export class RunService {
     return this.snapshotFrom(this.database.readRunSnapshot(runId));
   }
 
+  /** D180: host renames a discussion title in place; rejected on archived rooms or unknown runs. */
+  renameRun(input: RenameRunInput): RenameRunResult {
+    const parsed = renameRunInputSchema.safeParse(input);
+    if (!parsed.success) throw new ContractError('invalid_input', parsed.error.issues[0]?.path[0] === 'title' ? 'title' : 'runId');
+    const { runId, title } = parsed.data;
+    return this.database.transaction(() => {
+      const run = this.database.getRun(runId);
+      if (!run) throw new ContractError('not_found');
+      const room = this.database.getRoomConfiguration(run.roomId);
+      if (room?.archivedAt) throw new ContractError('invalid_state');
+      this.database.updateRunTitle(runId, title);
+      this.appendEvent(runId, 'run_title_updated', { title });
+      return renameRunResultSchema.parse({ runId, title });
+    });
+  }
+
   private snapshotFrom(data: ReturnType<Database['readRunSnapshot']>): RunSnapshot {
       const {run,turns,messages,attempts,sequence} = data;
-      const {id,roomId,status,workflowSnapshot,lastError,...execution} = run;
+      const {id,roomId,status,workflowSnapshot,lastError,title,...execution} = run;
       const versions = this.versionView(data);
       const lastFailure = turns.some(turn => turn.status === 'failed') ? this.database.latestTurnFailure(run.id) : undefined;
       const durationStop = this.durationStop(data);
       return runSnapshotSchema.parse({
         ...(lastFailure ? { lastFailure } : {}),
         ...(durationStop ? { durationStop } : {}),
+        ...(title ? { title } : {}),
         runId: run.id,
         roomId: run.roomId,
         status: run.status,
@@ -260,7 +277,7 @@ export class RunService {
           return {turnId:turn.id,runId:turn.runId,agentId:turn.agentId,turnIndex:turn.turnIndex,status:turn.status,requestId:attempt?.requestId??turn.requestId,messageId:message?.id,outputText:message?.content??turn.partialContent,
             ...(turn.overrideActionId?{overrideActionId:turn.overrideActionId}:{})};
         }),
-        messages: messages.map((message) => ({ id: message.id, senderName: message.senderName, content: message.content, status: message.status ?? 'completed', ...(message.attachments ? { attachments: message.attachments } : {}) })),
+        messages: messages.map((message) => ({ id: message.id, senderName: message.senderName, content: message.content, status: message.status ?? 'completed', ...(message.attachments ? { attachments: message.attachments } : {}), ...(message.reasoning ? { reasoning: message.reasoning } : {}) })),
         ...(data.taskAttachments ? { taskAttachments: data.taskAttachments } : {}),
         updatedAt: run.updatedAt,startedAt:run.startedAt??undefined,execution,
         attempts:attempts.map(({inputSnapshot,providerRequestId,...safe})=>safe),

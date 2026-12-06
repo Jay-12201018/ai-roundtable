@@ -50,7 +50,7 @@ describe('migration 19 memory organizer audit', () => {
     const db = new Database(path); await db.initialize();
     try {
       const raw = (db as unknown as { db: { prepare(sql: string): { get(): unknown; all(): unknown[] } } }).db;
-      expect(raw.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 19 });
+      expect(raw.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 20 });
       expect(raw.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='memory_organizer_requests'").get()).toEqual({ name: 'memory_organizer_requests' });
       expect(raw.prepare('SELECT request_id,kind,state,input_tokens,output_tokens FROM request_usage').all()).toEqual([{ request_id: 'request', kind: 'turn', state: 'reported', input_tokens: 10, output_tokens: 2 }]);
     } finally { db.close(); rmSync(directory, { recursive: true, force: true }); }

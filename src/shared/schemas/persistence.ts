@@ -19,6 +19,8 @@ export const executionMetadataSchema = z.object({
 // Main-only evidence: legacy JSON/errors are preserved; the public snapshot validates its safe projection separately.
 export const storedRunSchema = executionMetadataSchema.extend({
   id:idSchema,roomId:idSchema,status:z.enum(runStatusValues),workflowSnapshot:z.record(z.string(),z.json()),lastError:z.string().nullable(),
+  /** D180: optional display title (auto-distilled or host-renamed). */
+  title: z.string().trim().min(1).max(80).nullable().optional(),
 }).strict();
 const attemptRecordObject = z.object({
   requestId: idSchema, runId: idSchema, turnId: idSchema, messageId: idSchema, attemptIndex: sequenceSchema,

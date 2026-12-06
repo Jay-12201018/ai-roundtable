@@ -6,12 +6,16 @@ import type {
 } from '../types/run';
 
 export type StartRunInput = import('zod').infer<typeof import('../schemas/run').startRunInputSchema>;
+export type RenameRunInput = import('zod').infer<typeof import('../schemas/run').renameRunInputSchema>;
+export type RenameRunResult = import('zod').infer<typeof import('../schemas/run').renameRunResultSchema>;
 
 export interface RunApiContract {
   previewWorkflow(input: import('../schemas/workflow').WorkflowPreviewInput): Promise<import('../schemas/workflow').WorkflowPreview>;
   getSnapshot(runId: string): Promise<RunSnapshot>;
   subscribe(runId: string, cursor: number): Promise<RunSubscription>;
   start(input: StartRunInput): Promise<RunSnapshot>;
+  /** D180: host renames a discussion title in place. Optional on contract for test fixtures; Preload always provides it. */
+  rename?(input: RenameRunInput): Promise<RenameRunResult>;
   pause(runId: string): Promise<void>;
   stop(runId: string): Promise<void>;
   step(runId: string): Promise<void>;

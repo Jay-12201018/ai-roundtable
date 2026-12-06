@@ -78,7 +78,7 @@ describe('migration 18: memory and project artifact references', () => {
     await database.initialize();
     const raw = new Sqlite(path, { readonly: true });
     try {
-      expect(validateDatabase(raw).schemaVersion).toBe(19);
+      expect(validateDatabase(raw).schemaVersion).toBe(20);
       expect(raw.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('memory_settings','project_memory_settings','memories','discussion_artifact_refs') ORDER BY name").pluck().all())
         .toEqual(['discussion_artifact_refs', 'memories', 'memory_settings', 'project_memory_settings']);
       expect(raw.prepare('SELECT id,enabled FROM memory_settings').all()).toEqual([{ id: 1, enabled: 1 }]);
@@ -143,7 +143,7 @@ describe('migration 18: memory and project artifact references', () => {
       expect(() => raw.prepare(`INSERT INTO memories(id,scope,project_room_id,content,source_type,source_room_id,source_run_id,source_message_id,created_at,updated_at)
         VALUES(?,?,?,?,?,?,?,?,?,?)`).run('bad-manual', 'global', null, '手动记忆不能带伪来源', 'manual', 'project-a', null, 'project-message', timestamp, timestamp)).toThrow();
       expect(() => raw.prepare('INSERT INTO project_memory_settings(project_room_id,use_global_memory,updated_at) VALUES(?,?,?)').run('standalone-a', 0, timestamp)).toThrow();
-      expect(validateDatabase(raw).schemaVersion).toBe(19);
+      expect(validateDatabase(raw).schemaVersion).toBe(20);
 
       const projectVersion = seedValidArtifact(raw, 'project', 'project-run', 'project-a', timestamp);
       const standaloneVersion = seedValidArtifact(raw, 'standalone', 'standalone-run', 'standalone-a', timestamp);

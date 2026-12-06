@@ -21,6 +21,7 @@ import { migration16 } from './migrations/v16';
 import { migration17 } from './migrations/v17';
 import { migration18 } from './migrations/v18';
 import { migration19 } from './migrations/v19';
+import { migration20 } from './migrations/v20';
 import type { GroupChatClassification, GroupChatIntent, GroupChatLength, GroupChatRoundState, GroupChatScheduleStatus, GroupChatSpeakerSource, GroupChatSpeakerState } from '../../shared/schemas/groupChat';
 import { attachmentIdsSchema, imageAttachmentSchema, type ImageAttachment } from '../../shared/schemas/attachment';
 import { requestUsageSchema, type RequestUsage, type UsageKind } from '../../shared/schemas/usage';
@@ -70,6 +71,8 @@ export type MessageRecord = {
   turnId?: string;
   /** D147: what the host attached; absent when nothing was. */
   attachments?: ImageAttachment[];
+  /** D181: provider-returned reasoning text persisted for collapsible UI display; never sent in public context. */
+  reasoning?: string;
 };
 
 export type TurnRecord = {
@@ -133,7 +136,7 @@ export type PersistedRunEvent = RunEventRecord & { sequence: number; timestamp: 
 
 type RawRoom = RoomRecord & { created_at: string; updated_at: string };
 type RawRun = { id: string; room_id: string; status: string; workflow_snapshot: string; created_at: string; updated_at: string };
-type RawMessage = { id: string; room_id: string; run_id: string; turn_id: string | null; sender_type: string; sender_name: string; content: string; status: string; created_at: string; updated_at: string };
+type RawMessage = { id: string; room_id: string; run_id: string; turn_id: string | null; sender_type: string; sender_name: string; content: string; reasoning_text?: string | null; status: string; created_at: string; updated_at: string };
 type RawGroupChatSpeaker = { round_id: string; position: number; agent_id: string; intent: GroupChatIntent; length: GroupChatLength; source: GroupChatSpeakerSource; assignment: string | null; state: GroupChatSpeakerState; turn_id: string | null };
 const groupChatSpeakerFromRow = (row: RawGroupChatSpeaker): GroupChatSpeaker => ({ roundId: row.round_id, position: row.position, agentId: row.agent_id, intent: row.intent, length: row.length, source: row.source,
   ...(row.assignment === null ? {} : { assignment: row.assignment }), state: row.state, ...(row.turn_id === null ? {} : { turnId: row.turn_id }) });
@@ -261,6 +264,7 @@ const migrations = [
   migration17,
   migration18,
   migration19,
+  migration20,
 ];
 
 export type ModelDiscovery = { modelIds: string[]; outcome: 'listed' | 'unsupported' | 'authentication_failed' | 'failed'; checkedAt: string; listedAt: string | null };
@@ -975,11 +979,27 @@ export class Database {
 
   getRun(id: string): RunRecord | undefined {
     this.assertInitialized();
-    const row = this.db.prepare(`SELECT id,room_id AS roomId,status,workflow_snapshot AS workflowSnapshot,task,members_snapshot AS membersSnapshot,next_turn_index AS nextTurnIndex,
+    const row = this.db.prepare(`SELECT id,room_id AS roomId,status,workflow_snapshot AS workflowSnapshot,task,title,members_snapshot AS membersSnapshot,next_turn_index AS nextTurnIndex,
       elapsed_execution_ms AS elapsedExecutionMs,mode,max_turns AS maxTurns,max_duration_ms AS maxDurationMs,output_token_limit AS outputTokenLimit,
-      current_turn_id AS currentTurnId,current_agent_id AS currentAgentId,started_at AS startedAt,finished_at AS finishedAt,created_at AS createdAt,updated_at AS updatedAt,last_error AS lastError FROM workflow_runs WHERE id=?`).get(id) as (Omit<RunRecord, 'workflowSnapshot' | 'membersSnapshot'> & { workflowSnapshot: string; membersSnapshot: string | null }) | undefined;
+      current_turn_id AS currentTurnId,current_agent_id AS currentAgentId,started_at AS startedAt,finished_at AS finishedAt,created_at AS createdAt,updated_at AS updatedAt,last_error AS lastError FROM workflow_runs WHERE id=?`).get(id) as (Omit<RunRecord, 'workflowSnapshot' | 'membersSnapshot'> & { workflowSnapshot: string; membersSnapshot: string | null; title: string | null }) | undefined;
     if (!row) return;
-    return storedRunSchema.parse({...row,workflowSnapshot:JSON.parse(row.workflowSnapshot),membersSnapshot:row.membersSnapshot===null?null:JSON.parse(row.membersSnapshot)});
+    const { title, ...rest } = row;
+    return storedRunSchema.parse({...rest,...(title?{title}:{}),workflowSnapshot:JSON.parse(row.workflowSnapshot),membersSnapshot:row.membersSnapshot===null?null:JSON.parse(row.membersSnapshot)});
+  }
+
+  /** D180: update a discussion's display title (auto-distilled when `onlyIfUnset` is true, or explicit host rename). */
+  updateRunTitle(id: string, title: string, options?: { onlyIfUnset?: boolean }): boolean {
+    this.assertInitialized();
+    idSchema.parse(id);
+    const cleaned = title.trim();
+    if (!cleaned || cleaned.length > 80) throw new ContractError('invalid_input', 'title');
+    return this.transaction(() => {
+      const sql = options?.onlyIfUnset
+        ? 'UPDATE workflow_runs SET title = ?, updated_at = ? WHERE id = ? AND title IS NULL'
+        : 'UPDATE workflow_runs SET title = ?, updated_at = ? WHERE id = ?';
+      const result = this.db.prepare(sql).run(cleaned, now(), id);
+      return result.changes > 0;
+    });
   }
 
   updateRunProgress(id: string, patch: { elapsedExecutionMs?: number; nextTurnIndex?: number }): void {
@@ -1362,12 +1382,18 @@ export class Database {
     this.db.prepare('UPDATE messages SET content = ?, status = ?, updated_at = ? WHERE id = ?').run(content, status, now(), id);
   }
 
+  /** D181: persist real provider reasoning text alongside a streaming/completed message. */
+  updateMessageReasoning(id: string, reasoning: string): void {
+    this.assertInitialized();
+    this.db.prepare('UPDATE messages SET reasoning_text = ?, updated_at = ? WHERE id = ?').run(reasoning || null, now(), id);
+  }
+
   getMessage(id: string): MessageRecord | undefined {
     this.assertInitialized();
-    const row = this.db.prepare('SELECT id, room_id, run_id, turn_id, sender_type, sender_name, content, status FROM messages WHERE id = ?').get(id) as RawMessage | undefined;
+    const row = this.db.prepare('SELECT id, room_id, run_id, turn_id, sender_type, sender_name, content, reasoning_text, status FROM messages WHERE id = ?').get(id) as RawMessage | undefined;
     if (!row) return undefined;
     const attachments = this.attachmentsOf('message_attachments', 'message_id', id);
-    return { id: row.id, roomId: row.room_id, runId: row.run_id, turnId: row.turn_id ?? undefined, senderType: row.sender_type, senderName: row.sender_name, content: row.content, status: row.status, ...(attachments.length ? { attachments } : {}) };
+    return { id: row.id, roomId: row.room_id, runId: row.run_id, turnId: row.turn_id ?? undefined, senderType: row.sender_type, senderName: row.sender_name, content: row.content, status: row.status, ...(attachments.length ? { attachments } : {}), ...(row.reasoning_text ? { reasoning: row.reasoning_text } : {}) };
   }
 
   listMessages(roomId: string): MessageRecord[] {
@@ -1613,15 +1639,15 @@ export class Database {
   listStandalone(input: { includeArchived?: boolean } = {}): StandaloneDiscussion[] {
     this.assertInitialized();
     const { includeArchived } = configurationInput(listRoomsInputSchema, input);
-    const rows = this.db.prepare(`SELECT r.id,r.room_id AS roomId,r.status,r.task,r.created_at AS createdAt,r.updated_at AS updatedAt,r.members_snapshot AS members,
+    const rows = this.db.prepare(`SELECT r.id,r.room_id AS roomId,r.status,r.task,r.title,r.created_at AS createdAt,r.updated_at AS updatedAt,r.members_snapshot AS members,
         json_extract(r.workflow_snapshot,'$.templateId') AS templateId
       FROM workflow_runs r JOIN rooms m ON m.id=r.room_id WHERE m.kind='standalone' ${includeArchived ? '' : 'AND m.archived_at IS NULL'}
-      ORDER BY r.updated_at DESC, r.created_at DESC, r.id DESC`).all() as Array<{ id: string; roomId: string; status: string; task: string | null; createdAt: string; updatedAt: string; members: string | null; templateId: unknown }>;
-    return configurationOutput(standaloneDiscussionsSchema, rows.map(({ members, templateId, ...run }) => {
+      ORDER BY r.updated_at DESC, r.created_at DESC, r.id DESC`).all() as Array<{ id: string; roomId: string; status: string; task: string | null; title: string | null; createdAt: string; updatedAt: string; members: string | null; templateId: unknown }>;
+    return configurationOutput(standaloneDiscussionsSchema, rows.map(({ members, templateId, title, ...run }) => {
       const snapshot = members === null ? [] : JSON.parse(members) as Array<{ displayName?: unknown; displayOrder?: unknown }>;
       const names = [...snapshot].sort((a, b) => Number(a.displayOrder) - Number(b.displayOrder)).map(member => String(member.displayName ?? '')).filter(Boolean);
       return { room: this.getRoomConfiguration(run.roomId)!, members: names,
-        run: { ...run, ...(run.status === 'error' && this.stoppedAtDurationLimit(run.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) } };
+        run: { ...run, ...(title ? { title } : {}), ...(run.status === 'error' && this.stoppedAtDurationLimit(run.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) } };
     }));
   }
 
@@ -1908,9 +1934,9 @@ export class Database {
         || compareHistoryPoint(cursor.after, through) > 0 || compareHistoryPoint(through, upper) > 0)) throw new ContractError('invalid_input');
       const afterSql = cursor ? 'AND (created_at,id)>(?,?)' : '';
       const args = cursor ? [roomId, throughRowId, cursor.after.createdAt, cursor.after.id, through.createdAt, through.id, limit + 1] : [roomId, throughRowId, through.createdAt, through.id, limit + 1];
-      const rows = this.db.prepare(`SELECT id,room_id AS roomId,status,task,created_at AS createdAt,updated_at AS updatedAt,json_extract(workflow_snapshot,'$.templateId') AS templateId FROM workflow_runs WHERE room_id=? AND rowid<=? ${afterSql} AND (created_at,id)<=(?,?) ORDER BY created_at,id LIMIT ?`).all(...args) as Array<{ id: string; createdAt: string; templateId: unknown }>;
+      const rows = this.db.prepare(`SELECT id,room_id AS roomId,status,task,title,created_at AS createdAt,updated_at AS updatedAt,json_extract(workflow_snapshot,'$.templateId') AS templateId FROM workflow_runs WHERE room_id=? AND rowid<=? ${afterSql} AND (created_at,id)<=(?,?) ORDER BY created_at,id LIMIT ?`).all(...args) as Array<{ id: string; createdAt: string; title: string | null; templateId: unknown }>;
       const selected = rows.slice(0, limit); const hasMore = rows.length > limit; const last = selected.at(-1)!;
-      const items = selected.map(({ templateId, ...row }) => ({ ...row, ...((row as { status?: string }).status === 'error' && this.stoppedAtDurationLimit(row.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) }));
+      const items = selected.map(({ templateId, title, ...row }) => ({ ...row, ...(title ? { title } : {}), ...((row as { status?: string }).status === 'error' && this.stoppedAtDurationLimit(row.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) }));
       return configurationOutput(roomRunPageSchema, { items, hasMore, nextCursor: hasMore ? { roomId, throughRowId, after: { createdAt: last.createdAt, id: last.id }, through } : null });
     });
   }

@@ -116,6 +116,7 @@ const api: RoundtableApiContract = {
     getSnapshot: (runId) => invoke('run.getSnapshot', runId),
     subscribe: (runId, cursor) => invoke('run.subscribe', { runId, cursor }),
     start: (input) => invoke('run.start', input),
+    rename: (input) => invoke('run.rename', input),
     pause: (runId) => invoke('run.pause', runId),
     stop: (runId) => invoke('run.stop', runId),
     step: (runId) => invoke('run.step', runId),

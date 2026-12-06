@@ -171,6 +171,8 @@ export const roomRunPageInputSchema = z.object({ roomId: idSchema, cursor: roomR
   .refine((input) => input.cursor === undefined || input.cursor.roomId === input.roomId, 'Cursor belongs to another room');
 export const runSummarySchema = z.object({
   id: idSchema, roomId: idSchema, status: z.enum(runStatusValues), task: z.string().nullable(), createdAt: timestampSchema, updatedAt: timestampSchema,
+  /** D180: optional concise title shown in sidebar and search before falling back to task. */
+  title: z.string().trim().min(1).max(80).optional(),
   /** D146: the Run stopped at its duration limit rather than failing. */
   durationStop: z.literal(true).optional(),
   /** D149: a group chat, which waits for the host when it has nothing to say. */
