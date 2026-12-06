@@ -14,6 +14,7 @@
 
 ## 当前状态（2026-12-06）
 
+- **前沿工作台升级 · 任务 6B（右侧并排产物工作台）：merged / verified。** 分支 `codex/workbench-6b`（`157cc15`，基于 `bc13dbc`）经用户批准 `--ff-only` 合入 `main`：宽屏（`≥ 1280px`）与中屏（`1024–1279px`）升级为非遮罩右侧并排产物工作台，点击来源引用 `#N` 原地滚动高亮左侧原消息且不关闭右侧产物，支持一键「放大查看 / 回到分栏」与窄屏弹窗降级；同步消除 `App.tsx` 中 `stepMode` 持久化 `useEffect` 竞态。纯 Renderer 改造，零契约/迁移变更；合并后在 `main` 复跑 `typecheck`、`pnpm test`（144 文件 / 2324 项）与 `build` 全部退出码 0，分支已通过全量 `pnpm e2e` 60 项与 6 张双主题实操截图审查（[记录](verification/2026-12-06-workbench-6b.md)），工作树已清理。
 - **前沿工作台升级 · 任务 6A（新讨论页输入框中心化）：merged / verified。** 分支 `codex/workbench-6a`（`5be79e5`，基于 `ebad3e4`）经用户批准 `--ff-only` 合入 `main`：未开始讨论时自动收起右侧空「本场信息」栏、新讨论页改以居中输入框为主角、配置卡紧凑可折叠（阻塞警告强制展开）。纯 Renderer 改造，零契约/迁移变更；合并后在 `main` 上复跑 `typecheck`、`pnpm test`（143 文件 / 2319 项）与 `build` 全部退出码 0，分支已通过全量 `pnpm e2e` 59 项与 6 张双主题实操截图审查（[记录](verification/2026-12-06-workbench-6a.md)），工作树已清理。
 - **群聊第二期（任务 5A + 5B）：merged / verified。** 分支 `codex/group-chat-phase2a`（`2d9920e`）与 `codex/group-chat-phase2b`（`10867f5`）基于契约提交 `255ecba` 实现决策 `D177–D179`（四档意图分流与开放问题默认全员表态、反锚定连贯发言协议与深度审计/最终拍板指令、复杂任务程序硬保底 `challenge` 四步骨架、原地「指定最终拍板」胶囊条与「协作分工」脉搏卡片；零新增 SQLite migration，数据库维持 `v19`），经用户第 3 层 `pnpm trial` 真实模型实测及与「审查修订链」对比通过后 `--ff-only` 合入 `main`。详细记录见 [5A](verification/2026-12-02-group-chat-phase2a.md) 与 [5B](verification/2026-12-03-group-chat-phase2b.md)，6 张双主题截图在 `docs/verification/group-chat-phase2-screens/`。
 - **主线复验**：合入后在 `main` 上实跑 `typecheck`、`pnpm test`（142 文件 / 2313 项）与 `build` 全部退出码 0；分支已通过全量隔离 `pnpm e2e` 58 项；已合并工作树已清理。

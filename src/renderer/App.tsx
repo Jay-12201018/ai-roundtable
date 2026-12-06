@@ -76,7 +76,8 @@ export function App() {
   const [panelDrawer, setPanelDrawer] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>('progress');
   // D099: a remembered per-viewer preference; the Run's own mode stays authoritative in Main.
-  const [stepMode, setStepMode] = useState(() => remembered('roundtable.stepMode', false));
+  const [stepMode, setStepModeState] = useState(() => remembered('roundtable.stepMode', false));
+  const setStepMode = (value: boolean) => { setStepModeState(value); remember('roundtable.stepMode', value); };
   const [outputLimitText, setOutputLimitText] = useState(String(DEFAULT_OUTPUT_TOKEN_LIMIT));
   const outputTokenLimit = parseOutputLimit(outputLimitText);
   const [providers, setProviders] = useState<ProviderSummary[]>([]);
@@ -159,7 +160,6 @@ export function App() {
     return () => { unsubscribe(); dispose(); };
   }, [session]);
   useEffect(() => { alive.current = true; void reloadProviders(); return () => { alive.current = false; providerRequest.current++; }; }, [reloadProviders]);
-  useEffect(() => remember('roundtable.stepMode', stepMode), [stepMode]);
   useEffect(() => { setWorkflowNotice(undefined); }, [generation]);
   // Drawers belong to a layout: leaving it closes them. This happens while rendering, not in an effect: an effect runs a
   // task after the new layout is on screen and would cancel a click on its menu button that landed in between.
