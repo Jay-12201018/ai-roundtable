@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { idSchema, timestampSchema } from './common';
 import { attachmentIdsSchema } from './attachment';
+import { reasoningEffortSchema } from './provider';
 
 // Host text is kept verbatim (no trimming); whitespace-only input is rejected.
 const hostText = (max: number) => z.string().min(1).max(max).refine(value => value.trim().length > 0, 'Host text cannot be blank');
@@ -20,7 +21,7 @@ export const hostActionStatusSchema = z.enum(['applied', 'pending', 'consumed', 
 const command = { runId: idSchema, clientRequestId: idSchema };
 /** Trusted host commands come only from the typed UI/IPC; model text is never parsed into one. */
 export const hostCommandSchema = z.discriminatedUnion('kind', [
-  z.object({ ...command, kind: z.literal('interject'), ...interjectionFields }).strict().refine(interjectionHasContent, blankInterjection),
+  z.object({ ...command, kind: z.literal('interject'), ...interjectionFields, reasoningEffort: reasoningEffortSchema.optional() }).strict().refine(interjectionHasContent, blankInterjection),
   z.object({ ...command, kind: z.literal('setOverride'), agentId: idSchema }).strict(),
   z.object({ ...command, kind: z.literal('cancelOverride') }).strict(),
   z.object({ ...command, kind: z.literal('setInstruction'), instructionId: idSchema.optional(), content: hostInstructionContentSchema }).strict(),

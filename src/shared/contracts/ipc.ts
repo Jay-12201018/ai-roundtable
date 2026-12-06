@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { workflowPreviewInputSchema, workflowPreviewSchema } from '../schemas/workflow';
-import { createDemoInputSchema, createDemoResultSchema, roomMessagesSchema } from '../schemas/app';
+import { createDemoInputSchema, createDemoResultSchema, notifyInputSchema, roomMessagesSchema } from '../schemas/app';
 import { idSchema, PROTOCOL_VERSION } from '../schemas/common';
 import { apiErrorSchema } from '../schemas/error';
 import { continueMessageInputSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
@@ -25,6 +25,7 @@ export function ipcResponseSchema<T extends z.ZodType>(data: T) {
   ]);
 }
 export const ipcContracts = {
+  'app.notify': { input: notifyInputSchema, output: z.undefined() },
   'room.createDemo': { input: createDemoInputSchema, output: createDemoResultSchema },
   'room.getMessages': { input: idSchema, output: roomMessagesSchema },
   'run.getSnapshot': { input: idSchema, output: runSnapshotSchema },

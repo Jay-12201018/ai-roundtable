@@ -12,6 +12,7 @@ import { runContinuationSchema } from './continuation';
 import { attachmentIdsSchema, imageAttachmentsSchema } from './attachment';
 import { groupChatStateSchema, groupChatRoundStateValues } from './groupChat';
 import { MAX_ARTIFACT_REFERENCES } from './artifact';
+import { reasoningEffortSchema } from './provider';
 
 /**
  * D103, D134: the default single-output limit. Current models spend reasoning tokens out of this same limit, so the
@@ -26,6 +27,8 @@ export const startRunInputSchema = z.object({
   maxTurns: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   maxDurationMs: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   outputTokenLimit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  /** D182: optional host-chosen thinking intensity (`auto` by default). */
+  reasoningEffort: reasoningEffortSchema.optional(),
 }).strict();
 export const interruptedRunDecisionSchema = z.enum(['inspect', 'resume', 'retry', 'discard']);
 export const runCursorSchema = z.object({ runId: idSchema, cursor: sequenceSchema }).strict();
@@ -76,6 +79,8 @@ export const runSnapshotSchema = z.object({
   artifactRequestIds: z.array(idSchema).max(100000).optional(),
   // D149: present only for a group-chat Run.
   groupChat: groupChatStateSchema.optional(),
+  /** D182: active thinking effort persisted on this Run's snapshot (`auto` when omitted). */
+  reasoningEffort: reasoningEffortSchema.optional(),
 }).strict().superRefine((snapshot, ctx) => {
   const summaryRequests = new Map((snapshot.summaries ?? []).flatMap(summary => summary.requests.map(request => [request.requestId, request.messageId] as const)));
   const current = snapshot.turns.find((turn) => turn.turnId === snapshot.currentTurnId);

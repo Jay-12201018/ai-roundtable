@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { realpathSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { app, dialog, BrowserWindow } from 'electron';
+import { app, dialog, BrowserWindow, Notification } from 'electron';
 import { Database } from './database/Database';
 import { createElectronKeyBackend } from './security/electronSafeStorage';
 import { KeyService } from './security/KeyService';
@@ -145,7 +145,20 @@ function createAppWindow(): void {
     disposeCurrentIpc();
     const createdWindow = createMainWindow();
     window = createdWindow;
-    const dispose = registerIpc(createdWindow, { run: runService, rooms: roomService, settings: settingsService, host: hostService, memory: {
+    const dispose = registerIpc(createdWindow, { app: {
+      notify: async ({ title, body }) => {
+        if (process.env.ROUNDTABLE_DISABLE_NOTIFICATIONS === '1') return;
+        if (createdWindow.isDestroyed() || createdWindow.isFocused() || !Notification.isSupported()) return;
+        const notification = new Notification({ title, body, silent: false });
+        notification.on('click', () => {
+          if (createdWindow.isDestroyed()) return;
+          if (createdWindow.isMinimized()) createdWindow.restore();
+          createdWindow.show();
+          createdWindow.focus();
+        });
+        notification.show();
+      },
+    }, run: runService, rooms: roomService, settings: settingsService, host: hostService, memory: {
       getSettings: () => memories.getSettings(), setEnabled: enabled => memories.setEnabled(enabled),
       getProjectSettings: projectRoomId => memories.getProjectSettings(projectRoomId),
       setProjectUseGlobalMemory: (projectRoomId, useGlobalMemory) => memories.setProjectUseGlobalMemory(projectRoomId, useGlobalMemory),

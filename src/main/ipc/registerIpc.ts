@@ -7,7 +7,7 @@ import { inputError, publicError } from '../../shared/schemas/error';
 import { runEventSchema } from '../../shared/schemas/run';
 import type { RoomManagementApiContract, ProviderSettingsApiContract } from '../../shared/contracts/configuration';
 import type { RunService } from '../services/RunService';
-import type { HostApiContract } from '../../shared/contracts/app';
+import type { AppApiContract, AttachmentApiContract, HostApiContract } from '../../shared/contracts/app';
 import type { UsageExportResult, UsageRange, UsageReport } from '../../shared/schemas/usage';
 import { ContractError } from '../../shared/contracts/errors';
 
@@ -19,7 +19,6 @@ import type { ArtifactExportInput, ArtifactExportResult } from '../../shared/sch
 import type { CodeExportService } from '../export/CodeExportService';
 import type { CodeExportChooseRootInput, CodeExportChooseRootResult } from '../../shared/schemas/codeExport';
 import { isTrustedIpcSender, isTrustedRenderer } from '../windows/createMainWindow';
-import type { AttachmentApiContract } from '../../shared/contracts/app';
 import type { Memory, MemoryCreateInput, MemoryListInput, MemorySettings, MemoryUpdateInput, ProjectMemorySettings } from '../../shared/contracts/memory';
 
 /** R14: artifact reads and host writes; a file export asks Main's save dialog, owned by this window. */
@@ -44,9 +43,9 @@ export type MemoryIpcService = {
 };
 let currentDisposer: IpcDisposer | undefined;
 
-export function registerIpc(window: BrowserWindow, services: { run: RunService; rooms: RoomManagementApiContract; settings: ProviderSettingsApiContract; host: HostApiContract; usage: UsageIpcService;
+export function registerIpc(window: BrowserWindow, services: { app?: AppApiContract; run: RunService; rooms: RoomManagementApiContract; settings: ProviderSettingsApiContract; host: HostApiContract; usage: UsageIpcService;
   artifacts?: ArtifactIpcService; codeExport?: CodeExportIpcService; attachments?: AttachmentApiContract; memory?: MemoryIpcService }): IpcDisposer {
-  const { run: service, rooms, settings, host, usage, artifacts, codeExport, attachments, memory } = services;
+  const { app: appApi, run: service, rooms, settings, host, usage, artifacts, codeExport, attachments, memory } = services;
   const unsupported = (): never => { throw new ContractError('unsupported'); };
   currentDisposer?.();
   let disposed = false;
@@ -67,6 +66,7 @@ export function registerIpc(window: BrowserWindow, services: { run: RunService; 
     if (disposed || !isTrustedIpcSender(window, event)) throw new Error('Unauthorized IPC sender');
   };
   const handlers: { [C in IpcChannel]: (input: IpcInput<C>) => unknown } = {
+    'app.notify': (input) => appApi ? appApi.notify(input) : undefined,
     'room.createDemo': (objective) => ({ roomId: service.createDemoRoom(objective) }),
     'room.getMessages': (roomId) => service.getMessages(roomId),
     'run.getSnapshot': (runId) => service.getSnapshot(runId),

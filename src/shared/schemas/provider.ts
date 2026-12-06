@@ -56,12 +56,23 @@ export const connectionTestResultSchema = z.discriminatedUnion('ok', [
   z.object({ requestId: idSchema, level: connectionLevelSchema, ok: z.literal(true) }).strict(),
   z.object({ requestId: idSchema, level: connectionLevelSchema, ok: z.literal(false), error: apiErrorSchema }).strict(),
 ]);
+/**
+ * D182: host-chosen thinking intensity. `auto` keeps the app's adaptive behavior (fast reply on short group-chat turns,
+ * model default otherwise); explicit levels map per-vendor in `serviceCatalog.ts` and silently degrade to default on
+ * models that do not document support, never sending unsupported fields that would trigger HTTP 400.
+ */
+export const reasoningEffortValues = ['auto', 'off', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const reasoningEffortSchema = z.enum(reasoningEffortValues);
+export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>;
+
 export const streamChatInputSchema = z.object({
   requestId: idSchema, modelId: modelIdSchema, messages: z.array(providerMessageSchema),
   outputTokenLimit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   agentRole: z.string().optional(), turnIndex: sequenceSchema.optional(),
   /** D152: a short group-chat reply or a scheduling request: the service's documented way to skip thinking applies, if the catalog has one. */
   fastReply: z.literal(true).optional(),
+  /** D182: explicit host thinking effort override; omitted or `auto` preserves default / fastReply behavior. */
+  reasoningEffort: reasoningEffortSchema.optional(),
 }).strict();
 const identity = { requestId: idSchema };
 export const normalizedChunkSchema = z.discriminatedUnion('type', [

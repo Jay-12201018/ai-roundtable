@@ -556,3 +556,13 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | IPC / Preload | 新增受限通道 `run.rename`（校验 `runId` 一致并计入关窗前待完成写入）；`RunApiContract.rename?` 可选以便既有夹具编译，Preload 始终暴露 `window.roundtable.run.rename` | 新增 1 个 typed 方法，无通用 invoke/send |
 | Context 边界 | `wirePublicContext` 在组装 `buildPublicContext` 输入前显式剥离 `MessageRecord.reasoning`，确保思考过程永不进入发给模型的公共上下文 | 强安全/隐私隔离不变量 |
 
+## v1.1 任务 7A · 多档思考强度、上下文水位与桌面通知（2026-12-07，总控冻结契约）
+
+决策见 D182。**零新增 SQLite migration（数据库版本维持 `v20`）**。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Shared `schemas/provider.ts` & `serviceCatalog.ts` | 新增 `reasoningEffortValues = ['auto','off','low','medium','high','xhigh','max']`、`reasoningEffortSchema`、`ReasoningEffort`；`streamChatInputSchema` 新增可选 `reasoningEffort`；`serviceCatalog.ts` 新增 `reasoningSupportOf(service, modelId)` 与 `reasoningBodyOf(service, modelId, effort)` 权威厂商参数映射表 | 纯追加可选字段；省略或 `'auto'` 与既有 `fastReply` 行为 100% 一致；不支持调节的模型自动降级为默认不发额外字段 |
+| Shared `schemas/run.ts`、`host.ts`、`continuation.ts` | `startRunInputSchema`、`hostCommandSchema (interject)`、`continueDiscussionInputSchema`、`runSnapshotSchema` 均新增可选 `reasoningEffort` | 纯追加可选字段；所有旧快照与既有测试 100% 兼容 |
+| Shared `schemas/app.ts` / `contracts/app.ts` / `ipc.ts` / Preload / Main | 新增受限通道 `'app.notify'`（`{ title: 1..80, body: 1..200 }` → `undefined`）；`RoundtableApiContract.app?` 可选，Preload 始终暴露 `window.roundtable.app.notify`；Main 仅在主窗口未聚焦、系统支持通知且 `ROUNDTABLE_DISABLE_NOTIFICATIONS !== '1'` 时发出原生通知，点击通知激活主窗口 | 新增 1 个严格校验 typed 方法，无通用 invoke/send |
+

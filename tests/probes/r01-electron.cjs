@@ -169,7 +169,8 @@ async function probe() {
     // R13B added the summary and usage groups: typed methods only, still no generic invoke/send.
     // R14 added artifact: typed methods only; a file export asks Main's save dialog, the page never passes a path.
     // D147 added attachment: bytes go in, and nothing reads a file or takes a path.
-    check(api && JSON.stringify(Object.keys(api).sort()) === JSON.stringify(['artifact', 'attachment', 'codeExport', 'host', 'room', 'rooms', 'run', 'settings', 'summary', 'usage']), 'Unexpected Bridge top-level API');
+    check(api && JSON.stringify(Object.keys(api).sort()) === JSON.stringify(['app', 'artifact', 'attachment', 'codeExport', 'host', 'memory', 'room', 'rooms', 'run', 'settings', 'summary', 'usage']), 'Unexpected Bridge top-level API');
+    check(JSON.stringify(Object.keys(api.app)) === JSON.stringify(['notify']) && typeof api.app.notify === 'function' && !('invoke' in api.app) && !('send' in api.app), 'Unexpected app API');
     check(JSON.stringify(Object.keys(api.attachment)) === JSON.stringify(['addImage']) && typeof api.attachment.addImage === 'function' && !('invoke' in api.attachment) && !('send' in api.attachment), 'Unexpected attachment API');
     check(JSON.stringify(Object.keys(api.codeExport)) === JSON.stringify(['chooseRoot', 'preview', 'write']), 'Unexpected code export surface');
     check(JSON.stringify(Object.keys(api.artifact)) === JSON.stringify(['preview', 'generate', 'list', 'listProject', 'getVersion', 'edit', 'export', 'listCodeCandidates'])

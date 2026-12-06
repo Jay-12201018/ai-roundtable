@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { createDemoResultSchema, roomMessageSchema } from '../schemas/app';
+import type { createDemoResultSchema, NotifyInput, roomMessageSchema } from '../schemas/app';
 import type { RunApiContract } from './run';
 import type { RoomManagementApiContract, ProviderSettingsApiContract } from './configuration';
 import type { HostCommand, HostCommandResult } from '../schemas/host';
@@ -62,7 +62,13 @@ export interface CodeExportApiContract {
   preview(input: CodeExportPreviewInput): Promise<CodeExportPreview>;
   write(input: CodeExportWriteInput): Promise<CodeExportWriteResult>;
 }
+/** D182: native desktop notification when a discussion finishes in the background. */
+export interface AppApiContract {
+  notify(input: NotifyInput): Promise<void>;
+}
 export interface RoundtableApiContract {
+  /** Optional for pages built before D182; Preload always provides it. */
+  app?: AppApiContract;
   room: RoomApiContract;
   host: HostApiContract;
   summary: SummaryApiContract;

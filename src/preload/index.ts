@@ -32,6 +32,9 @@ async function invoke<C extends IpcChannel>(channel: C, input: IpcInput<C>): Pro
 }
 
 const api: RoundtableApiContract = {
+  app: {
+    notify: (input) => invoke('app.notify', input),
+  },
   room: {
     createDemo: (objective) => invoke('room.createDemo', objective),
     getMessages: (roomId) => invoke('room.getMessages', roomId),

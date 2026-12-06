@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { idSchema, sequenceSchema, timestampSchema } from './common';
 import { interjectionFields, interjectionHasContent } from './host';
+import { reasoningEffortSchema } from './provider';
 
 const count = sequenceSchema;
 
@@ -11,6 +12,7 @@ const count = sequenceSchema;
  */
 export const continueDiscussionInputSchema = z.object({
   runId: idSchema, clientRequestId: idSchema, ...interjectionFields, agentId: idSchema.optional(),
+  reasoningEffort: reasoningEffortSchema.optional(),
 }).strict().refine(interjectionHasContent, { message: 'Host text cannot be blank', path: ['content'] });
 export const continueDiscussionResultSchema = z.object({
   runId: idSchema, actionId: idSchema, messageId: idSchema, agentIds: z.array(idSchema).min(1).max(64), duplicate: z.boolean(),

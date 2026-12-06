@@ -1,3 +1,5 @@
+import type { ReasoningEffort } from './schemas/provider';
+
 /**
  * D143: the services and models this app works with, and the only source for them. The wizard offers these; Main refuses
  * anything else before a Key is read or a request is sent. Each service lists the models usable for a discussion, newest first,
@@ -114,6 +116,115 @@ export function imageSupportOf(service: CatalogService | undefined, modelId: str
 
 /** D152: what turns thinking off for this model, if its documentation says so. Models a service's list added are not known here. */
 export const fastReplyBodyOf = (service: CatalogService | undefined, modelId: string) => service?.models.find(model => model.id === modelId)?.fastReply ? service.fastReplyBody : undefined;
+
+export type ReasoningSupport = {
+  /** Whether this model supports adjusting thinking effort via documented API parameters. */
+  adjustable: boolean;
+  /** Whether this model accepts disabling thinking (`off`). */
+  canDisable: boolean;
+};
+
+export type ReasoningBodyResolution = {
+  /** Exact extra request-body fields to merge into `/chat/completions`, or `undefined` to send default. */
+  body?: Readonly<Record<string, unknown>>;
+  /** Actual effective level applied after vendor-safe mapping (`default` means model default / skipped). */
+  effective: 'default' | Exclude<ReasoningEffort, 'auto'>;
+  /** True when the host requested an explicit level that this model does not document supporting. */
+  unsupported?: true;
+};
+
+const deepseekEffort = (effort: Exclude<ReasoningEffort, 'auto'>): ReasoningBodyResolution => {
+  if (effort === 'off') return { body: { thinking: { type: 'disabled' } }, effective: 'off' };
+  const mapped = effort === 'xhigh' || effort === 'max' ? 'max' : effort;
+  return { body: { thinking: { type: 'enabled' }, reasoning_effort: mapped }, effective: mapped };
+};
+
+const doubaoEffort = (effort: Exclude<ReasoningEffort, 'auto'>): ReasoningBodyResolution => {
+  if (effort === 'off') return { body: { thinking: { type: 'disabled' } }, effective: 'off' };
+  const mapped = effort === 'xhigh' || effort === 'max' ? 'high' : effort;
+  return { body: { thinking: { type: 'enabled' }, reasoning_effort: mapped }, effective: mapped };
+};
+
+const qwenEffort = (effort: Exclude<ReasoningEffort, 'auto'>): ReasoningBodyResolution => {
+  if (effort === 'off') return { body: { enable_thinking: false }, effective: 'off' };
+  if (effort === 'max') return { body: { enable_thinking: true }, effective: 'max' };
+  const budgets: Record<'low' | 'medium' | 'high' | 'xhigh', number> = { low: 1024, medium: 4096, high: 12288, xhigh: 24576 };
+  return { body: { enable_thinking: true, thinking_budget: budgets[effort] }, effective: effort };
+};
+
+const glmAlwaysThinkingIds = new Set(['glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx']);
+const glmToggleableIds = new Set(['glm-5v-turbo', 'glm-5.2', 'glm-5.1', 'glm-5']);
+const kimiEffortIds = new Set(['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3']);
+const hunyuanEffortIds = new Set(['hy4', 'hy4-preview', 'hy3']);
+const minimaxEffortIds = new Set(['MiniMax-M3.1-Flash', 'MiniMax-M3']);
+
+/** D182: whether a built-in catalog model documents thinking-effort control. Discovered/legacy models return false to avoid 400s. */
+export function reasoningSupportOf(service: CatalogService | undefined, modelId: string): ReasoningSupport {
+  if (!service) return { adjustable: false, canDisable: false };
+  const model = service.models.find(item => item.id === modelId);
+  if (!model) return { adjustable: false, canDisable: false };
+  switch (service.id) {
+    case 'deepseek':
+    case 'doubao':
+      return { adjustable: true, canDisable: Boolean(model.fastReply) };
+    case 'qwen':
+      return model.fastReply ? { adjustable: true, canDisable: true } : { adjustable: false, canDisable: false };
+    case 'glm':
+      if (glmAlwaysThinkingIds.has(model.id)) return { adjustable: true, canDisable: false };
+      if (glmToggleableIds.has(model.id)) return { adjustable: true, canDisable: true };
+      return { adjustable: false, canDisable: false };
+    case 'kimi':
+      return kimiEffortIds.has(model.id) ? { adjustable: true, canDisable: false } : { adjustable: false, canDisable: false };
+    case 'hunyuan':
+      return hunyuanEffortIds.has(model.id) ? { adjustable: true, canDisable: Boolean(model.fastReply) } : { adjustable: false, canDisable: false };
+    case 'minimax':
+      return minimaxEffortIds.has(model.id) ? { adjustable: true, canDisable: Boolean(model.fastReply) } : { adjustable: false, canDisable: false };
+    default:
+      return { adjustable: false, canDisable: false };
+  }
+}
+
+/**
+ * D182: maps a host-chosen thinking effort to exact vendor-documented Chat Completions body fields.
+ * Never emits undocumented fields on unsupported models so requests never fail with HTTP 400.
+ */
+export function reasoningBodyOf(service: CatalogService | undefined, modelId: string, effort: ReasoningEffort | undefined): ReasoningBodyResolution {
+  if (!effort || effort === 'auto') return { effective: 'default' };
+  const support = reasoningSupportOf(service, modelId);
+  if (!service || !support.adjustable) return { effective: 'default', unsupported: true };
+  if (effort === 'off' && !support.canDisable) return { effective: 'default', unsupported: true };
+  switch (service.id) {
+    case 'deepseek':
+      return deepseekEffort(effort);
+    case 'doubao':
+      return doubaoEffort(effort);
+    case 'qwen':
+      return qwenEffort(effort);
+    case 'glm': {
+      if (effort === 'off') return { body: { thinking: { type: 'disabled' } }, effective: 'off' };
+      const mapped: 'low' | 'high' | 'max' = effort === 'low' ? 'low' : effort === 'xhigh' || effort === 'max' ? 'max' : 'high';
+      return glmToggleableIds.has(modelId)
+        ? { body: { thinking: { type: 'enabled' }, reasoning_effort: mapped }, effective: mapped }
+        : { body: { reasoning_effort: mapped }, effective: mapped };
+    }
+    case 'kimi': {
+      const mapped = effort === 'xhigh' || effort === 'max' ? 'high' : effort;
+      return { body: { reasoning_effort: mapped }, effective: mapped };
+    }
+    case 'hunyuan': {
+      if (effort === 'off') return { body: { thinking: { type: 'disabled' } }, effective: 'off' };
+      const mapped = effort === 'xhigh' || effort === 'max' ? 'high' : effort;
+      return { body: { thinking: { type: 'enabled' }, reasoning_effort: mapped }, effective: mapped };
+    }
+    case 'minimax': {
+      if (effort === 'off') return { body: { thinking: { type: 'disabled' } }, effective: 'off' };
+      const mapped = effort === 'xhigh' || effort === 'max' ? 'high' : effort;
+      return { body: { reasoning_effort: mapped }, effective: mapped };
+    }
+    default:
+      return { effective: 'default', unsupported: true };
+  }
+}
 
 const normalized = (address: string) => address.replace(/\/+$/u, '');
 /** The catalog's service at exactly this address, if any. */
