@@ -35,7 +35,7 @@ export class HostService {
         // D149: in a group chat, every host message goes the same way, whatever the Run is doing.
         if (this.runs.isGroupChat(run)) {
           const images = this.database.assertAttachmentIds(command.attachmentIds).map(id => this.database.getAttachment(id)!);
-          return this.runs.sendGroupChatMessage(run.id, { content: command.content, attachments: images }, messageId => this.result(record({ resultMessageId: messageId })));
+          return this.runs.sendGroupChatMessage(run.id, { content: command.content, attachments: images, ...(command.reasoningEffort !== undefined ? { reasoningEffort: command.reasoningEffort } : {}) }, messageId => this.result(record({ resultMessageId: messageId })));
         }
         this.assertWritable(run.status, false);
         const attachments = this.database.assertAttachmentIds(command.attachmentIds).map(id => this.database.getAttachment(id)!);
@@ -43,6 +43,10 @@ export class HostService {
           const messageId = randomUUID();
           // A host interjection is public history attributed to the host, never to an Agent.
           this.database.insertMessage({ id: messageId, roomId: run.roomId, runId: run.id, senderType: 'user', senderName: hostSenderName, content: command.content, status: 'completed', ...(attachments.length ? { attachments } : {}) });
+          if (command.reasoningEffort !== undefined) {
+            const effort = command.reasoningEffort;
+            this.database.afterCommit(() => this.runs.setRunReasoningEffort(run.id, effort));
+          }
           return this.result(record({ resultMessageId: messageId }));
         });
       }

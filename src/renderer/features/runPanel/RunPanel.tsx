@@ -11,6 +11,7 @@ import { runTokenTotals } from '../usage';
 import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS } from '../../../shared/schemas/groupChat';
 import { workflowProgressForFeature, workflowTemplateLabels } from '../workflows/productionAdapter';
 import { modelLabel, type ProviderNames } from '../timeline/model';
+import { reasoningEffortShortLabel } from '../composer/ReasoningEffortPicker';
 import './runPanel.css';
 
 export type PanelTab = 'progress' | 'members' | 'instructions' | 'artifacts';
@@ -36,11 +37,62 @@ function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow }:
   const members = snapshot.execution?.membersSnapshot ?? [];
   const demoOnly = members.length > 0 && members.every(member => member.modelId === 'mock');
   const totals = runTokenTotals(snapshot);
+  const pressure = snapshot.contextPressure;
+  const pressureBlock = (() => {
+    if (!pressure) return null;
+    const percent = Math.min(100, Math.round((pressure.usedTokens / Math.max(1, pressure.inputBudgetTokens)) * 100));
+    const isOver = pressure.level === 'over' || pressure.omittedMessages > 0;
+    const isNear = !isOver && (percent >= 70 || pressure.level === 'near');
+    const tone = isOver ? 'over' : isNear ? 'near' : 'ok';
+    return (
+      <section className="ctx-sec ctx-pressure" aria-label="上下文水位">
+        <h3>
+          <span>上下文水位</span>
+          <span className="small tabular">{percent}%</span>
+        </h3>
+        <div
+          className={cx('pressure-track', `is-${tone}`)}
+          role="progressbar"
+          aria-label="上下文占用比例"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+        >
+          <div className="pressure-fill" style={{ width: `${percent}%` }} />
+        </div>
+        <p className="small muted ctx-note tabular">
+          已用 {pressure.usedTokens.toLocaleString('zh-CN')} / {pressure.inputBudgetTokens.toLocaleString('zh-CN')} tokens（{percent}%）
+        </p>
+        {pressure.summarizedMessages > 0 && (
+          <p className="small muted ctx-pressure-sub">
+            已由摘要压缩 {pressure.summarizedMessages} 条早期发言
+          </p>
+        )}
+        {(isNear || isOver) && (
+          <div className={cx('ctx-pressure-alert', isOver ? 'is-over' : 'is-near')} role="status">
+            <p className="small">
+              {isOver
+                ? (pressure.omittedMessages > 0
+                  ? `已有 ${pressure.omittedMessages} 条较早发言超出窗口，建议生成讨论摘要。`
+                  : '上下文已超出窗口上限，建议生成讨论摘要。')
+                : '上下文已较满，建议生成讨论摘要以减少后续输入消耗。'}
+            </p>
+            {onSummarize && (
+              <Button size="sm" disabled={!writable} title={writable ? undefined : '暂停或等当前请求结束后可以生成摘要'} onClick={onSummarize}>
+                生成摘要
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  })();
   return <>
     <section className="ctx-sec"><h3>用量</h3>
       <p className="small muted ctx-note tabular">{demoOnly ? '演示成员不联网，没有用量。' : totals.requests === 0 ? '还没有发出请求。'
         : `输入 ${totals.inputTokens.toLocaleString('zh-CN')} / 输出 ${totals.outputTokens.toLocaleString('zh-CN')} tokens · ${totals.requests} 次请求${totals.unknownRequests ? `，其中 ${totals.unknownRequests} 次没拿到完整用量` : ''}。费用由服务商收取，这里不估算。`}</p>
     </section>
+    {pressureBlock}
     <section className="ctx-sec"><h3>讨论方式{onOpenWorkflow && <button type="button" className="link-btn" aria-label="查看讨论方式" onClick={onOpenWorkflow}>查看</button>}</h3>
       {progress && workflow ? <>
         <p className="small muted ctx-lead">{workflowTemplateLabels[workflow.templateId]} · 第 {Math.min(progress.completedTurns + (snapshot.turns.some(turn => turn.turnId === snapshot.currentTurnId && !turn.overrideActionId) ? 1 : 0), progress.totalTurns)} / {progress.totalTurns} 步 · 用时 {duration(progress.elapsedMs)}{progress.limitReason ? ` · ${progress.limitReason}` : ''}{insertedText(snapshot)}</p>
@@ -52,6 +104,9 @@ function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow }:
         <p className="small muted">下一步：{progress.nextStep}</p>
       </> : snapshot.groupChat ? <p className="small muted ctx-lead">群聊 · {snapshot.groupChat.round ? `最新这条消息已有 ${snapshot.groupChat.round.turnsUsed} 次发言（上限 ${GROUP_CHAT_MAX_TURNS}），问过 ${snapshot.groupChat.round.scheduleCalls} 次调度（上限 ${GROUP_CHAT_MAX_SCHEDULES}）` : '等主持人发言'}{snapshot.execution?.elapsedExecutionMs ? ` · 用时 ${duration(snapshot.execution.elapsedExecutionMs)}` : ''}</p>
       : <p className="small muted ctx-lead">成员按顺序轮流发言 · 计划 {Math.min(planTurnCount(snapshot), snapshot.execution?.maxTurns ?? 0)} / {snapshot.execution?.maxTurns ?? '—'} 回合{insertedText(snapshot)}{snapshot.execution?.elapsedExecutionMs ? ` · 用时 ${duration(snapshot.execution.elapsedExecutionMs)}` : ''}</p>}
+      {snapshot.reasoningEffort && snapshot.reasoningEffort !== 'auto' && (
+        <p className="small muted ctx-effort">当前思考强度：{reasoningEffortShortLabel(snapshot.reasoningEffort)}</p>
+      )}
     </section>
     {onSummarize && <section className="ctx-sec"><h3>讨论摘要</h3>
       <p className="small muted">{used ? `之后的发言正在用摘要代替第 1–${used.lastNumber} 条原文。讨论再变长时，可以在此基础上续写摘要。`
@@ -154,6 +209,7 @@ export function RunPanel({ snapshot, commands, providers, tab, onTab, onClose, o
     <details className="dev-details"><summary>运行详情（排查问题时用）</summary>
       <dl><dt>运行 ID</dt><dd>{snapshot?.runId ?? '—'}</dd><dt>事件序列</dt><dd>{snapshot?.sequence ?? 0}</dd>
         <dt>回合</dt><dd>{snapshot?.turns.length ?? 0}{snapshot?.execution ? ` / ${snapshot.execution.maxTurns}` : ''}</dd>
+        <dt>思考强度</dt><dd>{reasoningEffortShortLabel(snapshot?.reasoningEffort ?? 'auto')}</dd>
         <dt>运行状态</dt><dd>{snapshot ? runStatusLabel(snapshot) : '—'}</dd><dt>状态来源</dt><dd>{syncLabel}</dd>
         {snapshot?.durationStop && <><dt>停止原因</dt><dd>{durationStopText(snapshot.durationStop.limitMs)}</dd></>}
         {snapshot?.lastFailure && !snapshot.durationStop && <><dt>最近一次失败</dt><dd>{upstreamText(snapshot.lastFailure.upstream) || networkPhaseText(snapshot.lastFailure.phase) || '请求没有到达服务商，或者服务商没有说明'}</dd></>}</dl>

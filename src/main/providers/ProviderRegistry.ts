@@ -9,7 +9,7 @@ import { countModelTokens } from '../context/buildPublicContext';
 import { MockProvider } from './mock/MockProvider';
 import { mockModelBudget } from './mock/tokenBudget';
 import { CompatibleProvider } from './compatible/CompatibleProvider';
-import { catalogHosts, catalogServiceAt, fastReplyBodyOf, imageSupportOf, modelAllowed, serviceCatalog, type CatalogService, type ImageSupport } from '../../shared/serviceCatalog';
+import { catalogHosts, catalogServiceAt, fastReplyBodyOf, imageSupportOf, modelAllowed, reasoningBodyOf, serviceCatalog, type CatalogService, type ImageSupport } from '../../shared/serviceCatalog';
 import type { ProviderMessage } from './types';
 import { createSafeFetch, type AllowedHosts } from './network';
 import type { DiagnosticObserver } from './diagnostics';
@@ -132,6 +132,7 @@ export class ProviderRegistry {
     const safeTransport = this.createTransport(guard, diagnostics);
     const options = { configuration, confirmedBaseUrl: binding.baseUrl, diagnostics, streamTimeoutMs: STREAM_TIMEOUT_MS, streamIdleTimeoutMs: STREAM_IDLE_TIMEOUT_MS, readImage: this.options.readImage,
       fastReplyBody: (modelId: string) => fastReplyBodyOf(catalogServiceAt(this.catalog(), configuration.baseUrl), modelId),
+      reasoningBody: (modelId: string, effort: Parameters<typeof reasoningBodyOf>[2]) => reasoningBodyOf(catalogServiceAt(this.catalog(), configuration.baseUrl), modelId, effort),
       resolveKey: async (id: string) => {
         guard();
         if (id !== providerId) throw new ContractError('forbidden');

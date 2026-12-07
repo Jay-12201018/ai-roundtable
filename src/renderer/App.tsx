@@ -7,14 +7,18 @@ import { claimLegacyModes, createWorkflowDraft, defaultModeLabel, WorkflowDialog
   writeRoomWorkflow, type DiscussionMode, type WorkflowCheck, type WorkflowDraft, type WorkflowMember } from './features/workflows';
 import { errorCodeSchema } from '../shared/schemas/error';
 import { ConnectWizard, SettingsPage, useReadiness, type ConnectedRoom, type SettingsSection } from './features/settings';
+import { readNotifyOnComplete, writeNotifyOnComplete } from './features/settings/SettingsPage';
 import { refreshStaleModels } from './features/settings/model';
 import { Welcome, startDemo } from './features/onboarding';
 import type { ProviderConfiguration, ProviderReadiness } from '../shared/contracts/configuration';
+import type { ReasoningEffort } from '../shared/schemas/provider';
+import type { RunSnapshot } from '../shared/types/run';
 import { timelineSlots, useHostCommands, useSummaryCommands } from './features/host';
 import { UsagePage } from './features/usage';
 import { DiscussionTimeline, RunNotices, SummaryDialog, providerNamesFrom } from './features/timeline';
 import { MemoryUsage } from './features/memory';
 import { HostComposer, TaskComposer, interjectionBoxFor, type RunControls } from './features/composer/Composer';
+import { catalogServiceForMember, readRememberedReasoningEffort, writeRememberedReasoningEffort, type ReasoningEffortTarget } from './features/composer/ReasoningEffortPicker';
 import { RunPanel, type PanelTab } from './features/runPanel/RunPanel';
 import { ArtifactReader, ArtifactsPanel, GenerateDialog, useArtifacts, useProjectArtifacts } from './features/artifacts';
 import type { ArtifactKind, ProjectArtifact } from '../shared/schemas/artifact';
@@ -58,7 +62,28 @@ const flowTemplates: readonly DiscussionMode[] = ['two-model-dialogue', 'review-
 
 export function App() {
   const [api] = useState(() => window.roundtable);
-  const [session] = useState(() => createRendererSession(api, localStorage, { requireRoom: true }));
+  const reasoningEffortRef = useRef<ReasoningEffort>(readRememberedReasoningEffort());
+  const [reasoningEffort, setReasoningEffortState] = useState<ReasoningEffort>(() => reasoningEffortRef.current);
+  const setReasoningEffort = useCallback((value: ReasoningEffort) => {
+    reasoningEffortRef.current = value;
+    setReasoningEffortState(value);
+    writeRememberedReasoningEffort(value);
+  }, []);
+  const [notifyOnComplete, setNotifyOnCompleteState] = useState<boolean>(() => readNotifyOnComplete());
+  const setNotifyOnComplete = useCallback((value: boolean) => {
+    setNotifyOnCompleteState(value);
+    writeNotifyOnComplete(value);
+  }, []);
+  const [session] = useState(() => createRendererSession({
+    ...api,
+    run: {
+      ...api.run,
+      start: input => api.run.start({
+        ...input,
+        ...(reasoningEffortRef.current !== 'auto' ? { reasoningEffort: reasoningEffortRef.current } : {}),
+      }),
+    },
+  }, localStorage, { requireRoom: true }));
   const [page, setPage] = useState<Page>('discussion');
   // Read after an await, when the render that captured `page` may be stale.
   const pageRef = useRef<Page>(page); pageRef.current = page;
@@ -394,6 +419,43 @@ export function App() {
   // Main runs one discussion at a time (a paused one included). Remember the live one while the host looks elsewhere,
   // ask Main whether it has ended, and say so before 开始讨论 instead of after a refused start.
   const [liveRun, setLiveRun] = useState<{ runId: string; task: string; status: string }>();
+  const prevSnapshotStateRef = useRef<{ runId: string; status: RunSnapshot['status'] } | undefined>(undefined);
+  const prevWatchedStatusRef = useRef<{ runId: string; status: string } | undefined>(undefined);
+  const notifiedCompletionRef = useRef<Set<string>>(new Set());
+
+  const notifyRunCompleted = useCallback((target: Pick<RunSnapshot, 'runId' | 'sequence' | 'title'> & { execution?: RunSnapshot['execution'] }) => {
+    if (!readNotifyOnComplete()) return;
+    const dedupKey = `${target.runId}:${target.sequence}`;
+    if (notifiedCompletionRef.current.has(dedupKey)) return;
+    notifiedCompletionRef.current.add(dedupKey);
+    if (notifiedCompletionRef.current.size > 128) {
+      const oldest = notifiedCompletionRef.current.values().next().value;
+      if (oldest) notifiedCompletionRef.current.delete(oldest);
+    }
+    const rawTitle = (target.title?.trim() || target.execution?.task?.trim() || '当前讨论').replace(/\s+/gu, ' ');
+    const suffix = ' 已完成本轮回复';
+    const maxTitleChars = 200 - suffix.length;
+    const shortTitle = rawTitle.length > maxTitleChars ? `${rawTitle.slice(0, maxTitleChars - 1)}…` : rawTitle;
+    void Promise.resolve(api.app?.notify({ title: 'AI 圆桌 · 讨论完成', body: `${shortTitle}${suffix}` })).catch(() => {});
+  }, [api]);
+
+  useEffect(() => {
+    const previous = prevSnapshotStateRef.current;
+    if (!snapshot) {
+      prevSnapshotStateRef.current = undefined;
+      return;
+    }
+    if (
+      previous
+      && previous.runId === snapshot.runId
+      && (previous.status === 'running' || previous.status === 'pausing')
+      && snapshot.status === 'completed'
+    ) {
+      notifyRunCompleted(snapshot);
+    }
+    prevSnapshotStateRef.current = { runId: snapshot.runId, status: snapshot.status };
+  }, [snapshot?.runId, snapshot?.status, snapshot?.sequence, snapshot?.title, notifyRunCompleted]);
+
   useEffect(() => {
     if (!snapshot) return;
     if (liveStatuses.includes(snapshot.status)) setLiveRun({ runId: snapshot.runId, task: snapshot.title?.trim() || snapshot.execution?.task?.trim() || '上一场讨论', status: snapshot.status });
@@ -401,19 +463,27 @@ export function App() {
   }, [snapshot?.runId, snapshot?.status, snapshot?.title]);
   const watchedRun = liveRun && liveRun.runId !== snapshot?.runId ? liveRun.runId : undefined;
   useEffect(() => {
-    if (!watchedRun) return;
+    if (!watchedRun) {
+      prevWatchedStatusRef.current = undefined;
+      return;
+    }
     let current = true;
     const look = async () => {
       try {
         const other = await api.run.getSnapshot(watchedRun);
         if (!current || !other) return;
+        const previousStatus = prevWatchedStatusRef.current?.runId === watchedRun ? prevWatchedStatusRef.current.status : liveRun?.status;
+        if ((previousStatus === 'running' || previousStatus === 'pausing') && other.status === 'completed') {
+          notifyRunCompleted(other);
+        }
+        prevWatchedStatusRef.current = { runId: watchedRun, status: other.status };
         if (liveStatuses.includes(other.status)) setLiveRun(previous => previous && previous.runId === watchedRun ? { ...previous, status: other.status } : previous);
         else setLiveRun(previous => previous?.runId === watchedRun ? undefined : previous);
       } catch { /* Keep the last known state; Main still refuses a second start. */ }
     };
     void look(); const timer = setInterval(() => void look(), 2000);
     return () => { current = false; clearInterval(timer); };
-  }, [api, watchedRun]);
+  }, [api, watchedRun, notifyRunCompleted]);
   const otherLive = watchedRun ? liveRun : undefined;
 
   // D169: what this profile remembered about each room's mode, from before the mode was kept by Main, is handed over once.
@@ -601,6 +671,27 @@ export function App() {
     {workflowMembersError && <p role="alert" className="field-error">没有读出成员，请稍后重试。</p>}
   </div> : undefined;
 
+  const readinessKnown = readiness.rows !== undefined
+    || providerLoadState === 'error'
+    || (providerLoadState === 'ready' && !providers.some(provider => provider.kind !== 'mock' && provider.kind !== null));
+  const taskReasoningTargets = useMemo<ReasoningEffortTarget[] | undefined>(() => {
+    if (!roomMembers) return undefined;
+    return speakersOf(stored.draft, roomMembers).map(member => ({
+      name: member.displayName,
+      service: catalogServiceForMember(member, providers, readiness.rows),
+      modelId: member.modelId,
+    }));
+  }, [roomMembers, stored.draft, providers, readiness.rows]);
+  const hostReasoningTargets = useMemo<ReasoningEffortTarget[] | undefined>(() => {
+    const members = snapshot?.execution?.membersSnapshot;
+    if (!members) return undefined;
+    return members.map(member => ({
+      name: member.displayName,
+      service: catalogServiceForMember(member, providers, readiness.rows),
+      modelId: member.modelId,
+    }));
+  }, [snapshot?.execution?.membersSnapshot, providers, readiness.rows]);
+
   const renderTaskComposer = (centered = false) => <TaskComposer centered={centered} draft={draft} setDraft={value => session.store.getState().setDraft(value)}
     canStart={startEnabled && modeReady && !otherLive && !startChecking && !room?.archivedAt && outputTokenLimit !== undefined && blockedMembers.length === 0}
     starting={pending?.command === 'start' || startChecking} onStart={() => void startRun()} notices={<>{syncNotices}{taskNotices}</>}
@@ -608,7 +699,8 @@ export function App() {
     chat={!snapshot && chatting ? { members: speakersOf(undefined, roomMembers ?? []).map(member => ({ agentId: member.id, name: member.displayName })) } : undefined}
     images={taskImages} imageNotes={roomMembers ? imageAudienceNotes(speakersOf(stored.draft, roomMembers).map(member => ({ name: member.displayName, support: member.providerId || member.builtInDemo ? memberImageSupport(member, providers, readiness.rows) : undefined }))) : []}
     settings={{ outputLimitText, setOutputLimitText, outputLimitValid: outputTokenLimit !== undefined,
-      stepMode, setStepMode, workflowLabel, onOpenWorkflow: roomId && snapshot ? () => setWorkflowOpen(true) : undefined }} />;
+      stepMode, setStepMode, workflowLabel, onOpenWorkflow: roomId && snapshot ? () => setWorkflowOpen(true) : undefined,
+      reasoning: { value: reasoningEffort, onChange: setReasoningEffort, targets: taskReasoningTargets, readinessKnown } }} />;
 
   const composer = (() => {
     if (page !== 'discussion') return null;
@@ -619,6 +711,7 @@ export function App() {
     if (snapshot && interjectionBoxFor(snapshot, runActive)) return <HostComposer key={snapshot.runId} snapshot={snapshot} commands={hostCommands} controls={controls}
       instructionsWritable={snapshot.status !== 'idle' && snapshot.status !== 'cancelling'} notices={<>{syncNotices}{otherLive && !runActive ? taskNotices : undefined}</>}
       continueApi={api.run} onContinued={synchronizeHost} attachmentApi={api.attachment} imageSupport={member => memberImageSupport(member, providers, readiness.rows)}
+      reasoningTargets={hostReasoningTargets} readinessKnown={readinessKnown}
       settledSlot={<Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
         onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button>} />;
     return renderTaskComposer(false);
@@ -755,6 +848,7 @@ export function App() {
         {(layout === 'narrow' || sidebarCollapsed) && pageTopbar('settings')}
         <SettingsPage api={settingsApi} memory={api.memory} providers={providers} providerLoadState={providerLoadState} onProvidersChanged={() => { void reloadProviders(); void readiness.reload(); }}
           theme={theme} setTheme={setTheme} section={settingsSection} onSection={setSettingsSection} onConnected={createFirstRoom} rooms={api.rooms}
+          notifyOnComplete={notifyOnComplete} onNotifyOnCompleteChange={setNotifyOnComplete}
           onStart={made => { const target = made ?? roomId; if (target) newDiscussion(target); else goDiscussion(); }} />
       </> : page === 'rooms' ? <>
         <Topbar title={room?.name ?? '项目'} detail={room ? `项目 · ${directory.counts.get(room.id) ?? 0} 位成员参与讨论 · ${directory.runs.length} 场讨论` : undefined}

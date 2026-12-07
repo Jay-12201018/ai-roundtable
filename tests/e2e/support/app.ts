@@ -91,6 +91,7 @@ export class Harness {
   async launch(): Promise<RunningApp> {
     const app = await electron.launch({ args: [ENTRY], cwd: root, env: {
       ...clean(process.env), ROUNDTABLE_E2E_PROFILE: this.profile, ROUNDTABLE_E2E_FIXTURE_PORT: String(this.fixture.port), ROUNDTABLE_E2E_SECRET: FAKE_KEY,
+      ROUNDTABLE_DISABLE_NOTIFICATIONS: '1',
     } });
     const running = new RunningApp(app, await app.firstWindow(), this.profile);
     this.running.push(running);

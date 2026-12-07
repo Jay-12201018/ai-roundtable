@@ -3,7 +3,11 @@ import { MessageImages } from '../attachments/images';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Ellipsis, Info, Pencil, RefreshCw, Scissors, Sparkles, Square, TriangleAlert } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
+import type { MemberSnapshot } from '../../../shared/schemas/persistence';
 import type { RequestUsage } from '../../../shared/schemas/usage';
+import type { ReasoningEffort } from '../../../shared/schemas/provider';
+import { reasoningBodyOf, serviceCatalog, type CatalogService } from '../../../shared/serviceCatalog';
+import { reasoningEffortShortLabel } from '../composer/ReasoningEffortPicker';
 import { Avatar, Button, IconButton, Note, Tag, copyText, cx } from '../../components/ui';
 import { HostTextArea } from '../host/HostTextArea';
 import { isContinuationTurn, originLabels, runIdle, type TimelineSlot } from '../host/model';
@@ -86,6 +90,50 @@ export function EditForm({ label, help, initial, disabled, onSave, onCancel }: {
     <div className="msg-edit-actions"><span className="meta">Enter 保存 · Shift+Enter 换行 · Esc 取消</span>
       <Button onClick={onCancel}>取消</Button><Button type="submit" variant="primary" disabled={disabled || !changed}>保存为新版本</Button></div>
   </form>;
+}
+
+function catalogServiceByModel(modelId: string | null | undefined): CatalogService | undefined {
+  if (!modelId || modelId === 'mock') return undefined;
+  return serviceCatalog.find(service => service.models.some(model => model.id === modelId))
+    ?? serviceCatalog.find(service => service.modelPattern.test(modelId));
+}
+
+/** D182: human-readable thinking effort line for 请求详情, showing the exact vendor mapping when explicit. */
+export function reasoningDetailText(
+  snapshot: Pick<RunSnapshot, 'reasoningEffort'>,
+  member: Pick<MemberSnapshot, 'providerId' | 'modelId'> | undefined,
+): string {
+  const effort: ReasoningEffort = snapshot.reasoningEffort ?? 'auto';
+  const label = reasoningEffortShortLabel(effort);
+  if (!member?.providerId || member.modelId === 'mock') {
+    return effort === 'auto'
+      ? '自动（已按模型默认发送）'
+      : `${label}（演示模型，已按默认示例回复）`;
+  }
+  if (effort === 'auto') {
+    return '自动（已按模型默认发送）';
+  }
+  const service = catalogServiceByModel(member.modelId);
+  if (!service || !member.modelId) {
+    return `${label}（已按模型默认发送）`;
+  }
+  const resolution = reasoningBodyOf(service, member.modelId, effort);
+  if (resolution.unsupported) {
+    return `${label}（${service.name} 该模型不支持调节，已按模型默认发送）`;
+  }
+  if (resolution.effective === 'off') {
+    return `${label}（${service.name} 映射为关闭思考）`;
+  }
+  if (resolution.body && 'reasoning_effort' in resolution.body) {
+    return `${label}（${service.name} 映射为 ${resolution.effective}）`;
+  }
+  if (resolution.body && 'thinking_budget' in resolution.body) {
+    return `${label}（${service.name} 映射为 thinking_budget=${String(resolution.body.thinking_budget)}）`;
+  }
+  if (resolution.body && resolution.body.enable_thinking === true) {
+    return `${label}（${service.name} 映射为开启深度思考）`;
+  }
+  return `${label}（已按模型默认发送）`;
 }
 
 /** The token count is a button, not a hover: it opens the request details. */
@@ -195,7 +243,12 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
       <IconButton size="sm" icon={Ellipsis} label="请求详情" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails(value => !value)} />
     </div>
     {details && <RequestDetails id={detailsId} usage={usage}
-      lines={[['角色', member?.roleTemplateId || '未记录'], ['服务', providerLabel(member, providers)], ['模型 ID', member?.modelId ?? '未记录']]} />}
+      lines={[
+        ['角色', member?.roleTemplateId || '未记录'],
+        ['服务', providerLabel(member, providers)],
+        ['模型 ID', member?.modelId ?? '未记录'],
+        ['思考强度', reasoningDetailText(snapshot, member)],
+      ]} />}
   </article>;
 }
 

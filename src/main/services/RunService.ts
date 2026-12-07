@@ -12,7 +12,7 @@ import type { WorkflowConfig, WorkflowSnapshot, WorkflowStep } from '../workflow
 import { DEFAULT_RUN_DURATION_MS, workflowPreviewInputSchema } from '../../shared/schemas/workflow';
 import { roomMessagesSchema } from '../../shared/schemas/app';
 import { PROTOCOL_VERSION } from '../../shared/schemas/common';
-import { normalizedChunkSchema, streamChatInputSchema } from '../../shared/schemas/provider';
+import { normalizedChunkSchema, streamChatInputSchema, type ReasoningEffort } from '../../shared/schemas/provider';
 import type { MemberSnapshot } from '../../shared/schemas/persistence';
 import type { Database, RunEventRecord, RunRecord, TurnRecord, VersionInput } from '../database/Database';
 import { affectedVersions, basisBefore, effectiveInstructions } from '../host/versions';
@@ -68,6 +68,8 @@ type RunContext = {
   groupChat?: boolean;
   interrupt?: boolean;
   turnFailed?: boolean;
+  /** D182: explicit host-chosen reasoning effort for this Run (`auto` when omitted). */
+  reasoningEffort?: ReasoningEffort;
 };
 
 export type RequestPreparation = {
@@ -151,6 +153,7 @@ export class RunService {
     private readonly readMemories: MemoryReader = () => [], private readonly readArtifacts: ArtifactReader = () => [],
     private readonly memoryOrganizer?: MemoryOrganizerHooks) {}
   private readonly pressureCache = new Map<string, { key: string; value?: ContextPressure }>();
+  private readonly runReasoningEfforts = new Map<string, ReasoningEffort>();
   /** D150: how long a scheduling request may take before the rules take over. */
   scheduleTimeoutMs = GROUP_CHAT_SCHEDULE_TIMEOUT_MS;
 
@@ -216,6 +219,7 @@ export class RunService {
       maxTurns: groupChat ? GROUP_CHAT_MAX_TURNS : Math.min(input.maxTurns ?? workflow?.config.limits.maxTurns ?? Math.max(3, members.length), workflow?.config.limits.maxTurns ?? Number.MAX_SAFE_INTEGER),
       maxDurationMs: Math.min(input.maxDurationMs ?? workflow?.config.limits.maxDurationMs ?? DEFAULT_RUN_DURATION_MS, workflow?.config.limits.maxDurationMs ?? Number.MAX_SAFE_INTEGER),
       outputTokenLimit: Math.min(input.outputTokenLimit ?? workflow?.config.limits.outputTokenLimit ?? DEFAULT_OUTPUT_TOKEN_LIMIT, workflow?.config.limits.outputTokenLimit ?? Number.MAX_SAFE_INTEGER),
+      ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
       abortController: new AbortController(), stopRequested: false, timedOut: false, promise: Promise.resolve(), elapsedBefore: 0, executing: false };
     this.schedule(context, () => {
       this.database.insertRun({ id: runId, roomId: input.roomId, status: 'idle', workflowSnapshot: workflow ?? input.workflowSnapshot ?? {}, mode: context.mode, maxTurns: context.maxTurns, maxDurationMs: context.maxDurationMs, outputTokenLimit: context.outputTokenLimit,
@@ -225,6 +229,10 @@ export class RunService {
       if (!willSchedule) {
         const distilled = distillDiscussionTitle(input.task);
         if (distilled) this.database.updateRunTitle(runId, distilled, { onlyIfUnset: true });
+      }
+      if (input.reasoningEffort !== undefined) {
+        const effort = input.reasoningEffort;
+        this.database.afterCommit(() => { this.runReasoningEfforts.set(runId, effort); });
       }
     });
     if (input.workflowPreviewId) this.workflowPreviews.delete(input.workflowPreviewId);
@@ -262,10 +270,12 @@ export class RunService {
       const versions = this.versionView(data);
       const lastFailure = turns.some(turn => turn.status === 'failed') ? this.database.latestTurnFailure(run.id) : undefined;
       const durationStop = this.durationStop(data);
+      const reasoningEffort = this.resolveRunReasoningEffort(run.id, attempts, turns);
       return runSnapshotSchema.parse({
         ...(lastFailure ? { lastFailure } : {}),
         ...(durationStop ? { durationStop } : {}),
         ...(title ? { title } : {}),
+        ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
         runId: run.id,
         roomId: run.roomId,
         status: run.status,
@@ -638,7 +648,7 @@ export class RunService {
     if (!parsed.success) throw new ContractError('invalid_input', parsed.error.issues[0]?.path[0] === 'content' ? 'content' : undefined);
     input = parsed.data;
     const run = this.requireRun(input.runId);
-    const fingerprint = createHash('sha256').update(JSON.stringify(['continueDiscussion', input.runId, input.content, input.agentId ?? null, ...(input.attachmentIds?.length ? [input.attachmentIds] : [])])).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify(['continueDiscussion', input.runId, input.content, input.agentId ?? null, ...(input.attachmentIds?.length ? [input.attachmentIds] : []), ...(input.reasoningEffort !== undefined ? [input.reasoningEffort] : [])])).digest('hex');
     const previous = this.database.findHostAction(run.id, input.clientRequestId);
     if (previous) {
       const continuation = this.database.listContinuations(run.id).find(item => item.actionId === previous.id);
@@ -651,6 +661,7 @@ export class RunService {
     if (plan.reason === 'context_exceeds') throw new ContractError('invalid_input', 'content');
     if (plan.reason) throw new ContractError('invalid_state');
     const context = this.contextFrom(run);
+    if (input.reasoningEffort !== undefined) context.reasoningEffort = input.reasoningEffort;
     const elapsedBaseMs = run.elapsedExecutionMs!;
     context.maxDurationMs = this.durationLimit({ run, continuations: [{ actionId: '', runId: run.id, agentIds: plan.agentIds, elapsedBaseMs, createdAt: '' }] });
     const actionId = randomUUID();
@@ -662,6 +673,10 @@ export class RunService {
       this.database.insertMessage({ id: messageId, roomId: run.roomId, runId: run.id, senderType: 'user', senderName: hostSenderName, content: input.content, status: 'completed', ...(attachments.length ? { attachments } : {}) });
       this.database.insertHostAction({ id: actionId, runId: run.id, clientRequestId: input.clientRequestId, kind: 'interject', status: 'applied', fingerprint, resultMessageId: messageId });
       this.database.insertContinuation({ actionId, runId: run.id, agentIds: plan.agentIds, elapsedBaseMs });
+      if (input.reasoningEffort !== undefined) {
+        const effort = input.reasoningEffort;
+        this.database.afterCommit(() => { this.runReasoningEfforts.set(run.id, effort); });
+      }
       this.appendEvent(run.id, 'host_updated', { actionId, kind: 'interject' });
       this.setRunState(run.id, { status: 'running', finishedAt: null, lastError: null }, { status: 'running' });
     });
@@ -1273,13 +1288,48 @@ export class RunService {
     return run;
   }
 
+  private resolveRunReasoningEffort(
+    runId: string,
+    attempts?: ReadonlyArray<{ turnId: string; attemptIndex: number; createdAt?: string | null; inputSnapshot?: StreamChatInput | null }>,
+    turns?: ReadonlyArray<Pick<TurnRecord, 'id' | 'turnIndex'>>,
+  ): ReasoningEffort | undefined {
+    const inMemory = this.runReasoningEfforts.get(runId);
+    if (inMemory !== undefined) return inMemory;
+    const list = [...(attempts ?? this.database.listAttempts(runId))];
+    if (!list.length) return undefined;
+    const turnOrder = new Map((turns ?? this.database.listTurns(runId)).map(turn => [turn.id, turn.turnIndex]));
+    list.sort((a, b) => {
+      const createdA = a.createdAt ?? '';
+      const createdB = b.createdAt ?? '';
+      if (createdA !== createdB) return createdA.localeCompare(createdB);
+      const turnA = turnOrder.get(a.turnId) ?? Number.MAX_SAFE_INTEGER;
+      const turnB = turnOrder.get(b.turnId) ?? Number.MAX_SAFE_INTEGER;
+      if (turnA !== turnB) return turnA - turnB;
+      return a.attemptIndex - b.attemptIndex;
+    });
+    for (let index = list.length - 1; index >= 0; index -= 1) {
+      const effort = list[index]?.inputSnapshot?.reasoningEffort;
+      if (effort !== undefined) return effort;
+    }
+    return undefined;
+  }
+
+  /** D182: updates active reasoning effort for an existing Run (e.g. non-group-chat interjections). */
+  setRunReasoningEffort(runId: string, reasoningEffort: ReasoningEffort): void {
+    this.runReasoningEfforts.set(runId, reasoningEffort);
+    const context = this.contexts.get(runId);
+    if (context) context.reasoningEffort = reasoningEffort;
+  }
+
   private contextFrom(run: RunRecord): RunContext {
     if (run.task === null || run.membersSnapshot === null || !run.membersSnapshot.length || run.nextTurnIndex === null || run.elapsedExecutionMs === null) throw new ContractError('unsupported');
     const plan = this.workflowPlan(run);
+    const reasoningEffort = this.resolveRunReasoningEffort(run.id);
     return { runId: run.id, roomId: run.roomId, members: run.membersSnapshot, ...(isGroupChatSnapshot(run.workflowSnapshot) ? { groupChat: true } : {}),
       mode: run.mode, maxTurns: Math.min(run.maxTurns, plan?.config.limits.maxTurns ?? Number.MAX_SAFE_INTEGER),
       maxDurationMs: this.durationLimit({ run, continuations: this.database.listContinuations(run.id) }),
       outputTokenLimit: Math.min(run.outputTokenLimit, plan?.config.limits.outputTokenLimit ?? Number.MAX_SAFE_INTEGER),
+      ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
       abortController: new AbortController(), stopRequested: false, timedOut: false, promise: Promise.resolve(), elapsedBefore: run.elapsedExecutionMs, executing: false };
   }
 
@@ -1540,7 +1590,7 @@ export class RunService {
    * words, and whoever was queued stands down; the chat is then decided again from this message. Nothing aborted is ever sent again.
    * `record` writes the host action in the same transaction.
    */
-  sendGroupChatMessage<T>(runId: string, input: { content: string; attachments: readonly ImageAttachment[] }, record: (messageId: string) => T & { actionId: string }): T {
+  sendGroupChatMessage<T>(runId: string, input: { content: string; attachments: readonly ImageAttachment[]; reasoningEffort?: ReasoningEffort }, record: (messageId: string) => T & { actionId: string }): T {
     const run = this.requireRun(runId);
     if (!this.isGroupChat(run) || run.task === null || !run.membersSnapshot?.length || run.nextTurnIndex === null || run.elapsedExecutionMs === null) throw new ContractError('unsupported');
     if (run.status === 'cancelling' || run.status === 'idle') throw new ContractError('invalid_state');
@@ -1555,6 +1605,13 @@ export class RunService {
     const write = () => {
       this.database.insertMessage({ id: messageId, roomId: run.roomId, runId, senderType: 'user', senderName: hostSenderName, content: input.content, status: 'completed', ...(input.attachments.length ? { attachments: [...input.attachments] } : {}) });
       result = record(messageId);
+      if (input.reasoningEffort !== undefined) {
+        const effort = input.reasoningEffort;
+        this.database.afterCommit(() => {
+          context.reasoningEffort = effort;
+          this.runReasoningEfforts.set(runId, effort);
+        });
+      }
       this.openRound(context, input.content, messageId, messageId, input.attachments.length > 0);
       this.appendEvent(runId, 'host_updated', { actionId: result.actionId, kind: 'interject' });
       this.database.afterCommit(() => this.memoryOrganizer?.hostMessageArrived(runId));
@@ -2013,10 +2070,17 @@ export class RunService {
         : repeat.kind === 'regenerate' ? { origin: 'regenerate', parentMessageId: repeat.sourceMessageId, actionId: repeat.actionId, activate: !job,
           basis: basisBefore(snapshot.messages, snapshot.versions, turnId) }
         : { origin: repeat.kind, ...(source ? { parentMessageId: source.messageId } : {}), ...(source?.basis ? { basis: source.basis } : {}) };
+      const effort = context.reasoningEffort;
+      const hadNonAutoAttempt = snapshot.attempts.some(attempt => attempt.inputSnapshot?.reasoningEffort !== undefined && attempt.inputSnapshot.reasoningEffort !== 'auto');
       const inputSnapshot=streamChatInputSchema.parse({ requestId, modelId: repeat?.modelId ?? member.modelId ?? 'mock',
         outputTokenLimit:this.memberOutputLimit(context.outputTokenLimit,member),agentRole:cue?`chat:${cue.length}:${cue.intent}`:member.roleTemplateId,turnIndex,
-        // D152: only a short reply skips thinking; what the host asked to have delivered gets all of it.
-        ...(cue&&skipsThinking(cue)?{fastReply:true as const}:{}),
+        // D182: explicit non-auto effort overrides member fastReply; auto/omitted preserves D152 fastReply on short replies.
+        ...(effort && effort !== 'auto'
+          ? { reasoningEffort: effort }
+          : {
+              ...(effort === 'auto' && hadNonAutoAttempt ? { reasoningEffort: 'auto' as const } : {}),
+              ...(cue && skipsThinking(cue) ? { fastReply: true as const } : {}),
+            }),
         messages:this.buildMessages(snapshot.run,member,turnIndex,preparation) });
       if (tracked) this.registry!.checkGeneration(member.providerId!, inputSnapshot);
       if (this.deadlineReached(context)) throw new ContractError('timeout');

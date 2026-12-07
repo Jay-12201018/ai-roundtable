@@ -25,6 +25,7 @@
 .theme-choices { max-width: 520px; }
 .theme-choices .choice { align-items: center; text-align: center; min-height: 88px; justify-content: center; }
 .theme-choices .choice b { flex-direction: column; padding-right: 0; gap: 8px; }
+.notify-section { margin-top: 28px; max-width: 520px; }
 
 .net-body { padding: 16px; }
 .net-host { width: 150px; }

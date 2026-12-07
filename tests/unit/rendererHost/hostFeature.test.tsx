@@ -267,7 +267,7 @@ describe('Provider names in member identity lines', () => {
     render(<TimelineOnly snapshot={withProvider(providerId)} providers={{ state: 'ready', names: new Map([[providerId, 'DeepSeek 直连']]), models: new Map([[`${providerId}:deepseek-flash`, 'DeepSeek Flash']]) }} />);
     expect(models().length).toBeGreaterThan(0);
     for (const line of models()) expect(line).toBe('DeepSeek Flash');
-    for (const line of details()) expect(line).toBe('角色Drafter服务DeepSeek 直连模型 IDdeepseek-flash');
+    for (const line of details()) expect(line).toBe('角色Drafter服务DeepSeek 直连模型 IDdeepseek-flash思考强度自动（已按模型默认发送）');
     expect(document.body.textContent).not.toContain(providerId);
   });
 

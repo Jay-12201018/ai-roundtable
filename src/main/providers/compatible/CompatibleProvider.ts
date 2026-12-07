@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { ContractError, toPublicError } from '../../../shared/contracts/errors';
 import type { KeyReference, ProviderConfiguration } from '../../../shared/contracts/configuration';
 import { providerBaseUrlSchema, providerConfigurationSchema } from '../../../shared/schemas/configuration';
-import { connectionLevelSchema, streamChatInputSchema, testConnectionInputSchema } from '../../../shared/schemas/provider';
+import { connectionLevelSchema, streamChatInputSchema, testConnectionInputSchema, type ReasoningEffort } from '../../../shared/schemas/provider';
+import type { ReasoningBodyResolution } from '../../../shared/serviceCatalog';
 import { idSchema, looksLikeApiKey } from '../../../shared/schemas/common';
 import type { ErrorCode, NetworkPhase } from '../../../shared/schemas/error';
 import type { ConnectionTestResult, NormalizedChunk, ProviderAdapter, ProviderMessage, StreamChatInput, TestConnectionInput } from '../types';
@@ -26,6 +27,8 @@ export interface CompatibleOptions {
   readImage?: (attachmentId: string) => Promise<Uint8Array>;
   /** D152: what turns thinking off for a model, as the catalog has it; nothing for a model it does not say this of. */
   fastReplyBody?: (modelId: string) => Readonly<Record<string, unknown>> | undefined;
+  /** D182: vendor-documented reasoning effort body fields for a model; undefined body skips extra fields to prevent HTTP 400. */
+  reasoningBody?: (modelId: string, effort: ReasoningEffort) => ReasoningBodyResolution;
 }
 const tokenCount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const completionChunk = z.object({
@@ -126,6 +129,7 @@ export class CompatibleProvider implements ProviderAdapter {
   private readonly diagnostics?: DiagnosticObserver;
   private readonly readImage?: CompatibleOptions['readImage'];
   private readonly fastReplyBody?: CompatibleOptions['fastReplyBody'];
+  private readonly reasoningBody?: CompatibleOptions['reasoningBody'];
 
   constructor(options: CompatibleOptions) {
     try {
@@ -142,6 +146,7 @@ export class CompatibleProvider implements ProviderAdapter {
       this.diagnostics = options.diagnostics;
       this.readImage = options.readImage;
       this.fastReplyBody = options.fastReplyBody;
+      this.reasoningBody = options.reasoningBody;
     } catch (error) { throw new ContractError(error instanceof ContractError ? error.code : 'invalid_input'); }
   }
 
@@ -174,9 +179,14 @@ export class CompatibleProvider implements ProviderAdapter {
     try {
       const parsed = parse(streamChatInputSchema, withoutSignal(input)); scope.check();
       if (parsed.outputTokenLimit === undefined) throw new ContractError('invalid_input');
+      const extraBody = parsed.reasoningEffort && parsed.reasoningEffort !== 'auto'
+        ? this.reasoningBody?.(parsed.modelId, parsed.reasoningEffort)?.body
+        : parsed.fastReply
+          ? this.fastReplyBody?.(parsed.modelId)
+          : undefined;
       const body = {
         // First, so nothing in it can replace what the request itself says.
-        ...(parsed.fastReply ? this.fastReplyBody?.(parsed.modelId) : undefined),
+        ...extraBody,
         model: parsed.modelId, messages: await scope.wait(() => this.wireMessages(parsed.messages)), stream: true, max_tokens: parsed.outputTokenLimit,
         stream_options: { include_usage: true },
       };

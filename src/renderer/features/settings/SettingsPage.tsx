@@ -4,7 +4,7 @@ import type { ProviderConfiguration, ProviderReadiness, ProviderSettingsApiContr
 import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { RoomPage } from '../rooms/RoomPage';
 import { defaultModelFor } from '../rooms/templates';
-import { Choice, cx } from '../../components/ui';
+import { Choice, Switch, cx } from '../../components/ui';
 import { themeLabels, type Theme } from '../../theme/useTheme';
 import { ConnectWizard, type ConnectWizardProps } from './ConnectWizard';
 import { ServicesPanel } from './ServicesPanel';
@@ -31,6 +31,25 @@ export function useReadiness(api: ProviderSettingsApiContract, key: unknown) {
   return { rows, reload };
 }
 
+export const NOTIFY_ON_COMPLETE_STORAGE_KEY = 'roundtable.notifyOnComplete';
+
+export function readNotifyOnComplete(): boolean {
+  try {
+    const raw = localStorage.getItem(NOTIFY_ON_COMPLETE_STORAGE_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function writeNotifyOnComplete(value: boolean): void {
+  try {
+    localStorage.setItem(NOTIFY_ON_COMPLETE_STORAGE_KEY, String(value));
+  } catch {
+    /* The choice still applies to this window. */
+  }
+}
+
 export type SettingsPageProps = {
   api: ProviderSettingsApiContract;
   memory?: MemoryApiContract;
@@ -39,11 +58,21 @@ export type SettingsPageProps = {
   onConnected?: ConnectWizardProps['onConnected']; onStart?: ConnectWizardProps['onStart'];
   /** D167: the 常用阵容 is edited here; without it the section says so. */
   rooms?: RoomManagementApiContract;
+  /** D182: whether to notify when a background discussion finishes. */
+  notifyOnComplete?: boolean;
+  onNotifyOnCompleteChange?: (value: boolean) => void;
 };
 
 /** 设置: a sub-navigation (horizontal tabs when narrow) and one section at a time. */
-export function SettingsPage({ api, memory, providers, providerLoadState, onProvidersChanged, theme, setTheme, section, onSection, onConnected, onStart, rooms }: SettingsPageProps) {
+export function SettingsPage({ api, memory, providers, providerLoadState, onProvidersChanged, theme, setTheme, section, onSection, onConnected, onStart, rooms, notifyOnComplete, onNotifyOnCompleteChange }: SettingsPageProps) {
   const [wizard, setWizard] = useState<{ rekey?: ProviderConfiguration }>();
+  const [localNotify, setLocalNotify] = useState<boolean>(() => readNotifyOnComplete());
+  const notifyEnabled = notifyOnComplete ?? localNotify;
+  const handleNotifyChange = (next: boolean) => {
+    setLocalNotify(next);
+    writeNotifyOnComplete(next);
+    onNotifyOnCompleteChange?.(next);
+  };
   const readiness = useReadiness(api, providers);
   const changed = () => { onProvidersChanged(); void readiness.reload(); };
   // Opening 设置 reads the services afresh, so a change made elsewhere (another window, a restart) is never stale here.
@@ -63,6 +92,18 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
           const Icon = themeIcons[value];
           return <Choice key={value} selected={theme === value} onSelect={() => setTheme(value)} title={themeLabels[value]} icon={<Icon aria-hidden size={18} />} />;
         })}</div>
+        <section className="section notify-section" aria-label="桌面提醒">
+          <h2>桌面提醒</h2>
+          <div className="card">
+            <div className="card-row">
+              <span className="grow">
+                <b>后台讨论完成时通知</b>
+                <small>应用窗口不在前台时，本轮讨论完成后发送一条系统通知，点击可切回窗口。</small>
+              </span>
+              <Switch label="后台讨论完成时通知" checked={notifyEnabled} onChange={handleNotifyChange} />
+            </div>
+          </div>
+        </section>
       </>}
       {section === 'privacy' && <>
         <div className="page-head"><div className="grow"><h1>数据与隐私</h1><p>AI 圆桌没有自己的服务器，也不收集使用数据。</p></div></div>

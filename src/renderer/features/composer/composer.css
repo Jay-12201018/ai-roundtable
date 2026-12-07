@@ -13,7 +13,8 @@
 .dock.is-centered .composer-row { padding: 4px 10px 10px 12px; }
 .dock.is-centered .dock-hint { margin-top: 8px; }
 .dock.is-centered .settings-pop,
-.dock.is-centered .mention-pop { top: calc(100% + 6px); bottom: auto; max-height: min(300px, 44dvh); overflow-y: auto; }
+.dock.is-centered .mention-pop,
+.dock.is-centered .effort-pop { top: calc(100% + 6px); bottom: auto; max-height: min(440px, 60dvh); }
 .next-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 6px 8px; font-size: 13px; line-height: 20px; color: var(--text-2); }
 .next-strip svg { flex: none; align-self: flex-start; margin-top: 3px; }
 .next-strip > span { flex: 1 1 0; min-width: 0; }
@@ -80,6 +81,29 @@
 .mention-item small { color: var(--text-3); font-size: 12px; line-height: 16px; }
 .mention-empty { margin: 4px 8px; font-size: 13px; color: var(--text-2); }
 .pop-foot { margin: 4px 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-3); line-height: 18px; }
+
+/* D182: compact reasoning effort picker anchored cleanly to the composer toolbar chip. */
+.effort-picker { position: relative; display: inline-flex; }
+.effort-trigger { font-weight: 500; }
+.effort-pop {
+  left: 0; bottom: calc(100% + 8px); width: min(320px, calc(100vw - 48px));
+  display: flex; flex-direction: column; max-height: min(440px, 72dvh); overflow: hidden;
+}
+.effort-list { display: grid; gap: 2px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.effort-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 5px 8px; border: 0; border-radius: var(--r-sm);
+  background: transparent; text-align: left; color: var(--text); cursor: pointer;
+}
+.effort-item.is-active, .effort-item:hover { background: var(--surface-2); }
+.effort-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.effort-item-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.effort-item-title { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text); }
+.effort-item.is-selected .effort-item-title { color: var(--accent); font-weight: 600; }
+.effort-item-note { font-size: 12px; line-height: 16px; color: var(--text-3); }
+.effort-check { flex: none; color: var(--accent); }
+.effort-foot { margin-top: 6px; margin-bottom: 4px; color: var(--text-2); }
+.effort-foot.is-warn { color: var(--warn); }
 
 @media (max-width: 1023px) {
   .dock { padding: 0 12px 10px; }

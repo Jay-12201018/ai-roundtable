@@ -8,6 +8,31 @@
 .ctx-sec p { margin: 0 0 10px; }
 .ctx-lead { margin-top: -4px !important; }
 .ctx-note { margin: 8px 2px 0 !important; }
+.ctx-effort { margin: 6px 0 0 !important; }
+
+/* D182: context window pressure bar in 本场信息 › 进度. */
+.pressure-track {
+  position: relative; width: 100%; height: 6px;
+  border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden;
+}
+.pressure-fill {
+  height: 100%; border-radius: var(--r-pill);
+  background: var(--accent); transition: width .2s ease;
+}
+.pressure-track.is-near .pressure-fill { background: var(--warn); }
+.pressure-track.is-over .pressure-fill { background: var(--danger); }
+.ctx-pressure-sub { margin: 4px 2px 0 !important; font-size: 12px; line-height: 18px; }
+.ctx-pressure-alert {
+  margin-top: 10px; padding: 10px 12px;
+  border-radius: var(--r-sm); display: grid; gap: 8px; justify-items: start;
+}
+.ctx-pressure-alert.is-near {
+  background: var(--warn-soft); border-left: 3px solid var(--warn); color: var(--text);
+}
+.ctx-pressure-alert.is-over {
+  background: var(--danger-soft); border-left: 3px solid var(--danger); color: var(--text);
+}
+.ctx-pressure-alert p { margin: 0; color: var(--text); line-height: 19px; }
 
 
 .steps { list-style: none; margin: 0 0 8px; padding: 0; }

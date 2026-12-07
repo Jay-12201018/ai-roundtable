@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { ArrowUp, AtSign, Check, ChevronDown, Clock, Ellipsis, JapaneseYen, Pause, Pin, Play, Square, StepForward, Workflow } from 'lucide-react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { ArrowUp, AtSign, Check, ChevronDown, Clock, Ellipsis, Pause, Pin, Play, Square, StepForward, Workflow } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
+import type { ReasoningEffort } from '../../../shared/schemas/provider';
 import { Avatar, Button, IconButton, cx, useDismiss } from '../../components/ui';
 import type { RunApiContract } from '../../../shared/contracts/run';
+import type { ContinueDiscussionInput } from '../../../shared/schemas/continuation';
 import { canContinueRun, canDirectRun, nextSpeaker, nextSpeakerText, scheduledNext } from '../host/model';
 import { parseMentions } from '../../../shared/groupChat';
 import { Logo } from '../shell/Logo';
@@ -15,6 +17,7 @@ import { useImageDraft, useImageInput, type DraftImage, type ImageDraft } from '
 import { imageAudienceNotes } from '../attachments/support';
 import type { AttachmentApiContract } from '../../../shared/contracts/app';
 import type { ImageSupport } from '../../../shared/serviceCatalog';
+import { ReasoningEffortPicker, catalogServiceForMember, type ReasoningEffortTarget } from './ReasoningEffortPicker';
 import './composer.css';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent);
@@ -49,6 +52,12 @@ export type TaskSettings = {
   outputLimitText: string; setOutputLimitText: (value: string) => void; outputLimitValid: boolean;
   stepMode: boolean; setStepMode: (value: boolean) => void;
   workflowLabel: string; onOpenWorkflow?: () => void;
+  reasoning?: {
+    value: ReasoningEffort;
+    onChange: (value: ReasoningEffort) => void;
+    targets?: readonly ReasoningEffortTarget[];
+    readinessKnown?: boolean;
+  };
 };
 
 /** 未开始: a multi-line goal, the discussion settings as chips, and 开始讨论 in the slot 暂停 will take (D098). */
@@ -78,6 +87,9 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
   const close = useCallback(() => setMoreOpen(false), []);
   useDismiss(moreOpen && !invalid, close, [popover, trigger]);
   useAutosize(area, draft, centered ? 56 : 48);
+  const [fallbackEffort, setFallbackEffort] = useState<ReasoningEffort>('auto');
+  const effortValue = settings.reasoning?.value ?? fallbackEffort;
+  const onEffortChange = settings.reasoning?.onChange ?? setFallbackEffort;
   const panelId = useId();
   return <div className={cx('dock', centered && 'is-centered')}>
     <div className="dock-inner" ref={chatDock}>
@@ -117,6 +129,12 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
               {settings.onOpenWorkflow && <button type="button" className="chip" onClick={settings.onOpenWorkflow} aria-label={`讨论方式：${settings.workflowLabel}`} title="选择谁在什么时候发言"><Workflow aria-hidden size={15} />{settings.workflowLabel}<ChevronDown aria-hidden size={14} /></button>}
               {!chat && <label className={cx('chip', 'chip-check', settings.stepMode && 'is-on')} title="每位成员说完一次就停下，方便你插话或点名，再点「下一步」或「继续」">
                 <input type="checkbox" checked={settings.stepMode} onChange={event => settings.setStepMode(event.target.checked)} />每回合后暂停</label>}
+              <ReasoningEffortPicker
+                value={effortValue}
+                onChange={onEffortChange}
+                targets={settings.reasoning?.targets}
+                readinessKnown={settings.reasoning?.readinessKnown}
+              />
               <IconButton icon={Ellipsis} label="更多设置" className="chip-icon" aria-expanded={open} aria-controls={panelId} onClick={() => setMoreOpen(value => !value)} />
             </div>
             <div className="controls">
@@ -297,7 +315,7 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
  * 运行中: the box is the interjection box. Enter sends, Shift+Enter adds a line, `@` names the next speaker (D4),
  * and 设为持续指令 turns the text into a standing instruction. The run controls sit at its right.
  */
-export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport }: {
+export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown }: {
   snapshot: RunSnapshot; commands: HostCommands; controls?: RunControls;
   /** For a Run that is no longer live: what sits in the primary slot instead of the run controls. */
   settledSlot?: ReactNode; notices?: ReactNode; instructionsWritable: boolean;
@@ -305,6 +323,8 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   continueApi?: Pick<RunApiContract, 'previewContinuation' | 'continueDiscussion'>; onContinued?: () => void;
   /** D147: with this, the box takes images; `imageSupport` says who will not see them. */
   attachmentApi?: AttachmentApiContract; imageSupport?: (member: { providerId: string | null; modelId: string | null }) => ImageSupport | undefined;
+  /** D182: current members' resolved catalog services for honest thinking-effort compatibility hints. */
+  reasoningTargets?: readonly ReasoningEffortTarget[]; readinessKnown?: boolean;
 }) {
   const key = snapshot.runId;
   const [rememberedImages] = useState(() => ({ initial: interjectionImages.get(key) ?? [], save: (items: readonly DraftImage[]) => { if (items.length) interjectionImages.set(key, items); else interjectionImages.delete(key); } }));
@@ -334,7 +354,31 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   useDismiss(chatMentions.menu !== undefined, chatMentions.close, [dockRef]);
   const named = continuing ? mentionedMembers(text, options) : [];
   const noop = useCallback(() => {}, []);
-  const continuation = useContinuation(continueApi, snapshot.runId, continuing, { content: text, ...(named.length === 1 ? { agentId: named[0].agentId } : {}) }, onContinued ?? noop);
+  const authoritativeEffort: ReasoningEffort = snapshot.reasoningEffort ?? 'auto';
+  const [draftEffort, setDraftEffort] = useState<ReasoningEffort>(authoritativeEffort);
+  const syncedEffortRef = useRef<{ runId: string; effort: ReasoningEffort }>({ runId: snapshot.runId, effort: authoritativeEffort });
+  useEffect(() => {
+    if (syncedEffortRef.current.runId !== snapshot.runId || syncedEffortRef.current.effort !== authoritativeEffort) {
+      syncedEffortRef.current = { runId: snapshot.runId, effort: authoritativeEffort };
+      setDraftEffort(authoritativeEffort);
+    }
+  }, [snapshot.runId, authoritativeEffort]);
+  const effortPayload = draftEffort !== authoritativeEffort || draftEffort !== 'auto' ? { reasoningEffort: draftEffort } : undefined;
+  const effortPayloadRef = useRef(effortPayload);
+  effortPayloadRef.current = effortPayload;
+  const continuationApi = useMemo(() => continueApi ? {
+    previewContinuation: continueApi.previewContinuation,
+    continueDiscussion: (input: ContinueDiscussionInput) => continueApi.continueDiscussion({
+      ...input,
+      ...(effortPayloadRef.current ?? {}),
+    }),
+  } : undefined, [continueApi]);
+  const resolvedTargets = useMemo<readonly ReasoningEffortTarget[]>(() => reasoningTargets ?? members.map(member => ({
+    name: member.displayName,
+    service: catalogServiceForMember(member),
+    modelId: member.modelId,
+  })), [reasoningTargets, members]);
+  const continuation = useContinuation(continuationApi, snapshot.runId, continuing, { content: text, ...(named.length === 1 ? { agentId: named[0].agentId } : {}) }, onContinued ?? noop);
   const busy = commands.pending !== undefined || continuation.sending || images.uploading;
   const hasContent = text.trim().length > 0 || images.attachmentIds.length > 0;
   const attached = images.attachmentIds.length ? { attachmentIds: images.attachmentIds } : {};
@@ -382,7 +426,7 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   const send = async () => {
     if (!hasContent || busy || !commands.available) return;
     if (chat) {
-      const result = await commands.request('chat', { kind: 'interject', content: text.trim() ? text : '', ...attached }, { quiet: true });
+      const result = await commands.request('chat', { kind: 'interject', content: text.trim() ? text : '', ...attached, ...(effortPayload ?? {}) }, { quiet: true });
       commands.report(result.ok ? {} : { error: `没有发出去：${result.message}内容保留在输入框里。` });
       if (result.ok) { setText(''); images.clear(); }
       return;
@@ -395,7 +439,9 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
       setText(''); images.clear();
       return;
     }
-    const result = await sendInterjection(text, options, override?.agentId, commands.request, scheduledNext(snapshot), images.attachmentIds);
+    const requestWithEffort: typeof commands.request = (reqKey, command, reqOptions) =>
+      commands.request(reqKey, command.kind === 'interject' && effortPayload ? { ...command, ...effortPayload } : command, reqOptions);
+    const result = await sendInterjection(text, options, override?.agentId, requestWithEffort, scheduledNext(snapshot), images.attachmentIds);
     commands.report({ notice: result.notice, error: result.error });
     if (result.clear) { setText(''); images.clear(); }
   };
@@ -467,6 +513,7 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
           <div className="chips">
             <AttachImageButton draft={images} />
             <button type="button" className="chip" aria-expanded={(chat ? chatMentions.menu : menu) !== undefined} aria-controls={menuId} onClick={() => chat ? chatMentions.toggle() : menu ? setMenu(undefined) : openMenu()}><AtSign aria-hidden size={15} />点名</button>
+            <ReasoningEffortPicker value={draftEffort} onChange={setDraftEffort} targets={resolvedTargets} readinessKnown={readinessKnown} disabled={busy} />
             <button type="button" className="chip" disabled={!text.trim() || busy || !instructionsWritable} title="把这段话作为持续指令：之后每位成员的每次发言都遵守，可随时修改或清除。图片不会带进持续指令" onClick={() => void addInstruction()}><Pin aria-hidden size={15} />设为持续指令</button>
           </div>
           {controls ? (chat ? <ChatControls controls={controls} /> : <LiveControls controls={controls} />) : <div className="controls">{settledSlot}</div>}
