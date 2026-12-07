@@ -3,7 +3,7 @@ import { workflowPreviewInputSchema, workflowPreviewSchema } from '../schemas/wo
 import { createDemoInputSchema, createDemoResultSchema, notifyInputSchema, roomMessagesSchema } from '../schemas/app';
 import { idSchema, PROTOCOL_VERSION } from '../schemas/common';
 import { apiErrorSchema } from '../schemas/error';
-import { continueMessageInputSchema, exportRunMarkdownInputSchema, exportRunMarkdownResultSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
+import { continueMessageInputSchema, exportRunMarkdownInputSchema, exportRunMarkdownResultSchema, forkRunInputSchema, forkRunResultSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
 import { searchQueryInputSchema, searchQueryResultSchema } from '../schemas/search';
 import { ContractError } from './errors';
 import { roomManagementContracts, providerSettingsContracts } from './configuration';
@@ -47,6 +47,7 @@ export const ipcContracts = {
   'run.start': { input: startRunInputSchema, output: runSnapshotSchema },
   'run.rename': { input: renameRunInputSchema, output: renameRunResultSchema },
   'run.exportMarkdown': { input: exportRunMarkdownInputSchema, output: exportRunMarkdownResultSchema },
+  'run.fork': { input: forkRunInputSchema, output: forkRunResultSchema },
   'run.pause': { input: idSchema, output: z.undefined() },
   'run.stop': { input: idSchema, output: z.undefined() },
   'run.step': { input: idSchema, output: z.undefined() },
@@ -169,6 +170,13 @@ export function parseIpcOutput<C extends IpcChannel>(channel: C, input: IpcInput
     const result = data as IpcOutput<'run.exportMarkdown'>;
     const request = input as IpcInput<'run.exportMarkdown'>;
     matches = result.runId === request.runId && result.target === request.target;
+  }
+  if (channel === 'run.fork') {
+    const result = data as IpcOutput<'run.fork'>;
+    const request = input as IpcInput<'run.fork'>;
+    matches = result.snapshot.runId === result.runId
+      && result.snapshot.roomId === result.roomId
+      && result.snapshot.forkedFrom?.runId === request.runId;
   }
   if (channel === 'search.query') {
     matches = (data as IpcOutput<'search.query'>).query === (input as IpcInput<'search.query'>).query;

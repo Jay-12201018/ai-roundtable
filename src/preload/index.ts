@@ -130,6 +130,7 @@ const api: RoundtableApiContract = {
     start: (input) => invoke('run.start', input),
     rename: (input) => invoke('run.rename', input),
     exportMarkdown: (input) => invoke('run.exportMarkdown', input),
+    fork: (input) => invoke('run.fork', input),
     pause: (runId) => invoke('run.pause', runId),
     stop: (runId) => invoke('run.stop', runId),
     step: (runId) => invoke('run.step', runId),

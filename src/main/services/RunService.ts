@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setImmediate as drainReadyCallbacks } from 'node:timers/promises';
 import type { RunEvent, RunSnapshot, RunSubscription, RunStatus, TurnStatus } from '../../shared/types/run';
 import { assertRunCommand, canRetryTurn, transitionRun, transitionTurn } from '../orchestrator/stateMachine';
-import type { RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
+import type { ForkRunInput, ForkRunResult, RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
 import type { InterruptedRunDecision } from '../../shared/types/run';
 import { ContractError, toPublicError } from '../../shared/contracts/errors';
 import { failedBeforeWriting, inputError, publicError, type ErrorCode } from '../../shared/schemas/error';
@@ -270,6 +270,11 @@ export class RunService {
     });
   }
 
+  /** D185: fork a new discussion from any completed public message (implemented in task 7D). */
+  forkRun(_input: ForkRunInput): ForkRunResult {
+    throw new ContractError('unsupported');
+  }
+
   private snapshotFrom(data: ReturnType<Database['readRunSnapshot']>): RunSnapshot {
       const {run,turns,messages,attempts,sequence} = data;
       const {id,roomId,status,workflowSnapshot,lastError,title,...execution} = run;
@@ -310,6 +315,7 @@ export class RunService {
         ...(data.taskAttachments ? { taskAttachments: data.taskAttachments } : {}),
         ...(data.taskDocuments?.length ? { taskDocuments: data.taskDocuments } : {}),
         ...(data.projectDocuments?.length ? { projectDocuments: data.projectDocuments } : {}),
+        ...(data.forkedFrom ? { forkedFrom: data.forkedFrom } : {}),
         updatedAt: run.updatedAt,startedAt:run.startedAt??undefined,execution,
         attempts:attempts.map(({inputSnapshot,providerRequestId,...safe})=>safe),
         versions, host: this.hostView(data), usage: data.usage,

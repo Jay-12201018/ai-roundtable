@@ -60,6 +60,7 @@ export const providerSummarySchema = z.object({
 export const roomKindSchema = z.enum(['project', 'standalone', 'lineup']);
 /** D169: how a room's new discussions talk: the group chat, or one of the four stricter flows. */
 export const discussionModeSchema = z.enum(['group-chat', 'free-chat', 'two-model-dialogue', 'review-revision', 'deep-debate']);
+export type DiscussionModeId = z.infer<typeof discussionModeSchema>;
 /** D168: the 项目说明 goes with every request of the project's discussions, so it is kept to a size every model has room for. */
 export const PROJECT_BRIEF_MAX_CHARS = 4000;
 export const projectBriefSchema = z.string().max(PROJECT_BRIEF_MAX_CHARS);
@@ -94,12 +95,21 @@ export const reorderAgentsInputSchema = z.object({ roomId: idSchema, agentIds: z
   .refine((input) => new Set(input.agentIds).size === input.agentIds.length, 'Agent identities must be unique');
 export const roomConfigurationsSchema = z.array(roomConfigurationSchema);
 /**
- * D167: a new 独立讨论. Its members are copied from the 常用阵容, or from another 独立讨论 to carry on with the same people. A member
- * with no model of their own gets `fallbackModel`, which Main checks like any other choice.
+ * D167 / D185: a new 独立讨论. Its members are copied from the 常用阵容, or from another 独立讨论 to carry on with the same people,
+ * or initialized atomically from a scenario preset (`members` + `defaultMode`) without touching the 常用阵容. A member with no
+ * model of their own gets `fallbackModel`, which Main checks like any other choice.
  */
+export const standalonePresetMemberSchema = z.object({
+  displayName: z.string().trim().min(1).max(120),
+  roleTemplateId: z.string().trim().min(1).max(120),
+  systemPrompt: z.string().max(20000).default(''),
+}).strict();
 export const createStandaloneInputSchema = z.object({
   fromRoomId: idSchema.optional(),
   fallbackModel: z.object({ providerId: idSchema, modelId: modelIdSchema }).strict().optional(),
+  /** D185: optional scenario preset mode and members for atomic standalone room creation. */
+  defaultMode: discussionModeSchema.optional(),
+  members: z.array(standalonePresetMemberSchema).min(1).max(8).optional(),
 }).strict();
 export const agentConfigurationsSchema = z.array(agentConfigurationSchema);
 export const providerSummariesSchema = z.array(providerSummarySchema);
@@ -126,6 +136,8 @@ export const modelReadinessSchema = z.object({
   usable: z.boolean(), blockedBy: z.enum(['disabled', 'invalid', 'unsupported', 'key']).nullable(),
   /** D143: the service's own list no longer has it. Nothing is changed; the host decides. */
   delisted: z.boolean().optional(),
+  /** D185: whether this model comes from the built-in curated catalog or live account `/models` discovery. */
+  source: z.enum(['catalog', 'discovered']).optional(),
 }).strict().refine(value => value.usable === (value.blockedBy === null), 'A model is usable exactly when nothing blocks it');
 export const refreshModelsInputSchema = providerIdInputSchema.extend({ force: z.boolean().optional() }).strict();
 export const refreshModelsResultSchema = providerIdInputSchema.extend({ outcome: z.union([modelDiscoveryOutcomeSchema, z.literal('skipped')]) }).strict();
@@ -135,8 +147,8 @@ export const providerReadinessSchema = z.object({
   supported: z.boolean(),
   /** Where this service's Key and content go. */
   baseUrl: z.string().max(2048).nullable(), models: z.array(modelReadinessSchema).max(512),
-  /** D143: how the last look at the service's own model list went, if there was one. */
-  discovery: z.object({ outcome: modelDiscoveryOutcomeSchema, checkedAt: z.string().max(64) }).strict().nullable().optional(),
+  /** D143 / D185: how the last look at the service's own model list went, and how many new models were discovered. */
+  discovery: z.object({ outcome: modelDiscoveryOutcomeSchema, checkedAt: z.string().max(64), discoveredCount: z.number().int().min(0).optional() }).strict().nullable().optional(),
 }).strict();
 export const providerReadinessListSchema = z.array(providerReadinessSchema);
 
@@ -177,6 +189,9 @@ export const runSummarySchema = z.object({
   durationStop: z.literal(true).optional(),
   /** D149: a group chat, which waits for the host when it has nothing to say. */
   groupChat: z.literal(true).optional(),
+  /** D185: optional branch provenance when this discussion was forked from another Run. */
+  forkedFromRunId: idSchema.optional(),
+  forkedAtMessageNumber: z.number().int().min(1).optional(),
 }).strict();
 /** D167: one 独立讨论 as the sidebar lists it: its room, its discussion and who took part, in speaking order. */
 export const standaloneDiscussionSchema = z.object({ room: roomConfigurationSchema, run: runSummarySchema, members: z.array(z.string()).max(64) }).strict()

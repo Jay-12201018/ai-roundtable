@@ -142,11 +142,12 @@ export class ProviderSettingsService implements ProviderSettingsApiContract {
         const ids = mock ? ['mock'] : [...new Set([...(service?.models ?? []).map(model => model.id), ...added, configuration?.defaultModelId, ...(configuration?.customModels ?? []).map(model => model.id)].filter((id): id is string => Boolean(id)))];
         const key = mock || !configuration ? undefined : await this.keys.getProviderKeyState(summary.id);
         const keyUsable = key?.state === 'configured' || key?.state === 'session';
-        result.push({ providerId: summary.id, keyState: key?.state ?? 'none', supported: mock || Boolean(service), discovery: discovery ? { outcome: discovery.outcome, checkedAt: discovery.checkedAt } : null, baseUrl: (configuration && registry.targetOf(configuration)) ?? null,
+        result.push({ providerId: summary.id, keyState: key?.state ?? 'none', supported: mock || Boolean(service), discovery: discovery ? { outcome: discovery.outcome, checkedAt: discovery.checkedAt, ...(discovery.outcome === 'listed' ? { discoveredCount: added.length } : {}) } : null, baseUrl: (configuration && registry.targetOf(configuration)) ?? null,
           models: ids.map(modelId => {
             const blockedBy = !configuration ? 'invalid' as const : !summary.enabled ? 'disabled' as const : mock ? null
               : !service || !modelAllowed(service, modelId, discovery?.modelIds ?? []) ? 'unsupported' as const : !keyUsable ? 'key' as const : null;
             return { modelId, ...(configuration ? registry.limits(configuration, modelId) : modelLimits()), usable: blockedBy === null, blockedBy,
+              ...(service ? { source: catalogHas(service, modelId) ? 'catalog' as const : 'discovered' as const } : {}),
               ...(discovery?.listedAt && !discovery.modelIds.includes(modelId) ? { delisted: true } : {}) };
           }) });
       }

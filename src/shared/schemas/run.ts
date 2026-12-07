@@ -42,6 +42,19 @@ export const continueMessageInputSchema = z.object({ runId: idSchema, messageId:
 export const RUN_TITLE_MAX_CHARS = 60;
 export const renameRunInputSchema = z.object({ runId: idSchema, title: z.string().trim().min(1).max(RUN_TITLE_MAX_CHARS) }).strict();
 export const renameRunResultSchema = z.object({ runId: idSchema, title: z.string().trim().min(1).max(RUN_TITLE_MAX_CHARS) }).strict();
+/** D185: branch provenance recorded when a new discussion is forked from any message of another discussion. */
+export const runForkOriginSchema = z.object({
+  runId: idSchema,
+  roomId: idSchema,
+  title: z.string().trim().min(1).max(80).optional(),
+  messageId: idSchema.optional(),
+  messageNumber: z.number().int().min(1),
+}).strict();
+export const forkRunInputSchema = z.object({
+  runId: idSchema,
+  messageId: idSchema,
+  title: z.string().trim().min(1).max(RUN_TITLE_MAX_CHARS).optional(),
+}).strict();
 /** D183: export a whole discussion as clean Markdown to clipboard or a Main-owned save dialog. */
 export const exportRunMarkdownInputSchema = z.object({
   runId: idSchema,
@@ -105,6 +118,8 @@ export const runSnapshotSchema = z.object({
   groupChat: groupChatStateSchema.optional(),
   /** D182: active thinking effort persisted on this Run's snapshot (`auto` when omitted). */
   reasoningEffort: reasoningEffortSchema.optional(),
+  /** D185: branch provenance when this discussion was forked from another discussion's message. */
+  forkedFrom: runForkOriginSchema.optional(),
 }).strict().superRefine((snapshot, ctx) => {
   const summaryRequests = new Map((snapshot.summaries ?? []).flatMap(summary => summary.requests.map(request => [request.requestId, request.messageId] as const)));
   const current = snapshot.turns.find((turn) => turn.turnId === snapshot.currentTurnId);
@@ -213,5 +228,13 @@ export const runCommandSchema = z.discriminatedUnion('command', [
   continueMessageInputSchema.extend({ command: z.literal('continueMessage') }).strict(),
   recoveryInputSchema.extend({ command: z.literal('recoverInterruptedRun') }).strict(),
 ]);
+export const forkRunResultSchema = z.object({
+  runId: idSchema,
+  roomId: idSchema,
+  roomKind: z.enum(['project', 'standalone']),
+  title: z.string().trim().min(1).max(80).optional(),
+  snapshot: runSnapshotSchema,
+}).strict();
+export type RunForkOrigin = z.infer<typeof runForkOriginSchema>;
 export type RunSnapshotInput = z.input<typeof runSnapshotSchema>;
 export type RunEventInput = z.input<typeof runEventSchema>;

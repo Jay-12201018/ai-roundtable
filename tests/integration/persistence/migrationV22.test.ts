@@ -57,7 +57,7 @@ describe('migration 22 (D184 documents and project reference libraries)', () => 
         await db.initialize();
         const raw = new Sqlite(path, { readonly: true });
         try {
-          expect(validateDatabase(raw).schemaVersion).toBe(22);
+          expect(validateDatabase(raw).schemaVersion).toBe(23);
         } finally {
           raw.close();
         }
@@ -118,7 +118,7 @@ describe('migration 22 (D184 documents and project reference libraries)', () => 
 
       const verify = new Sqlite(path);
       try {
-        expect(validateDatabase(verify).schemaVersion).toBe(22);
+        expect(validateDatabase(verify).schemaVersion).toBe(23);
         expect(() => verify.prepare("UPDATE documents SET content_text='tampered' WHERE id='doc-prd'").run()).toThrow(/immutable/i);
         expect(() => verify.prepare("DELETE FROM run_project_documents WHERE run_id='run-1'").run()).toThrow(/append-only/i);
       } finally {

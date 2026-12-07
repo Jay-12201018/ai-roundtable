@@ -587,3 +587,13 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `schemas/document.ts`、`error.ts`、`run.ts`、`host.ts` | 新增 `DocumentAttachment`、`DocumentContent`、`ProjectDocument` 与全部输入 Schema、纯辅助函数（`sanitizeDocumentName`/`estimateDocumentTokens`/`classifyDocumentKind`/`isPdfSignature`）；`error.ts` 增加 `document_unsupported`/`document_unreadable`/`document_empty` 及相关字段名；`startRunInputSchema` 增加可选 `documentIds` / `projectDocumentIds`，`interjectionFields` 增加可选 `documentIds`，`RunSnapshot` 增加可选 `taskDocuments` / `projectDocuments`，`MessageSnapshot` 增加可选 `documents` | 纯追加可选字段；旧快照不含正文零膨胀，所有历史测试 100% 兼容 |
 | IPC / Preload / Main | `AttachmentApiContract` 扩展可选方法 `addDocument`、`getDocumentContent`、`listProjectDocuments`、`addProjectDocument`、`setProjectDocumentEnabled`、`deleteProjectDocument`；注册对应 6 个受限通道并在 `parseIpcOutput` 核验 ID/项目归属一致性；Preload 始终暴露，Renderer 仅传字节与文件名不传路径；`DocumentStore` 骨架已接入 `src/main/index.ts` 启动清理与 IPC 接线 | 严守无路径暴露红线；既有仅实现 `addImage` 的测试夹具 100% 兼容 |
 
+## v1.1 任务 7D · 场景预设、从任意消息分叉与模型目录保鲜（2026-12-07，总控冻结 migration 23 与契约）
+
+决策见 D185。新增纯增列 `migration 23`（零表重建）与受限 typed IPC `'run.fork'`，扩展 `rooms.createStandalone` 与 `ModelReadiness` 目录保鲜元数据。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Database / migration 23 | 只增 3 个可空列与局部索引：`workflow_runs.forked_from_run_id`、`forked_from_message_id`、`forked_at_message_number`；`Database` 升级 `createStandalone`（可选 `defaultMode`/`members` 原子创建场景独立讨论）、新增原子事务 `forkRunFromMessage`（不复制 `request_usage`），`getRun`/`readRunSnapshot`/`listRoomRuns`/`listStandalone` 带出分支来源；`validateDatabase` 增加 `v23` 校验 | migration 1–22 原文不变；历史记录默认 NULL，零破坏 |
+| Shared `scenarios.ts`、`serviceCatalog.ts`、`schemas/configuration.ts`、`schemas/run.ts`、`schemas/persistence.ts` | 新增 `SCENARIO_PRESETS` 4 套圆桌场景预设；放宽豆包/通义千问/Kimi/MiniMax `modelPattern` 并过滤 `seedream`/`seedance`；`createStandaloneInputSchema` 增加可选 `defaultMode`/`members`；`modelReadinessSchema` 增加可选 `source: 'catalog' | 'discovered'`，`providerReadinessSchema.discovery` 增加可选 `discoveredCount`；`run.ts` 新增 `runForkOriginSchema`、`forkRunInputSchema`、`forkRunResultSchema` 及 `RunSnapshot.forkedFrom` | 全部为纯追加可选字段；旧快照与旧测试 100% 兼容 |
+| IPC / Preload / Main | 新增受限通道 `'run.fork'`（校验 `runId`/`roomId`/`forkedFrom.runId` 一致并纳入关窗排空队列）；`RunApiContract.fork?` 可选，Preload 始终暴露 `window.roundtable.run.fork`；`ProviderSettingsService.listModelReadiness` 填充 `source` 与 `discoveredCount` | 新增 1 个 typed 方法，无通用 invoke/send |
+

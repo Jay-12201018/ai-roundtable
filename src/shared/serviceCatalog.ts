@@ -38,7 +38,7 @@ export const serviceCatalog: readonly CatalogService[] = [
   { id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', modelPattern: /^deepseek-/iu, fastReplyBody: thinkingOff, models: [
     { id: 'deepseek-flash', name: 'DeepSeek Flash', note: '快，适合多数讨论', multimodal: true, fast: true, fastReply: true },
     { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', note: '推理更强，适合复杂问题', fastReply: true }] },
-  { id: 'doubao', name: '豆包', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', modelPattern: /^doubao-seed-/iu, fastReplyBody: thinkingOff, models: [
+  { id: 'doubao', name: '豆包', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', modelPattern: /^doubao-/iu, fastReplyBody: thinkingOff, models: [
     { id: 'doubao-seed-2-1-pro-260915', name: 'Doubao Seed 2.1 Pro', note: '能力最强', multimodal: true, fastReply: true },
     { id: 'doubao-seed-2-1-lite-260915', name: 'Doubao Seed 2.1 Lite', note: '均衡，响应更快', multimodal: true, fastReply: true },
     { id: 'doubao-seed-evolving', name: 'Doubao Seed Evolving', note: '每周更新，长于编程和复杂任务', multimodal: true, fastReply: true },
@@ -46,7 +46,7 @@ export const serviceCatalog: readonly CatalogService[] = [
     { id: 'doubao-seed-2-1-pro-260628', name: 'Doubao Seed 2.1 Pro（6 月版）', note: '上一版 2.1 Pro', multimodal: true, fastReply: true },
     { id: 'doubao-seed-2-0-lite-260428', name: 'Doubao Seed 2.0 Lite', note: '上一代，均衡', multimodal: true, fastReply: true },
     { id: 'doubao-seed-2-0-mini-260428', name: 'Doubao Seed 2.0 Mini', note: '上一代，最轻快', multimodal: true, fastReply: true }] },
-  { id: 'qwen', name: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', modelPattern: /^qwen/iu, fastReplyBody: { enable_thinking: false }, models: [
+  { id: 'qwen', name: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', modelPattern: /^(qwen|qwq)/iu, fastReplyBody: { enable_thinking: false }, models: [
     { id: 'qwen3.7-plus', name: 'Qwen3.7 Plus', note: '官方默认，能力和速度均衡', multimodal: true, fastReply: true },
     { id: 'qwen3.8-max', name: 'Qwen3.8 Max', note: '能力最强，适合复杂推理', multimodal: true, fastReply: true },
     { id: 'qwen3.8-flash', name: 'Qwen3.8 Flash', note: '快，适合简单任务', multimodal: true, fast: true, fastReply: true },
@@ -61,7 +61,7 @@ export const serviceCatalog: readonly CatalogService[] = [
     { id: 'qwen-plus', name: 'Qwen Plus', note: '旧版，均衡' },
     { id: 'qwen-max', name: 'Qwen Max', note: '旧版，上下文只有 32k，讨论长了要先生成摘要', contextWindowTokens: 32000 },
     { id: 'qwen-flash', name: 'Qwen Flash', note: '旧版，快' }] },
-  { id: 'kimi', name: 'Kimi', baseUrl: 'https://api.moonshot.cn/v1', modelPattern: /^kimi-/iu, models: [
+  { id: 'kimi', name: 'Kimi', baseUrl: 'https://api.moonshot.cn/v1', modelPattern: /^(kimi-|moonshot-)/iu, models: [
     { id: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro', note: '能力最强的旗舰', multimodal: true },
     { id: 'kimi-k3.1-pro-highspeed', name: 'Kimi K3.1 Pro 高速版', note: '能力相同，速度约 2～3 倍', multimodal: true },
     { id: 'kimi-k3', name: 'Kimi K3', note: '上一代旗舰', multimodal: true }] },
@@ -95,7 +95,7 @@ export const serviceCatalog: readonly CatalogService[] = [
     { id: 'hy3', name: 'HY3', note: '上一代，长于编程、长文和推理', fastReply: true },
     { id: 'hy-vision-2.0-instruct', name: 'HY Vision 2.0', note: '长于图文理解，输入较短', multimodal: true, contextWindowTokens: 32000 },
     { id: 'hunyuan-t1-vision-20250916', name: 'HY Vision 1.5 Thinking', note: '上一代，带思考，输入较短', multimodal: true, contextWindowTokens: 24000 }] },
-  { id: 'minimax', name: 'MiniMax', baseUrl: 'https://api.minimax.cn/v1', modelPattern: /^minimax-m/iu, fastReplyBody: thinkingOff, models: [
+  { id: 'minimax', name: 'MiniMax', baseUrl: 'https://api.minimax.cn/v1', modelPattern: /^(minimax-(?:m|text)|abab)/iu, fastReplyBody: thinkingOff, models: [
     { id: 'MiniMax-M3.1-Flash', name: 'MiniMax M3.1 Flash', note: '新一代，思考深度可调', multimodal: true },
     { id: 'MiniMax-M3', name: 'MiniMax M3', note: '上一版', multimodal: true, fastReply: true }] },
 ];
@@ -234,7 +234,7 @@ export const catalogHas = (service: CatalogService, modelId: string) => service.
 
 /** Words in a model's ID that mean it was built for one task, or is not for text. Matched as whole words of the ID. */
 const specialWords = new Set(['translation', 'translate', 'character', 'role', 'roleplay', 'tts', 'asr', 'audio', 'speech', 'voice', 'realtime', 'music',
-  'image', 'video', 'ocr', 'embedding', 'rerank', '3d', 'long', 'doc', 'legal', 'research']);
+  'image', 'video', 'ocr', 'embedding', 'rerank', '3d', 'long', 'doc', 'legal', 'research', 'seedream', 'seedance']);
 const specialWord = (word: string) => specialWords.has(word) || /^mt\d*$/u.test(word);
 /** D143: a model a service's own list may add: named as that service names its models, for general text, and not a dated copy. */
 export const discoverable = (service: CatalogService, modelId: string) => service.modelPattern.test(modelId) && !/-\d{4}-\d{2}-\d{2}$/u.test(modelId)

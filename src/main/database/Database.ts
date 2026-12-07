@@ -24,6 +24,7 @@ import { migration19 } from './migrations/v19';
 import { migration20 } from './migrations/v20';
 import { migration21 } from './migrations/v21';
 import { migration22 } from './migrations/v22';
+import { migration23 } from './migrations/v23';
 import type { GroupChatClassification, GroupChatIntent, GroupChatLength, GroupChatRoundState, GroupChatScheduleStatus, GroupChatSpeakerSource, GroupChatSpeakerState } from '../../shared/schemas/groupChat';
 import { attachmentIdsSchema, imageAttachmentSchema, type ImageAttachment } from '../../shared/schemas/attachment';
 import {
@@ -53,7 +54,7 @@ import { classifyInterruptedRuns } from './recovery/classifyInterruptedRuns';
 import { executionMetadataSchema, storedRunSchema, createAttemptInputSchema, requestAttemptSchema, messagePageInputSchema, eventPageInputSchema } from '../../shared/schemas/persistence';
 import type { ExecutionMetadata,StoredRun, RequestAttempt, CreateAttemptInput, MessageCursor } from '../../shared/schemas/persistence';
 import { idSchema, looksLikeApiKey, modelIdSchema, sequenceSchema } from '../../shared/schemas/common';
-import { DEFAULT_OUTPUT_TOKEN_LIMIT, runEventSchema } from '../../shared/schemas/run';
+import { DEFAULT_OUTPUT_TOKEN_LIMIT, runEventSchema, runForkOriginSchema, type RunForkOrigin } from '../../shared/schemas/run';
 import { streamChatInputSchema } from '../../shared/schemas/provider';
 import { turnStatusValues } from '../../shared/types/run';
 import type { Memory, MemoryListInput, MemorySettings, ProjectMemorySettings } from '../../shared/schemas/memory';
@@ -283,6 +284,7 @@ const migrations = [
   migration20,
   migration21,
   migration22,
+  migration23,
 ];
 
 export type ModelDiscovery = { modelIds: string[]; outcome: 'listed' | 'unsupported' | 'authentication_failed' | 'failed'; checkedAt: string; listedAt: string | null };
@@ -1218,10 +1220,19 @@ export class Database {
     this.assertInitialized();
     const row = this.db.prepare(`SELECT id,room_id AS roomId,status,workflow_snapshot AS workflowSnapshot,task,title,members_snapshot AS membersSnapshot,next_turn_index AS nextTurnIndex,
       elapsed_execution_ms AS elapsedExecutionMs,mode,max_turns AS maxTurns,max_duration_ms AS maxDurationMs,output_token_limit AS outputTokenLimit,
-      current_turn_id AS currentTurnId,current_agent_id AS currentAgentId,started_at AS startedAt,finished_at AS finishedAt,created_at AS createdAt,updated_at AS updatedAt,last_error AS lastError FROM workflow_runs WHERE id=?`).get(id) as (Omit<RunRecord, 'workflowSnapshot' | 'membersSnapshot'> & { workflowSnapshot: string; membersSnapshot: string | null; title: string | null }) | undefined;
+      current_turn_id AS currentTurnId,current_agent_id AS currentAgentId,started_at AS startedAt,finished_at AS finishedAt,created_at AS createdAt,updated_at AS updatedAt,last_error AS lastError,
+      forked_from_run_id AS forkedFromRunId,forked_from_message_id AS forkedFromMessageId,forked_at_message_number AS forkedAtMessageNumber FROM workflow_runs WHERE id=?`).get(id) as (Omit<RunRecord, 'workflowSnapshot' | 'membersSnapshot'> & { workflowSnapshot: string; membersSnapshot: string | null; title: string | null; forkedFromRunId: string | null; forkedFromMessageId: string | null; forkedAtMessageNumber: number | null }) | undefined;
     if (!row) return;
-    const { title, ...rest } = row;
-    return storedRunSchema.parse({...rest,...(title?{title}:{}),workflowSnapshot:JSON.parse(row.workflowSnapshot),membersSnapshot:row.membersSnapshot===null?null:JSON.parse(row.membersSnapshot)});
+    const { title, forkedFromRunId, forkedFromMessageId, forkedAtMessageNumber, ...rest } = row;
+    return storedRunSchema.parse({
+      ...rest,
+      ...(title ? { title } : {}),
+      ...(forkedFromRunId ? { forkedFromRunId } : {}),
+      ...(forkedFromMessageId ? { forkedFromMessageId } : {}),
+      ...(forkedAtMessageNumber !== null ? { forkedAtMessageNumber } : {}),
+      workflowSnapshot: JSON.parse(row.workflowSnapshot),
+      membersSnapshot: row.membersSnapshot === null ? null : JSON.parse(row.membersSnapshot),
+    });
   }
 
   /** D180: update a discussion's display title (auto-distilled when `onlyIfUnset` is true, or explicit host rename). */
@@ -1712,7 +1723,21 @@ export class Database {
       // D168: the 项目说明 as it reads now, so a change reaches the next request of a discussion that is still going.
       const room=this.getRoomConfiguration(run.roomId);
       const projectBrief=room?.kind==='project'?room.brief.trim():'';
-      return {run,...(projectBrief?{projectBrief}:{}),turns:this.listTurns(runId),messages:ids.map(id=>this.getMessage(id)!),...(taskAttachments.length?{taskAttachments}:{}),...(taskDocuments.length?{taskDocuments}:{}),...(projectDocuments.length?{projectDocuments}:{}),attempts:this.listAttempts(runId),sequence:this.getRunEventSequence(runId),
+      let forkedFrom: RunForkOrigin | undefined;
+      if (run.forkedFromRunId && run.forkedAtMessageNumber) {
+        const origin = this.db.prepare('SELECT id,room_id AS roomId,title,task FROM workflow_runs WHERE id=?').get(run.forkedFromRunId) as { id: string; roomId: string; title: string | null; task: string | null } | undefined;
+        if (origin) {
+          const originTitle = (origin.title?.trim() || origin.task?.trim() || '').slice(0, 80);
+          forkedFrom = runForkOriginSchema.parse({
+            runId: origin.id,
+            roomId: origin.roomId,
+            ...(originTitle ? { title: originTitle } : {}),
+            ...(run.forkedFromMessageId ? { messageId: run.forkedFromMessageId } : {}),
+            messageNumber: run.forkedAtMessageNumber,
+          });
+        }
+      }
+      return {run,...(projectBrief?{projectBrief}:{}),...(forkedFrom?{forkedFrom}:{}),turns:this.listTurns(runId),messages:ids.map(id=>this.getMessage(id)!),...(taskAttachments.length?{taskAttachments}:{}),...(taskDocuments.length?{taskDocuments}:{}),...(projectDocuments.length?{projectDocuments}:{}),attempts:this.listAttempts(runId),sequence:this.getRunEventSequence(runId),
         versions:this.listVersions(runId),hostActions:this.listHostActions(runId),instructions:this.listInstructionRevisions(runId),
         usage:this.listRunUsage(runId),summaries:this.listSummaries(runId),continuations:this.listContinuations(runId),
         artifactRequestIds:this.db.prepare('SELECT request_id FROM artifact_requests WHERE run_id=? ORDER BY created_at,rowid').pluck().all(runId) as string[],
@@ -1846,27 +1871,242 @@ export class Database {
    * started holds nothing worth keeping and is removed here, so going back and forth leaves no empty rooms behind.
    */
   createStandalone(input: CreateStandaloneInput, newId: () => string): RoomConfiguration {
-    const { fromRoomId, fallbackModel } = configurationInput(createStandaloneInputSchema, input);
+    const { fromRoomId, fallbackModel, defaultMode, members: presetMembers } = configurationInput(createStandaloneInputSchema, input);
     return this.transaction(() => {
       const source = fromRoomId ? this.getRoomConfiguration(fromRoomId) : this.getLineup();
       if (!source) throw new ContractError('not_found');
       if (source.kind === 'project') throw new ContractError('invalid_input');
       if (fallbackModel) this.assertModelChoice(fallbackModel.providerId, fallbackModel.modelId);
-      const members = this.listAgentConfigurations(source.id);
+      const sourceMembers = presetMembers ? undefined : this.listAgentConfigurations(source.id);
       const unused = this.db.prepare(`SELECT id FROM rooms m WHERE m.kind='standalone' AND NOT EXISTS(SELECT 1 FROM workflow_runs r WHERE r.room_id=m.id)
         AND NOT EXISTS(SELECT 1 FROM messages g WHERE g.room_id=m.id)`).pluck().all() as string[];
       for (const id of unused) this.deleteRoom(id);
       const id = newId(); const timestamp = now();
+      const mode = defaultMode ?? (source.kind === 'standalone' ? source.defaultMode : 'group-chat');
       this.db.prepare("INSERT INTO rooms(id,name,objective,kind,default_mode,created_at,updated_at) VALUES(?,?,'','standalone',?,?,?)")
-        .run(id, STANDALONE_ROOM_NAME, source.kind === 'standalone' ? source.defaultMode : 'group-chat', timestamp, timestamp);
-      members.forEach((member, index) => {
-        // A service removed since, or a withheld model name, leaves the member without a model rather than failing the whole copy.
-        const own = member.providerId !== null && member.modelId !== null && this.getProviderConfiguration(member.providerId) ? { providerId: member.providerId, modelId: member.modelId } : undefined;
-        const model = own ?? fallbackModel;
-        this.createAgent({ id: newId(), roomId: id, displayName: member.displayName, roleTemplateId: member.roleTemplateId, systemPrompt: member.systemPrompt,
-          providerId: model?.providerId ?? null, modelId: model?.modelId ?? null, enabled: member.enabled, displayOrder: index });
-      });
+        .run(id, STANDALONE_ROOM_NAME, mode, timestamp, timestamp);
+      if (presetMembers) {
+        presetMembers.forEach((member, index) => {
+          this.createAgent({
+            id: newId(),
+            roomId: id,
+            displayName: member.displayName,
+            roleTemplateId: member.roleTemplateId,
+            systemPrompt: member.systemPrompt,
+            providerId: fallbackModel?.providerId ?? null,
+            modelId: fallbackModel?.modelId ?? null,
+            enabled: true,
+            displayOrder: index,
+          });
+        });
+      } else {
+        sourceMembers!.forEach((member, index) => {
+          // A service removed since, or a withheld model name, leaves the member without a model rather than failing the whole copy.
+          const own = member.providerId !== null && member.modelId !== null && this.getProviderConfiguration(member.providerId) ? { providerId: member.providerId, modelId: member.modelId } : undefined;
+          const model = own ?? fallbackModel;
+          this.createAgent({ id: newId(), roomId: id, displayName: member.displayName, roleTemplateId: member.roleTemplateId, systemPrompt: member.systemPrompt,
+            providerId: model?.providerId ?? null, modelId: model?.modelId ?? null, enabled: member.enabled, displayOrder: index });
+        });
+      }
       return this.getRoomConfiguration(id)!;
+    });
+  }
+
+  /**
+   * D185: atomically forks a discussion at any completed public message without mutating the source Run.
+   * Standalone forks create an isolated standalone room with remapped agent IDs; project forks stay in the
+   * same project room. Never clones request_usage rows so token ledgers are never double-counted.
+   */
+  forkRunFromMessage(input: { sourceRunId: string; targetMessageId: string; title?: string; newId?: () => string }): {
+    runId: string;
+    roomId: string;
+    roomKind: 'project' | 'standalone';
+    title?: string;
+    forkedAtMessageNumber: number;
+  } {
+    this.assertInitialized();
+    const genId = input.newId ?? randomUUID;
+    return this.transaction(() => {
+      const sourceRun = this.getRun(input.sourceRunId);
+      if (!sourceRun) throw new ContractError('not_found');
+      if (sourceRun.task === null || !sourceRun.task.trim() || sourceRun.membersSnapshot === null) {
+        throw new ContractError('invalid_state');
+      }
+      const sourceRoom = this.getRoomConfiguration(sourceRun.roomId);
+      if (!sourceRoom) throw new ContractError('not_found');
+      if (sourceRoom.kind === 'lineup' || sourceRoom.archivedAt) throw new ContractError('invalid_state');
+
+      const snapshot = this.readRunSnapshot(input.sourceRunId);
+      const versionsByMsg = new Map(snapshot.versions.map(v => [v.messageId, v]));
+      const slotOrder = new Map<string, number>();
+      snapshot.messages.forEach((msg, index) => {
+        const slotId = versionsByMsg.get(msg.id)?.slotId ?? msg.id;
+        if (!slotOrder.has(slotId)) slotOrder.set(slotId, index);
+      });
+      const ordered = [...snapshot.messages.entries()]
+        .sort(([a, left], [b, right]) => {
+          const lv = versionsByMsg.get(left.id);
+          const rv = versionsByMsg.get(right.id);
+          const lp = lv && lv.versionNumber > 1 ? slotOrder.get(lv.slotId)! : a;
+          const rp = rv && rv.versionNumber > 1 ? slotOrder.get(rv.slotId)! : b;
+          return lp - rp || a - b;
+        })
+        .map(([, msg]) => msg);
+      const publicMessages = ordered.filter(msg => {
+        if (msg.senderType !== 'user' && msg.senderType !== 'agent') return false;
+        const version = versionsByMsg.get(msg.id);
+        return (!version || version.active) && msg.status === 'completed';
+      });
+      const targetIndex = publicMessages.findIndex(msg => msg.id === input.targetMessageId);
+      if (targetIndex < 0) {
+        const exists = snapshot.messages.some(msg => msg.id === input.targetMessageId);
+        throw new ContractError(exists ? 'invalid_state' : 'not_found');
+      }
+      const chosen = publicMessages.slice(0, targetIndex + 1);
+      const forkedAtMessageNumber = targetIndex + 1;
+      const timestamp = now();
+
+      let targetRoomId = sourceRoom.id;
+      let agentIdMap: Map<string, string> | undefined;
+      if (sourceRoom.kind === 'standalone') {
+        targetRoomId = genId();
+        agentIdMap = new Map<string, string>();
+        this.db.prepare("INSERT INTO rooms(id,name,objective,kind,default_mode,created_at,updated_at) VALUES(?,?,'','standalone',?,?,?)")
+          .run(targetRoomId, STANDALONE_ROOM_NAME, sourceRoom.defaultMode, timestamp, timestamp);
+        const sortedMembers = [...sourceRun.membersSnapshot].sort((a, b) => a.displayOrder - b.displayOrder);
+        sortedMembers.forEach((member, index) => {
+          const clonedAgentId = genId();
+          agentIdMap!.set(member.agentId, clonedAgentId);
+          const hasProvider = member.providerId !== null && member.modelId !== null && Boolean(this.getProviderConfiguration(member.providerId));
+          this.createAgent({
+            id: clonedAgentId,
+            roomId: targetRoomId,
+            displayName: member.displayName,
+            roleTemplateId: member.roleTemplateId,
+            systemPrompt: member.systemPrompt,
+            providerId: hasProvider ? member.providerId : null,
+            modelId: hasProvider ? member.modelId : null,
+            enabled: true,
+            displayOrder: index,
+          });
+        });
+      }
+
+      const remapValue = (value: unknown): unknown => {
+        if (!agentIdMap) return value;
+        if (typeof value === 'string') return agentIdMap.get(value) ?? value;
+        if (Array.isArray(value)) return value.map(remapValue);
+        if (value && typeof value === 'object') {
+          const out: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(value)) out[k] = remapValue(v);
+          return out;
+        }
+        return value;
+      };
+
+      const clonedMembers = sourceRun.membersSnapshot.map(member => ({
+        ...member,
+        agentId: agentIdMap?.get(member.agentId) ?? member.agentId,
+      }));
+      const clonedWorkflowSnapshot = remapValue(sourceRun.workflowSnapshot) as Record<string, unknown>;
+
+      const turnsById = new Map(snapshot.turns.map(turn => [turn.id, turn]));
+      const attemptsByMessageId = new Map(snapshot.attempts.map(attempt => [attempt.messageId, attempt]));
+      const clonedAgentMessages = chosen.filter(msg => msg.senderType === 'agent' && msg.turnId && turnsById.has(msg.turnId));
+      const clonedTurnCount = clonedAgentMessages.length;
+
+      const baseTitle = (input.title?.trim() || sourceRun.title?.trim() || sourceRun.task.trim().replace(/\s+/gu, ' ')).trim();
+      const forkTitle = input.title?.trim()
+        ? input.title.trim().slice(0, 60)
+        : `${baseTitle.replace(/（分支）$/u, '').slice(0, 54).trim() || '讨论'}（分支）`;
+
+      const newRunId = genId();
+      const maxTurns = Math.max(sourceRun.maxTurns, clonedTurnCount + 12);
+      this.db.prepare(`INSERT INTO workflow_runs(
+        id,room_id,status,mode,workflow_snapshot,max_turns,max_duration_ms,output_token_limit,
+        created_at,updated_at,started_at,finished_at,task,title,members_snapshot,next_turn_index,elapsed_execution_ms,
+        forked_from_run_id,forked_from_message_id,forked_at_message_number
+      ) VALUES(?,?,'completed',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        newRunId, targetRoomId, sourceRun.mode, JSON.stringify(clonedWorkflowSnapshot),
+        maxTurns, sourceRun.maxDurationMs, sourceRun.outputTokenLimit,
+        timestamp, timestamp, timestamp, timestamp,
+        sourceRun.task, forkTitle, JSON.stringify(clonedMembers), clonedTurnCount, 0,
+        sourceRun.id, input.targetMessageId, forkedAtMessageNumber,
+      );
+
+      // Copy goal images, goal documents, project documents and valid project artifact references.
+      (snapshot.taskAttachments ?? []).forEach((img, position) => {
+        this.db.prepare('INSERT INTO run_task_attachments(run_id,position,sha256) VALUES(?,?,?)').run(newRunId, position, img.id);
+      });
+      (snapshot.taskDocuments ?? []).forEach((doc, position) => {
+        this.db.prepare('INSERT INTO run_task_documents(run_id,position,document_id) VALUES(?,?,?)').run(newRunId, position, doc.id);
+      });
+      if (sourceRoom.kind === 'project') {
+        (snapshot.projectDocuments ?? []).forEach((doc, position) => {
+          this.db.prepare('INSERT INTO run_project_documents(run_id,position,document_id) VALUES(?,?,?)').run(newRunId, position, doc.id);
+        });
+        const artifactVersionIds = this.db.prepare('SELECT artifact_version_id FROM discussion_artifact_refs WHERE run_id=? ORDER BY created_at,rowid').pluck().all(sourceRun.id) as string[];
+        if (artifactVersionIds.length) {
+          this.insertDiscussionArtifactRefs(newRunId, artifactVersionIds);
+        }
+      }
+
+      let turnIndex = 0;
+      for (const orig of chosen) {
+        const origVersion = versionsByMsg.get(orig.id);
+        const isEdited = origVersion?.origin === 'edit';
+        const newMessageId = genId();
+        if (orig.senderType === 'user') {
+          this.insertMessage({
+            id: newMessageId,
+            roomId: targetRoomId,
+            runId: newRunId,
+            senderType: 'user',
+            senderName: orig.senderName,
+            content: orig.content,
+            status: 'completed',
+            ...(orig.attachments?.length ? { attachments: orig.attachments } : {}),
+            ...(orig.documents?.length ? { documents: orig.documents } : {}),
+          }, { origin: isEdited ? 'edit' : 'original' });
+          continue;
+        }
+        const origTurn = orig.turnId ? turnsById.get(orig.turnId) : undefined;
+        if (!origTurn) continue;
+        const newTurnId = genId();
+        const newRequestId = genId();
+        const newAgentId = agentIdMap?.get(origTurn.agentId) ?? origTurn.agentId;
+        this.db.prepare(`INSERT INTO turns(id,run_id,agent_id,status,request_id,turn_index,partial_content,created_at,updated_at)
+          VALUES(?,?,?,'completed',?,?,?,?,?)`).run(
+          newTurnId, newRunId, newAgentId, newRequestId, turnIndex++, orig.content, timestamp, timestamp,
+        );
+        this.insertMessage({
+          id: newMessageId,
+          roomId: targetRoomId,
+          runId: newRunId,
+          turnId: newTurnId,
+          senderType: 'agent',
+          senderName: orig.senderName,
+          content: orig.content,
+          status: 'completed',
+        }, { origin: isEdited ? 'edit' : 'original' });
+        if (!isEdited) {
+          const origAttempt = attemptsByMessageId.get(orig.id);
+          const clonedInputSnapshot = origAttempt?.inputSnapshot
+            ? JSON.stringify({ ...origAttempt.inputSnapshot, requestId: newRequestId })
+            : null;
+          this.db.prepare(`INSERT INTO request_attempts(
+            request_id,run_id,turn_id,message_id,attempt_index,status,input_snapshot,provider_request_id,created_at,started_at,finished_at,updated_at,finish_reason
+          ) VALUES(?,?,?,?,0,'completed',?,NULL,?,?,?,?,?)`).run(
+            newRequestId, newRunId, newTurnId, newMessageId, clonedInputSnapshot,
+            timestamp, timestamp, timestamp, timestamp, origAttempt?.finishReason ?? 'stop',
+          );
+        }
+        if (orig.reasoning) {
+          this.updateMessageReasoning(newMessageId, orig.reasoning);
+        }
+      }
+
+      return { runId: newRunId, roomId: targetRoomId, roomKind: sourceRoom.kind, title: forkTitle, forkedAtMessageNumber };
     });
   }
 
@@ -1881,14 +2121,15 @@ export class Database {
     this.assertInitialized();
     const { includeArchived } = configurationInput(listRoomsInputSchema, input);
     const rows = this.db.prepare(`SELECT r.id,r.room_id AS roomId,r.status,r.task,r.title,r.created_at AS createdAt,r.updated_at AS updatedAt,r.members_snapshot AS members,
-        json_extract(r.workflow_snapshot,'$.templateId') AS templateId
+        json_extract(r.workflow_snapshot,'$.templateId') AS templateId,
+        r.forked_from_run_id AS forkedFromRunId,r.forked_at_message_number AS forkedAtMessageNumber
       FROM workflow_runs r JOIN rooms m ON m.id=r.room_id WHERE m.kind='standalone' ${includeArchived ? '' : 'AND m.archived_at IS NULL'}
-      ORDER BY r.updated_at DESC, r.created_at DESC, r.id DESC`).all() as Array<{ id: string; roomId: string; status: string; task: string | null; title: string | null; createdAt: string; updatedAt: string; members: string | null; templateId: unknown }>;
-    return configurationOutput(standaloneDiscussionsSchema, rows.map(({ members, templateId, title, ...run }) => {
+      ORDER BY r.updated_at DESC, r.created_at DESC, r.id DESC`).all() as Array<{ id: string; roomId: string; status: string; task: string | null; title: string | null; createdAt: string; updatedAt: string; members: string | null; templateId: unknown; forkedFromRunId: string | null; forkedAtMessageNumber: number | null }>;
+    return configurationOutput(standaloneDiscussionsSchema, rows.map(({ members, templateId, title, forkedFromRunId, forkedAtMessageNumber, ...run }) => {
       const snapshot = members === null ? [] : JSON.parse(members) as Array<{ displayName?: unknown; displayOrder?: unknown }>;
       const names = [...snapshot].sort((a, b) => Number(a.displayOrder) - Number(b.displayOrder)).map(member => String(member.displayName ?? '')).filter(Boolean);
       return { room: this.getRoomConfiguration(run.roomId)!, members: names,
-        run: { ...run, ...(title ? { title } : {}), ...(run.status === 'error' && this.stoppedAtDurationLimit(run.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) } };
+        run: { ...run, ...(title ? { title } : {}), ...(forkedFromRunId ? { forkedFromRunId } : {}), ...(forkedAtMessageNumber ? { forkedAtMessageNumber } : {}), ...(run.status === 'error' && this.stoppedAtDurationLimit(run.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) } };
     }));
   }
 
@@ -2175,9 +2416,9 @@ export class Database {
         || compareHistoryPoint(cursor.after, through) > 0 || compareHistoryPoint(through, upper) > 0)) throw new ContractError('invalid_input');
       const afterSql = cursor ? 'AND (created_at,id)>(?,?)' : '';
       const args = cursor ? [roomId, throughRowId, cursor.after.createdAt, cursor.after.id, through.createdAt, through.id, limit + 1] : [roomId, throughRowId, through.createdAt, through.id, limit + 1];
-      const rows = this.db.prepare(`SELECT id,room_id AS roomId,status,task,title,created_at AS createdAt,updated_at AS updatedAt,json_extract(workflow_snapshot,'$.templateId') AS templateId FROM workflow_runs WHERE room_id=? AND rowid<=? ${afterSql} AND (created_at,id)<=(?,?) ORDER BY created_at,id LIMIT ?`).all(...args) as Array<{ id: string; createdAt: string; title: string | null; templateId: unknown }>;
+      const rows = this.db.prepare(`SELECT id,room_id AS roomId,status,task,title,created_at AS createdAt,updated_at AS updatedAt,json_extract(workflow_snapshot,'$.templateId') AS templateId,forked_from_run_id AS forkedFromRunId,forked_at_message_number AS forkedAtMessageNumber FROM workflow_runs WHERE room_id=? AND rowid<=? ${afterSql} AND (created_at,id)<=(?,?) ORDER BY created_at,id LIMIT ?`).all(...args) as Array<{ id: string; createdAt: string; title: string | null; templateId: unknown; forkedFromRunId: string | null; forkedAtMessageNumber: number | null }>;
       const selected = rows.slice(0, limit); const hasMore = rows.length > limit; const last = selected.at(-1)!;
-      const items = selected.map(({ templateId, title, ...row }) => ({ ...row, ...(title ? { title } : {}), ...((row as { status?: string }).status === 'error' && this.stoppedAtDurationLimit(row.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) }));
+      const items = selected.map(({ templateId, title, forkedFromRunId, forkedAtMessageNumber, ...row }) => ({ ...row, ...(title ? { title } : {}), ...(forkedFromRunId ? { forkedFromRunId } : {}), ...(forkedAtMessageNumber ? { forkedAtMessageNumber } : {}), ...((row as { status?: string }).status === 'error' && this.stoppedAtDurationLimit(row.id) ? { durationStop: true as const } : {}), ...(templateId === 'group-chat' ? { groupChat: true as const } : {}) }));
       return configurationOutput(roomRunPageSchema, { items, hasMore, nextCursor: hasMore ? { roomId, throughRowId, after: { createdAt: last.createdAt, id: last.id }, through } : null });
     });
   }

@@ -10,6 +10,8 @@ export type RenameRunInput = import('zod').infer<typeof import('../schemas/run')
 export type RenameRunResult = import('zod').infer<typeof import('../schemas/run').renameRunResultSchema>;
 export type ExportRunMarkdownInput = import('zod').infer<typeof import('../schemas/run').exportRunMarkdownInputSchema>;
 export type ExportRunMarkdownResult = import('zod').infer<typeof import('../schemas/run').exportRunMarkdownResultSchema>;
+export type ForkRunInput = import('zod').infer<typeof import('../schemas/run').forkRunInputSchema>;
+export type ForkRunResult = import('zod').infer<typeof import('../schemas/run').forkRunResultSchema>;
 
 export interface RunApiContract {
   previewWorkflow(input: import('../schemas/workflow').WorkflowPreviewInput): Promise<import('../schemas/workflow').WorkflowPreview>;
@@ -20,6 +22,8 @@ export interface RunApiContract {
   rename?(input: RenameRunInput): Promise<RenameRunResult>;
   /** D183: export a whole discussion as Markdown to clipboard or a Main-owned save dialog. */
   exportMarkdown?(input: ExportRunMarkdownInput): Promise<ExportRunMarkdownResult>;
+  /** D185: fork a new discussion from any completed message without modifying the original history. */
+  fork?(input: ForkRunInput): Promise<ForkRunResult>;
   pause(runId: string): Promise<void>;
   stop(runId: string): Promise<void>;
   step(runId: string): Promise<void>;

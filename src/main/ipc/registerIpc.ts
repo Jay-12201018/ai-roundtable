@@ -80,6 +80,7 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
     'run.start': (input) => service.start(input),
     'run.rename': (input) => service.renameRun(input),
     'run.exportMarkdown': (input) => discussionExport ? discussionExport.exportMarkdown(window, input) : unsupported(),
+    'run.fork': (input) => service.forkRun(input),
     'run.pause': (runId) => service.pause(runId),
     'run.stop': (runId) => service.stop(runId),
     'run.step': (runId) => service.step(runId),
@@ -171,7 +172,7 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
         ensureSender(event);
         return response;
       })();
-      if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion' || channel === 'run.rename' || channel === 'run.exportMarkdown'
+      if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion' || channel === 'run.rename' || channel === 'run.exportMarkdown' || channel === 'run.fork'
         || channel === 'usage.exportCsv' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke'
         || channel === 'artifact.generate' || channel === 'artifact.edit' || channel === 'artifact.export' || channel === 'codeExport.write' || channel === 'attachment.addImage'
         || channel === 'attachment.addDocument' || channel === 'attachment.addProjectDocument' || channel === 'attachment.setProjectDocumentEnabled' || channel === 'attachment.deleteProjectDocument'

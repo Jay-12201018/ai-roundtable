@@ -398,6 +398,14 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
       assertNoRows(db, `SELECT 1 FROM project_documents pd JOIN rooms r ON r.id=pd.project_room_id WHERE r.kind<>'project' LIMIT 1`, 'Project document belongs to a non-project room');
       assertNoRows(db, `SELECT 1 FROM run_project_documents rpd JOIN workflow_runs w ON w.id=rpd.run_id JOIN rooms r ON r.id=w.room_id WHERE r.kind<>'project' LIMIT 1`, 'Run project document belongs to a non-project run');
     }
+    if (version >= 23) {
+      const runCols = (db.prepare('PRAGMA table_info(workflow_runs)').all() as Array<{ name: string }>).map(col => col.name);
+      if (!runCols.includes('forked_from_run_id') || !runCols.includes('forked_from_message_id') || !runCols.includes('forked_at_message_number')) {
+        throw new Error('Recovery v23 schema is incomplete');
+      }
+      assertNoRows(db, 'SELECT 1 FROM workflow_runs WHERE forked_from_run_id = id LIMIT 1', 'Run cannot fork from itself');
+      assertNoRows(db, 'SELECT 1 FROM workflow_runs WHERE forked_at_message_number IS NOT NULL AND forked_at_message_number < 1 LIMIT 1', 'Invalid fork message number');
+    }
     hash.update(JSON.stringify(schema));
     for (const table of tables) {
       // D183: FTS5 internal shadow tables (e.g. *_config WITHOUT ROWID) are managed by SQLite; hash the virtual table itself instead.
