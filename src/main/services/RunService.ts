@@ -5,7 +5,7 @@ import { assertRunCommand, canRetryTurn, transitionRun, transitionTurn } from '.
 import type { RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
 import type { InterruptedRunDecision } from '../../shared/types/run';
 import { ContractError, toPublicError } from '../../shared/contracts/errors';
-import { failedBeforeWriting, publicError, type ErrorCode } from '../../shared/schemas/error';
+import { failedBeforeWriting, inputError, publicError, type ErrorCode } from '../../shared/schemas/error';
 import { DEFAULT_OUTPUT_TOKEN_LIMIT, interruptedRunDecisionSchema, renameRunInputSchema, renameRunResultSchema, runEventSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../../shared/schemas/run';
 import { compileWorkflow, nextWorkflowStep, readWorkflowSnapshot } from '../workflow';
 import type { WorkflowConfig, WorkflowSnapshot, WorkflowStep } from '../workflow';
@@ -34,10 +34,11 @@ import { continuationPreviewInputSchema, continueDiscussionInputSchema, type Con
   type ContinueDiscussionInput, type ContinueDiscussionResult, type RunContinuation } from '../../shared/schemas/continuation';
 import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS, GROUP_CHAT_SCHEDULE_MAX_TOKENS, GROUP_CHAT_SCHEDULE_TIMEOUT_MS, isGroupChatSnapshot, type GroupChatRoundMode, type GroupChatRoundState, type GroupChatState } from '../../shared/schemas/groupChat';
 import { classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isDecisionRequest, isGather, isStopMessage, memberHints, namedMembers, parseMentions, parseScheduleOutput, scheduleReadFailure, seedOf, skipsThinking, type PlannedSpeaker, type ScheduleOutput } from '../../shared/groupChat';
-import { buildScheduleMessages, type ScheduleState } from '../groupChat/schedulePrompt';
+import { buildScheduleMessages, type ScheduleDocumentBrief, type ScheduleState } from '../groupChat/schedulePrompt';
 import type { GroupChatRound, GroupChatSpeaker } from '../database/Database';
 import type { GroupChatCue } from '../context/transcript';
 import type { ImageAttachment } from '../../shared/schemas/attachment';
+import type { DocumentAttachment, DocumentContent } from '../../shared/schemas/document';
 
 export type MemoryOrganizerHooks = {
   schedule(runId: string): void;
@@ -81,6 +82,8 @@ export type RequestPreparation = {
   regenerate?: { sourceMessageId: string };
   /** D153: this request is a group-chat reply. */
   groupChat?: GroupChatCue;
+  /** D184: extracted text map for documents attached to this Run or its messages. */
+  documentContents?: ReadonlyMap<string, DocumentContent>;
 };
 export type RunMessagesBuilder = (run: RunRecord, member: MemberSnapshot, turnIndex: number, preparation: RequestPreparation) => StreamChatInput['messages'];
 type RepeatAttempt = { turn: TurnRecord; messages: StreamChatInput['messages']; modelId: string; sourceRequestId: string; kind: 'retry' | 'continue' }
@@ -94,6 +97,7 @@ const hostSenderName = '主持人';
 // A member whose role reads as a synthesizer writes summaries by default (same vocabulary as the built-in role guide).
 const summarizerPattern = /综合|总结|汇总|整合|归纳|synth|summar|integrat/iu;
 const imagesPlaceholder = (count: number) => count ? `[图片 ${count} 张]` : '';
+const documentsPlaceholder = (count: number) => count ? `[文档 ${count} 份]` : '';
 const excerpt = (text: string) => { const flat = text.replace(/\s+/gu, ' ').trim(); return flat.length > 60 ? `${flat.slice(0, 60)}…` : flat; };
 
 
@@ -198,6 +202,8 @@ export class RunService {
     if (!this.database.getRoom(input.roomId)) throw new ContractError('not_found');
     this.database.assertProjectArtifactVersionsForRoom(input.roomId, input.artifactVersionIds ?? []);
     const taskAttachmentIds = this.database.assertAttachmentIds(input.attachmentIds);
+    const taskDocumentIds = this.database.assertDocumentIds(input.documentIds);
+    const projectDocumentIds = this.database.resolveProjectDocumentIdsForRoom(input.roomId, input.projectDocumentIds);
     let workflow: WorkflowSnapshot | undefined;
     if (input.workflowConfig) {
       workflow = this.compileCurrentWorkflow(input.roomId, input.workflowConfig);
@@ -223,9 +229,9 @@ export class RunService {
       abortController: new AbortController(), stopRequested: false, timedOut: false, promise: Promise.resolve(), elapsedBefore: 0, executing: false };
     this.schedule(context, () => {
       this.database.insertRun({ id: runId, roomId: input.roomId, status: 'idle', workflowSnapshot: workflow ?? input.workflowSnapshot ?? {}, mode: context.mode, maxTurns: context.maxTurns, maxDurationMs: context.maxDurationMs, outputTokenLimit: context.outputTokenLimit,
-        task: input.task, membersSnapshot: members, nextTurnIndex: 0, elapsedExecutionMs: 0 }, taskAttachmentIds, input.artifactVersionIds ?? []);
+        task: input.task, membersSnapshot: members, nextTurnIndex: 0, elapsedExecutionMs: 0 }, taskAttachmentIds, input.artifactVersionIds ?? [], taskDocumentIds, projectDocumentIds);
       this.setRunState(runId, { status: 'running', startedAt: new Date().toISOString() }, { status: 'running' });
-      const willSchedule = groupChat ? this.openRound(context, input.task, undefined, runId, taskAttachmentIds.length > 0) : false;
+      const willSchedule = groupChat ? this.openRound(context, input.task, undefined, runId, taskAttachmentIds.length > 0 || taskDocumentIds.length > 0) : false;
       if (!willSchedule) {
         const distilled = distillDiscussionTitle(input.task);
         if (distilled) this.database.updateRunTitle(runId, distilled, { onlyIfUnset: true });
@@ -292,8 +298,18 @@ export class RunService {
           return {turnId:turn.id,runId:turn.runId,agentId:turn.agentId,turnIndex:turn.turnIndex,status:turn.status,requestId:attempt?.requestId??turn.requestId,messageId:message?.id,outputText:message?.content??turn.partialContent,
             ...(turn.overrideActionId?{overrideActionId:turn.overrideActionId}:{})};
         }),
-        messages: messages.map((message) => ({ id: message.id, senderName: message.senderName, content: message.content, status: message.status ?? 'completed', ...(message.attachments ? { attachments: message.attachments } : {}), ...(message.reasoning ? { reasoning: message.reasoning } : {}) })),
+        messages: messages.map((message) => ({
+          id: message.id,
+          senderName: message.senderName,
+          content: message.content,
+          status: message.status ?? 'completed',
+          ...(message.attachments ? { attachments: message.attachments } : {}),
+          ...(message.documents?.length ? { documents: message.documents } : {}),
+          ...(message.reasoning ? { reasoning: message.reasoning } : {}),
+        })),
         ...(data.taskAttachments ? { taskAttachments: data.taskAttachments } : {}),
+        ...(data.taskDocuments?.length ? { taskDocuments: data.taskDocuments } : {}),
+        ...(data.projectDocuments?.length ? { projectDocuments: data.projectDocuments } : {}),
         updatedAt: run.updatedAt,startedAt:run.startedAt??undefined,execution,
         attempts:attempts.map(({inputSnapshot,providerRequestId,...safe})=>safe),
         versions, host: this.hostView(data), usage: data.usage,
@@ -394,6 +410,24 @@ export class RunService {
     });
   }
 
+  private loadDocumentContents(
+    snapshot: Pick<Snapshot, 'taskDocuments' | 'projectDocuments' | 'messages'>,
+  ): Map<string, DocumentContent> | undefined {
+    const ids = new Set<string>();
+    for (const doc of snapshot.taskDocuments ?? []) ids.add(doc.id);
+    for (const doc of snapshot.projectDocuments ?? []) ids.add(doc.id);
+    for (const message of snapshot.messages) {
+      for (const doc of message.documents ?? []) ids.add(doc.id);
+    }
+    if (ids.size === 0 || typeof this.database.getDocumentContent !== 'function') return undefined;
+    const contents = new Map<string, DocumentContent>();
+    for (const id of ids) {
+      const content = this.database.getDocumentContent(id);
+      if (content) contents.set(id, content);
+    }
+    return contents;
+  }
+
   /**
    * R13B: how full the next request would be, for the fullest member. Recomputed only when the effective history,
    * the confirmed summaries or the next position change, never per streamed token.
@@ -406,14 +440,17 @@ export class RunService {
     try { memories = this.readMemories(run.roomId); } catch { memories = []; }
     const key = JSON.stringify([data.versions.filter(version => version.active).map(version => version.messageId),
       data.messages.filter(message => message.status === 'completed').length, data.summaries.map(summary => summary.confirmedMessageIds),
-      data.instructions.length, run.nextTurnIndex, run.outputTokenLimit, memories]);
+      data.instructions.length, run.nextTurnIndex, run.outputTokenLimit, memories,
+      data.taskDocuments?.map(doc => doc.id) ?? [], data.projectDocuments?.map(doc => doc.id) ?? [],
+      data.messages.map(message => message.documents?.map(doc => doc.id) ?? [])]);
     const cached = this.pressureCache.get(run.id);
     if (cached?.key === key) return cached.value ? { contextPressure: cached.value } : {};
+    const documentContents = this.loadDocumentContents(data);
     let fullest: ContextPressure | undefined;
     const ratio = (pressure: ContextPressure) => pressure.level === 'over' ? Number.POSITIVE_INFINITY : pressure.usedTokens / Math.max(1, pressure.inputBudgetTokens);
     for (const member of members) {
       try {
-        const pressure = measureContext(run, member, data, this.modelBudget(member), () => memories, this.readArtifacts);
+        const pressure = measureContext(run, member, data, this.modelBudget(member), () => memories, this.readArtifacts, documentContents);
         if (pressure && (!fullest || ratio(pressure) > ratio(fullest))) fullest = pressure;
       } catch { /* A member whose model cannot be measured now gives no hint. */ }
     }
@@ -645,10 +682,10 @@ export class RunService {
    */
   continueDiscussion(input: ContinueDiscussionInput): ContinueDiscussionResult {
     const parsed = continueDiscussionInputSchema.safeParse(input);
-    if (!parsed.success) throw new ContractError('invalid_input', parsed.error.issues[0]?.path[0] === 'content' ? 'content' : undefined);
+    if (!parsed.success) throw new ContractError('invalid_input', inputError(parsed.error).field);
     input = parsed.data;
     const run = this.requireRun(input.runId);
-    const fingerprint = createHash('sha256').update(JSON.stringify(['continueDiscussion', input.runId, input.content, input.agentId ?? null, ...(input.attachmentIds?.length ? [input.attachmentIds] : []), ...(input.reasoningEffort !== undefined ? [input.reasoningEffort] : [])])).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify(['continueDiscussion', input.runId, input.content, input.agentId ?? null, ...(input.attachmentIds?.length ? [input.attachmentIds] : []), ...(input.documentIds?.length ? [input.documentIds] : []), ...(input.reasoningEffort !== undefined ? [input.reasoningEffort] : [])])).digest('hex');
     const previous = this.database.findHostAction(run.id, input.clientRequestId);
     if (previous) {
       const continuation = this.database.listContinuations(run.id).find(item => item.actionId === previous.id);
@@ -656,6 +693,7 @@ export class RunService {
       return { runId: run.id, actionId: previous.id, messageId: previous.resultMessageId, agentIds: continuation.agentIds, duplicate: true };
     }
     const attachments = this.database.assertAttachmentIds(input.attachmentIds).map(id => this.database.getAttachment(id)!);
+    const documents = this.database.assertDocumentIds(input.documentIds).map(id => this.database.getDocument(id)!);
     const plan = this.planContinuation(run, input.agentId);
     if (plan.reason === 'unsupported') throw new ContractError('unsupported');
     if (plan.reason === 'context_exceeds') throw new ContractError('invalid_input', 'content');
@@ -670,7 +708,7 @@ export class RunService {
       // An Override left from before the stop is replaced by what the host asks for now.
       const pending = this.database.getPendingOverride(run.id);
       if (pending) this.database.settleHostAction(pending.id, 'superseded');
-      this.database.insertMessage({ id: messageId, roomId: run.roomId, runId: run.id, senderType: 'user', senderName: hostSenderName, content: input.content, status: 'completed', ...(attachments.length ? { attachments } : {}) });
+      this.database.insertMessage({ id: messageId, roomId: run.roomId, runId: run.id, senderType: 'user', senderName: hostSenderName, content: input.content, status: 'completed', ...(attachments.length ? { attachments } : {}), ...(documents.length ? { documents } : {}) });
       this.database.insertHostAction({ id: actionId, runId: run.id, clientRequestId: input.clientRequestId, kind: 'interject', status: 'applied', fingerprint, resultMessageId: messageId });
       this.database.insertContinuation({ actionId, runId: run.id, agentIds: plan.agentIds, elapsedBaseMs });
       if (input.reasoningEffort !== undefined) {
@@ -707,11 +745,12 @@ export class RunService {
       || snapshot.turns.some(turn => !turnSettled(snapshot, turn))) return { ...plan, reason: 'busy' as const };
     if (!answering.length) return { ...plan, reason: 'member_unavailable' as const };
     // Each answer is checked as it would be sent now, so a member that cannot be reached or does not fit is said up front.
+    const documentContents = this.loadDocumentContents(snapshot);
     for (const member of answering) {
       if (!member.providerId || !this.registry) continue;
       try {
         const current = { turnId: randomUUID(), requestId: randomUUID(), messageId: randomUUID(), agentId: member.agentId, turnIndex: run.nextTurnIndex };
-        const messages = this.buildMessages(run, member, run.nextTurnIndex, { snapshot, current });
+        const messages = this.buildMessages(run, member, run.nextTurnIndex, { snapshot, current, ...(documentContents ? { documentContents } : {}) });
         this.registry.checkGeneration(member.providerId, streamChatInputSchema.parse({ requestId: current.requestId, modelId: member.modelId ?? 'mock',
           messages, outputTokenLimit: this.memberOutputLimit(this.contextFrom(run).outputTokenLimit, member), agentRole: member.roleTemplateId, turnIndex: run.nextTurnIndex }));
       } catch (error) {
@@ -732,7 +771,7 @@ export class RunService {
       runId: snapshot.run.id, available: plan.reason === undefined, ...(plan.reason ? { reason: plan.reason } : {}),
       candidates: slots.map(slot => ({ slotId: slot.slotId, number: slot.number,
         speaker: slot.author === 'host' ? '主持人' : snapshot.run.membersSnapshot?.find(member => member.agentId === slot.agentId)?.displayName ?? slot.message.senderName,
-        excerpt: excerpt(slot.message.content) || imagesPlaceholder(slot.message.attachments?.length ?? 0) })),
+        excerpt: excerpt(slot.message.content) || [imagesPlaceholder(slot.message.attachments?.length ?? 0), documentsPlaceholder(slot.message.documents?.length ?? 0)].filter(Boolean).join(' ') })),
       ...(plan.through ? { throughSlotId: plan.through.slotId, firstNumber: 1, lastNumber: plan.through.number } : {}),
       agents, ...(plan.member ? { agentId: plan.member.agentId } : {}),
       ...(plan.basedOn ? { basedOn: { summaryId: plan.basedOn.record.id, lastNumber: plan.basedOn.lastNumber } } : {}),
@@ -985,6 +1024,8 @@ export class RunService {
     try { memories = this.readMemories(run.roomId); } catch { memories = []; }
     let artifactReferences: ReturnType<ArtifactReader> = [];
     try { artifactReferences = this.readArtifacts(run.id); } catch { artifactReferences = []; }
+    const projectDocuments = typeof this.database.getRunProjectDocumentContents === 'function' ? this.database.getRunProjectDocumentContents(run.id) : [];
+    const taskDocuments = typeof this.database.getTaskDocumentContents === 'function' ? this.database.getTaskDocumentContents(run.id) : [];
     const request = buildArtifactRequest({
       kind: input.kind,
       task: run.task,
@@ -995,6 +1036,8 @@ export class RunService {
       ...(snapshot.projectBrief ? { projectBrief: snapshot.projectBrief } : {}),
       ...(memories.length ? { memories } : {}),
       ...(artifactReferences.length ? { artifactReferences } : {}),
+      ...(projectDocuments.length ? { projectDocuments } : {}),
+      ...(taskDocuments.length ? { taskDocuments } : {}),
     });
     if (!request) return { ...plan, reason: 'too_few' as const };
     plan.request = request;
@@ -1590,7 +1633,7 @@ export class RunService {
    * words, and whoever was queued stands down; the chat is then decided again from this message. Nothing aborted is ever sent again.
    * `record` writes the host action in the same transaction.
    */
-  sendGroupChatMessage<T>(runId: string, input: { content: string; attachments: readonly ImageAttachment[]; reasoningEffort?: ReasoningEffort }, record: (messageId: string) => T & { actionId: string }): T {
+  sendGroupChatMessage<T>(runId: string, input: { content: string; attachments: readonly ImageAttachment[]; documents?: readonly DocumentAttachment[]; reasoningEffort?: ReasoningEffort }, record: (messageId: string) => T & { actionId: string }): T {
     const run = this.requireRun(runId);
     if (!this.isGroupChat(run) || run.task === null || !run.membersSnapshot?.length || run.nextTurnIndex === null || run.elapsedExecutionMs === null) throw new ContractError('unsupported');
     if (run.status === 'cancelling' || run.status === 'idle') throw new ContractError('invalid_state');
@@ -1599,11 +1642,13 @@ export class RunService {
     if (existing?.job) throw new ContractError('invalid_state');
     const context = existing ?? this.contextFrom(run);
     const messageId = randomUUID();
+    const docs = input.documents ?? [];
+    const hasAttachments = input.attachments.length > 0 || docs.length > 0;
     // D154: nothing to answer, so nothing starts; with something in flight, the loop finds no open round and ends.
-    const stopping = !input.attachments.length && isStopMessage(input.content);
+    const stopping = !hasAttachments && isStopMessage(input.content);
     let result: (T & { actionId: string }) | undefined;
     const write = () => {
-      this.database.insertMessage({ id: messageId, roomId: run.roomId, runId, senderType: 'user', senderName: hostSenderName, content: input.content, status: 'completed', ...(input.attachments.length ? { attachments: [...input.attachments] } : {}) });
+      this.database.insertMessage({ id: messageId, roomId: run.roomId, runId, senderType: 'user', senderName: hostSenderName, content: input.content, status: 'completed', ...(input.attachments.length ? { attachments: [...input.attachments] } : {}), ...(docs.length ? { documents: [...docs] } : {}) });
       result = record(messageId);
       if (input.reasoningEffort !== undefined) {
         const effort = input.reasoningEffort;
@@ -1612,7 +1657,7 @@ export class RunService {
           this.runReasoningEfforts.set(runId, effort);
         });
       }
-      this.openRound(context, input.content, messageId, messageId, input.attachments.length > 0);
+      this.openRound(context, input.content, messageId, messageId, hasAttachments);
       this.appendEvent(runId, 'host_updated', { actionId: result.actionId, kind: 'interject' });
       this.database.afterCommit(() => this.memoryOrganizer?.hostMessageArrived(runId));
       if (stopping) return;
@@ -1871,7 +1916,9 @@ export class RunService {
   }
   private roundHasImages(context: RunContext, round: GroupChatRound): boolean {
     const message = round.messageId ? this.database.getMessage(round.messageId) : undefined;
-    return message ? (message.attachments?.length ?? 0) > 0 : (this.database.readRunSnapshot(context.runId).taskAttachments?.length ?? 0) > 0;
+    if (message) return (message.attachments?.length ?? 0) > 0 || (message.documents?.length ?? 0) > 0;
+    const snapshot = this.database.readRunSnapshot(context.runId);
+    return (snapshot.taskAttachments?.length ?? 0) > 0 || (snapshot.taskDocuments?.length ?? 0) > 0;
   }
 
   private roundText(context: RunContext, round: GroupChatRound): string {
@@ -1919,14 +1966,45 @@ export class RunService {
   private async askSchedule(context: RunContext, round: GroupChatRound, target: { providerId: string; modelId: string; agentId: string }, roster: readonly MemberSnapshot[], hinted: readonly string[], used: number): Promise<{ answer?: ScheduleOutput; refused: boolean }> {
     const snapshot = this.database.readRunSnapshot(context.runId);
     const active = new Set(snapshot.versions.filter(version => version.active).map(version => version.messageId));
-    const lines = snapshot.messages.filter(message => active.has(message.id) && message.status === 'completed' && (message.senderType === 'user' || message.senderType === 'agent'))
-      .map(message => ({ speaker: message.senderName, content: message.content, images: message.attachments?.length ?? 0 }));
+    const activeMessages = snapshot.messages.filter(message => active.has(message.id) && message.status === 'completed' && (message.senderType === 'user' || message.senderType === 'agent'));
+    const excerptMap = new Map<string, string>();
+    const docExcerpt = (id: string): string | undefined => {
+      if (excerptMap.has(id)) return excerptMap.get(id);
+      if (typeof this.database.getDocumentContent !== 'function') return undefined;
+      const content = this.database.getDocumentContent(id)?.contentText.slice(0, 120);
+      if (content) excerptMap.set(id, content);
+      return content;
+    };
+    const toBriefs = (docs: readonly DocumentAttachment[] | undefined): ScheduleDocumentBrief[] | undefined => {
+      if (!docs?.length) return undefined;
+      return docs.map(doc => {
+        const snippet = docExcerpt(doc.id);
+        return { fileName: doc.fileName, kind: doc.kind, ...(snippet ? { excerpt: snippet } : {}) };
+      });
+    };
+    const lines = activeMessages.map(message => ({
+      speaker: message.senderName,
+      content: message.content,
+      images: message.attachments?.length ?? 0,
+      ...(message.documents?.length ? { documents: toBriefs(message.documents) } : {}),
+    }));
+    const taskDocuments = toBriefs(snapshot.taskDocuments);
+    const projectDocuments = toBriefs(snapshot.projectDocuments);
     const requestId = randomUUID();
     const name = (agentId: string) => roster.find(member => member.agentId === agentId)?.displayName ?? '';
     const input: StreamChatInput = streamChatInputSchema.parse({ requestId, modelId: target.modelId, outputTokenLimit: GROUP_CHAT_SCHEDULE_MAX_TOKENS, agentRole: 'group-chat-schedule', fastReply: true,
-      messages: buildScheduleMessages({ task: snapshot.run.task ?? '', taskImages: snapshot.taskAttachments?.length ?? 0, members: roster, lines, turnsUsed: used, hinted: hinted.map(name).filter(Boolean),
+      messages: buildScheduleMessages({
+        task: snapshot.run.task ?? '',
+        taskImages: snapshot.taskAttachments?.length ?? 0,
+        ...(taskDocuments?.length ? { taskDocuments } : {}),
+        ...(projectDocuments?.length ? { projectDocuments } : {}),
+        members: roster,
+        lines,
+        turnsUsed: used,
+        hinted: hinted.map(name).filter(Boolean),
         // D160: only the first request of a round reads the host's message; later ones only decide who goes on.
-        ...(round.speakers.length === 0 ? this.scheduleState(context, round, roster) : {}) }) });
+        ...(round.speakers.length === 0 ? this.scheduleState(context, round, roster) : {}),
+      }) });
     try { this.registry!.checkGeneration(target.providerId, input); } catch { return { refused: true }; }
     this.database.transaction(() => {
       this.database.insertScheduleRequest({ requestId, runId: context.runId, roundId: round.id, agentId: target.agentId, providerId: target.providerId, modelId: target.modelId, inputSnapshot: input });
@@ -2056,7 +2134,8 @@ export class RunService {
         ...(priorSpeakers.length ? { priorSpeakers } : {}), ...(decision ? { decision: true as const } : {}),
         // The first message of a chat relates to nothing: whatever the reading called it, nothing is said about what came before.
         ...(reading?.relation && reading.relation !== 'resume' && !resumed && chat && !this.firstRoundOf(context, chat.roundId) ? { relation: reading.relation } : {}), ...(reading?.topic ? { topic: reading.topic } : {}) } : undefined;
-      const preparation:RequestPreparation={snapshot,workflowStep,...(cue?{groupChat:cue}:{}),current:{turnId,requestId,messageId,agentId:member.agentId,turnIndex},
+      const documentContents = this.loadDocumentContents(snapshot);
+      const preparation:RequestPreparation={snapshot,workflowStep,...(cue?{groupChat:cue}:{}),...(documentContents?{documentContents}:{}),current:{turnId,requestId,messageId,agentId:member.agentId,turnIndex},
         repeat:repeat && repeat.kind!=='regenerate'?{messages:repeat.messages,sourceRequestId:repeat.sourceRequestId,kind:repeat.kind}
           :extend?{messages:extend.messages,sourceRequestId:repeat!.sourceRequestId,kind:'continue'}:undefined,
         regenerate:repeat?.kind==='regenerate'&&!extend?{sourceMessageId:repeat.sourceMessageId}:undefined};

@@ -40,7 +40,7 @@ const fileIn = (harness: Harness, name: string, bytes: Buffer) => { const path =
 
 async function attachWithPaperclip(page: Page, ...paths: string[]) {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '添加图片' }).click();
+  await page.getByRole('button', { name: '添加附件' }).click();
   await (await chooser).setFiles(paths);
 }
 /** The clipboard's own image and the app's own paste command. What was on the clipboard goes back afterwards. */
@@ -307,7 +307,15 @@ test('a host attaches images three ways, members with the right model see them, 
   // The page has one thing it can do with images, and no way to reach a file.
   await expect(running.api('attachment.addImage', { path: '/etc/passwd' })).rejects.toBeDefined();
   await expect(running.api('attachment.addImage', { bytes: '/etc/passwd' })).rejects.toBeDefined();
-  expect(await page.evaluate(() => Object.keys((window as any).roundtable.attachment))).toEqual(['addImage']);
+  expect(await page.evaluate(() => Object.keys((window as any).roundtable.attachment).sort())).toEqual([
+    'addDocument',
+    'addImage',
+    'addProjectDocument',
+    'deleteProjectDocument',
+    'getDocumentContent',
+    'listProjectDocuments',
+    'setProjectDocumentEnabled',
+  ]);
   expect(await page.evaluate(async id => { try { await fetch(`rt-image://local/${id}`); return 'read'; } catch { return 'refused'; } }, stored[0]!.slice(0, 64))).toBe('refused');
   expect(await page.evaluate(() => new Promise(resolve => { const image = new Image(); image.onload = () => resolve('shown'); image.onerror = () => resolve('refused'); image.src = 'file:///etc/hosts'; }))).toBe('refused');
   expect(await page.evaluate(() => new Promise(resolve => { const image = new Image(); image.onload = () => resolve('shown'); image.onerror = () => resolve('refused'); image.src = 'rt-image://local/../../../etc/hosts'; }))).toBe('refused');

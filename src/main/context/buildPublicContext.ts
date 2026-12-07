@@ -2,8 +2,9 @@ import { contextInputSchema } from './types';
 import type { ContextInput, ContextReport, ContextRejection, ContextResult, ContextSource, ModelTokenCounter } from './types';
 import type { ProviderMessage } from '../providers/types';
 import { MAX_ARTIFACT_REFERENCE_TOTAL_CHARS } from '../../shared/schemas/artifact';
+import { MAX_PROJECT_DOCUMENTS_TOTAL_CHARS, type DocumentContent } from '../../shared/schemas/document';
 import { selectHistory, type HistoryCandidate } from './selectHistory';
-import { agentBriefText, artifactReferenceText, assembleDiscussion, boundaryText, contextFormatVersion, discussionRulesText, groupChatBoundaryText, groupChatBriefText, groupChatRulesText, hasRevisionNote, memoryText, projectBriefText, withImages, type TranscriptEntry } from './transcript';
+import { agentBriefText, artifactReferenceText, assembleDiscussion, boundaryText, contextFormatVersion, discussionRulesText, groupChatBoundaryText, groupChatBriefText, groupChatRulesText, hasRevisionNote, memoryText, projectBriefText, projectDocumentText, withImages, type TranscriptEntry } from './transcript';
 
 /** Main-only: accepts explicit safe projections, never a Renderer draft, database handle or SDK object. */
 export function buildPublicContext(input: ContextInput, counter?: ModelTokenCounter): ContextResult {
@@ -31,6 +32,17 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
     artifactChars += artifact.content.length;
   }
   if (artifactChars > MAX_ARTIFACT_REFERENCE_TOTAL_CHARS) return { ok: false, reason: 'invalid_identity' };
+  const projectDocuments = input.projectDocuments ?? [];
+  const projectDocIds = new Set<string>();
+  let projectDocChars = 0;
+  for (const doc of projectDocuments) {
+    if (projectDocIds.has(doc.id)) return { ok: false, reason: 'invalid_identity' };
+    projectDocIds.add(doc.id);
+    projectDocChars += doc.contentText.length;
+  }
+  if (projectDocChars > MAX_PROJECT_DOCUMENTS_TOTAL_CHARS) return { ok: false, reason: 'invalid_identity' };
+  const taskDocuments = input.taskDocuments ?? [];
+  if (new Set(taskDocuments.map(doc => doc.id)).size !== taskDocuments.length) return { ok: false, reason: 'invalid_identity' };
   const existing = input.snapshot.turns.find(t => t.id === current.turnId);
   const position = current.mode === 'regenerate'
     ? !!existing && existing.agentId === current.agentId && existing.turnIndex === current.turnIndex && current.turnIndex < run.nextTurnIndex
@@ -45,6 +57,25 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
   }
   const history = selectHistory(input);
   if (!history) return { ok: false, reason: 'invalid_identity' };
+  const messageDocuments = new Map<string, DocumentContent[]>();
+  for (const message of input.snapshot.messages) {
+    if (!message.documents?.length) continue;
+    const resolved: DocumentContent[] = [];
+    for (const doc of message.documents) {
+      if ('contentText' in doc && typeof doc.contentText === 'string') {
+        resolved.push(doc);
+      } else {
+        const loaded = input.documentContents?.[doc.id];
+        if (!loaded) return { ok: false, reason: 'invalid_identity' };
+        resolved.push(loaded);
+      }
+    }
+    messageDocuments.set(message.id, resolved);
+  }
+  for (const candidate of history.candidates) {
+    const docs = candidate.source.messageId ? messageDocuments.get(candidate.source.messageId) : undefined;
+    if (docs?.length) candidate.entry.documents = docs;
+  }
 
   const sources: ContextSource[] = [];
   const prefix: ProviderMessage[] = [];
@@ -62,6 +93,7 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
   if (input.projectBrief?.trim()) append({ role: 'system', content: projectBriefText(input.projectBrief.trim()) }, 'project', run.roomId);
   for (const memory of memories) append({ role: 'system', content: memoryText(memory) }, 'memory', memory.id);
   for (const artifact of artifacts) append({ role: 'system', content: artifactReferenceText(artifact) }, 'artifact', artifact.versionId);
+  for (const doc of projectDocuments) append({ role: 'system', content: projectDocumentText(doc) }, 'document', doc.id);
   for (const instruction of input.applicationInstructions) append({ role: 'system', content: instruction.content }, 'application', instruction.id);
   for (const instruction of input.hostInstructions) append({ role: 'system', content: instruction.content }, 'host', instruction.id);
   append({ role: 'system', content: chat ? groupChatBriefText(member, run.membersSnapshot) : agentBriefText(member, run.membersSnapshot) }, 'agent', member.agentId);
@@ -76,7 +108,7 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
   const assemble = (selected: readonly HistoryCandidate[]) => {
     const images = withImages(input.taskImages ?? [], [...summaryEntries, ...forced.map(candidate => candidate.entry), ...selected.map(candidate => candidate.entry)], input.imagesVisible ?? false);
     const { entries } = images;
-    const discussion = assembleDiscussion(run.task!, entries, member, prefix.length, images.task, chat);
+    const discussion = assembleDiscussion(run.task!, entries, member, prefix.length, images.task, chat, taskDocuments);
     const head = prefix.map(message => ({ ...message }));
     head[rulesIndex].content = rulesText(entries.some(hasRevisionNote));
     return { ...discussion, messages: [...head, ...discussion.messages] };
@@ -136,6 +168,9 @@ export function buildPublicContext(input: ContextInput, counter?: ModelTokenCoun
   const offset = summaryEntries.length;
   const selectedHistory = [...forced, ...selected].map((candidate, index) => ({ ...candidate.source, providerMessageIndex: final.indexes[index + offset] }));
   sources.push({ kind: 'task', sourceId: run.id, runId: run.id, roomId: run.roomId, providerMessageIndex: final.taskIndex });
+  for (const doc of taskDocuments) {
+    sources.push({ kind: 'document', sourceId: doc.id, runId: run.id, roomId: run.roomId, providerMessageIndex: final.taskIndex });
+  }
   if (summary) sources.push({ kind: 'summary', sourceId: summary.messageId, messageId: summary.messageId, runId: run.id, roomId: run.roomId, providerMessageIndex: final.indexes[0] });
   report.sources = [...sources, ...selectedHistory,
     { kind: 'application', sourceId: 'turn-cue-v1', runId: run.id, roomId: run.roomId, providerMessageIndex: final.cueIndex }];

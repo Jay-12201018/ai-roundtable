@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Archive, ArchiveRestore, CircleAlert, Ellipsis, GitBranch, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { AgentConfiguration, CreateAgentInput, ProviderReadiness, ProviderSummary, RoomConfiguration, RoomManagementApiContract, RunSummary } from '../../../shared/contracts/configuration';
+import type { AttachmentApiContract } from '../../../shared/contracts/app';
 import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { artifactKindLabels, type ProjectArtifact } from '../../../shared/schemas/artifact';
+import type { DocumentAttachment } from '../../../shared/schemas/document';
 import { PROJECT_BRIEF_MAX_CHARS, createRoomInputSchema } from '../../../shared/schemas/configuration';
 import { Avatar, Button, Field, IconButton, Modal, Pill, Switch, Tag, cx, useDismiss } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
@@ -10,6 +12,7 @@ import { delistedText, modelBlockText } from '../settings/model';
 import { groupChatMode, templates, type DiscussionMode } from '../workflows/model';
 import { MemberDialog } from './MemberDialog';
 import { agentInput as input, roleShown, roomErrorText } from './templates';
+import { ProjectDocumentsSection } from '../attachments/ProjectDocumentsSection';
 import { ProjectMemorySection } from '../memory';
 import './rooms.css';
 
@@ -72,13 +75,17 @@ export type RoomPageProps = {
   projectArtifacts?: readonly ProjectArtifact[]; projectArtifactsLoading?: boolean; projectArtifactsFailed?: boolean; onReloadProjectArtifacts?: () => void;
   /** Opens the existing R14 reader at the result's source discussion/version. */
   onOpenArtifact?: (artifact: ProjectArtifact) => void;
+  /** D184: project reference document manager & refresh hook. */
+  attachment?: AttachmentApiContract;
+  onProjectDocumentsChanged?: () => void;
+  onPreviewDocument?: (doc: DocumentAttachment) => void;
 };
 
 /**
  * 项目 (D167): one page — the project, its 项目说明, its members (order, on/off, menu), how its new discussions talk, its discussions,
  * and archive or delete. The same page with `variant="lineup"` is the 常用阵容 in 设置: members only.
  */
-export function RoomPage({ api, memory, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember, projectArtifacts, projectArtifactsLoading, projectArtifactsFailed, onReloadProjectArtifacts, onOpenArtifact }: RoomPageProps) {
+export function RoomPage({ api, memory, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember, projectArtifacts, projectArtifactsLoading, projectArtifactsFailed, onReloadProjectArtifacts, onOpenArtifact, attachment, onProjectDocumentsChanged, onPreviewDocument }: RoomPageProps) {
   const lineup = variant === 'lineup';
   const [agents, setAgents] = useState<AgentConfiguration[]>(); const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -141,6 +148,16 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
 
     {!lineup && <BriefSection key={room.brief} brief={room.brief} readOnly={archivedRoom} busy={busy}
       onSave={brief => act(() => api.updateRoom({ id: room.id, name: room.name, objective: room.objective, brief }), brief.trim() ? '已保存项目说明。之后每次发言都会带上它，正在进行的讨论也一样。' : '已清空项目说明。')} />}
+
+    {!lineup && attachment?.listProjectDocuments && (
+      <ProjectDocumentsSection
+        api={attachment}
+        projectRoomId={room.id}
+        readOnly={archivedRoom}
+        onChanged={onProjectDocumentsChanged}
+        onPreview={onPreviewDocument}
+      />
+    )}
 
     {!lineup && memory && <ProjectMemorySection api={memory} projectRoomId={room.id} readOnly={archivedRoom} />}
 

@@ -13,9 +13,12 @@ import { sendInterjection } from './interject';
 import { chatMentionQuery, mentionedMembers, mentionOptions, mentionQuery, type MentionOption } from './mention';
 import { continuationSummary, useContinuation } from './continuation';
 import { AttachImageButton, ImageTray } from '../attachments/images';
-import { useImageDraft, useImageInput, type DraftImage, type ImageDraft } from '../attachments/useImageDraft';
+import { DocumentTray } from '../attachments/documents';
+import { useAttachmentInput, useDocumentDraft, type DocumentDraft, type DraftDocument } from '../attachments/useDocumentDraft';
+import { useImageDraft, type DraftImage, type ImageDraft } from '../attachments/useImageDraft';
 import { imageAudienceNotes } from '../attachments/support';
 import type { AttachmentApiContract } from '../../../shared/contracts/app';
+import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { ImageSupport } from '../../../shared/serviceCatalog';
 import { ReasoningEffortPicker, catalogServiceForMember, type ReasoningEffortTarget } from './ReasoningEffortPicker';
 import './composer.css';
@@ -32,6 +35,7 @@ export const interjectionBoxFor = (snapshot: RunSnapshot | undefined, live: bool
 /** Unsent interjections are kept per discussion while the window is open. */
 const interjectionDrafts = new Map<string, string>();
 const interjectionImages = new Map<string, readonly DraftImage[]>();
+const interjectionDocuments = new Map<string, readonly DraftDocument[]>();
 
 const AudienceNotes = ({ notes }: { notes: readonly string[] }) => <>{notes.map(note => <p key={note} className="image-note warn-text" role="note">{note}</p>)}</>;
 
@@ -61,18 +65,24 @@ export type TaskSettings = {
 };
 
 /** 未开始: a multi-line goal, the discussion settings as chips, and 开始讨论 in the slot 暂停 will take (D098). */
-export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint, label = '讨论目标', placeholder, images, imageNotes = [], chat, centered = false }: {
+export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint, label = '讨论目标', placeholder, images, documents, imageNotes = [], projectDocs, onPreviewDocument, attachmentApi, chat, centered = false }: {
   draft: string; setDraft: (value: string) => void; canStart: boolean; starting: boolean; onStart: () => void; settings: TaskSettings;
   notices?: ReactNode; hint?: ReactNode; label?: string; placeholder?: string;
   /** D147: images going with the goal, and who will not see them. */
   images?: ImageDraft; imageNotes?: readonly string[];
+  /** D184: attached document/code drafts and optional project reference doc selector strip. */
+  documents?: DocumentDraft; projectDocs?: ReactNode;
+  onPreviewDocument?: (doc: DocumentAttachment) => void;
+  attachmentApi?: Pick<AttachmentApiContract, 'getDocumentContent'>;
   /** D149: this is the first message of a group chat: Enter sends, and `@` names people. */
   chat?: { members: ReadonlyArray<{ agentId: string; name: string }> };
   /** Renders the hero composer centered on the new-discussion canvas rather than pinned at the bottom dock. */
   centered?: boolean;
 }) {
-  const imageInput = useImageInput(images ?? noImages);
-  const startable = canStart && !images?.uploading;
+  const attachInput = useAttachmentInput(images ?? noImages, documents);
+  const startable = canStart && !images?.uploading && !documents?.uploading;
+  const hasImageItems = (images?.items.length ?? 0) > 0;
+  const hasDocItems = (documents?.items.length ?? 0) > 0;
   const area = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const chatOptions = chat?.members.map(member => ({ ...member, available: true, reason: '@ 了就会回应' })) ?? [];
@@ -105,8 +115,9 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
               : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
           </label>
         </div>}
-        <div className={cx('composer', imageInput.dropping && 'is-dropping')}>
-          {images && <ImageTray draft={images} notes={<>{!draft.trim() && <p className="image-note muted" role="note">{chat ? '第一条消息要写一句文字，图片作为补充。' : '讨论目标要写一句文字，图片作为补充。'}</p>}<AudienceNotes notes={imageNotes} /></>} />}
+        <div className={cx('composer', attachInput.dropping && 'is-dropping')}>
+          {images && <ImageTray draft={images} notes={<>{!draft.trim() && hasImageItems && !hasDocItems && <p className="image-note muted" role="note">{chat ? '第一条消息要写一句文字，图片作为补充。' : '讨论目标要写一句文字，图片作为补充。'}</p>}<AudienceNotes notes={imageNotes} /></>} />}
+          {documents && <DocumentTray draft={documents} api={attachmentApi} onPreview={onPreviewDocument} notes={!draft.trim() && hasDocItems ? <p className="image-note muted" role="note">{chat ? (hasImageItems ? '第一条消息要写一句文字，附件作为补充。' : '第一条消息要写一句文字，文档作为补充。') : (hasImageItems ? '讨论目标要写一句文字，附件作为补充。' : '讨论目标要写一句文字，文档作为补充。')}</p> : undefined} />}
           <div className="composer-text">
             <textarea ref={area} aria-label={chat ? '第一条消息' : label} value={draft} rows={2} placeholder={chat ? '和大家说点什么，比如“集合开会！”。输入 @ 可以点名一位或几位' : placeholder ?? '这场讨论要解决什么？写下目标和约束，例如范围、时间、要交付什么…'}
               onChange={event => { setDraft(event.target.value); if (chat) mentions.sync(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
@@ -124,7 +135,7 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
           </div>
           <div className="composer-row">
             <div className="chips" ref={trigger}>
-              {images && <AttachImageButton draft={images} />}
+              {(images || documents?.available) && <AttachImageButton draft={images ?? noImages} documentDraft={documents} />}
               {chat && <button type="button" className="chip" aria-expanded={mentions.menu !== undefined} onClick={() => mentions.toggle()}><AtSign aria-hidden size={15} />点名</button>}
               {settings.onOpenWorkflow && <button type="button" className="chip" onClick={settings.onOpenWorkflow} aria-label={`讨论方式：${settings.workflowLabel}`} title="选择谁在什么时候发言"><Workflow aria-hidden size={15} />{settings.workflowLabel}<ChevronDown aria-hidden size={14} /></button>}
               {!chat && <label className={cx('chip', 'chip-check', settings.stepMode && 'is-on')} title="每位成员说完一次就停下，方便你插话或点名，再点「下一步」或「继续」">
@@ -143,6 +154,7 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
           </div>
         </div>
       </div>
+      {projectDocs}
       <div className="dock-hint">{hint ?? <>{chat ? <><span><span className="kbd">Enter</span> 发送</span><span aria-hidden>·</span><span><span className="kbd">Shift</span> <span className="kbd">Enter</span> 换行</span></> : <span><span className="kbd">{modifier}</span> <span className="kbd">Enter</span> 开始</span>}<span aria-hidden>·</span><span>调用模型的费用由服务商收取，这里不估算</span></>}</div>
     </div>
   </div>;
@@ -315,21 +327,24 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
  * 运行中: the box is the interjection box. Enter sends, Shift+Enter adds a line, `@` names the next speaker (D4),
  * and 设为持续指令 turns the text into a standing instruction. The run controls sit at its right.
  */
-export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown }: {
+export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument }: {
   snapshot: RunSnapshot; commands: HostCommands; controls?: RunControls;
   /** For a Run that is no longer live: what sits in the primary slot instead of the run controls. */
   settledSlot?: ReactNode; notices?: ReactNode; instructionsWritable: boolean;
   /** D111: with these, a finished discussion is continued in place from this box. */
   continueApi?: Pick<RunApiContract, 'previewContinuation' | 'continueDiscussion'>; onContinued?: () => void;
-  /** D147: with this, the box takes images; `imageSupport` says who will not see them. */
+  /** D147 / D184: with this, the box takes images and documents; `imageSupport` says who will not see them. */
   attachmentApi?: AttachmentApiContract; imageSupport?: (member: { providerId: string | null; modelId: string | null }) => ImageSupport | undefined;
+  onPreviewDocument?: (doc: DocumentAttachment) => void;
   /** D182: current members' resolved catalog services for honest thinking-effort compatibility hints. */
   reasoningTargets?: readonly ReasoningEffortTarget[]; readinessKnown?: boolean;
 }) {
   const key = snapshot.runId;
   const [rememberedImages] = useState(() => ({ initial: interjectionImages.get(key) ?? [], save: (items: readonly DraftImage[]) => { if (items.length) interjectionImages.set(key, items); else interjectionImages.delete(key); } }));
   const images = useImageDraft(attachmentApi, rememberedImages);
-  const imageInput = useImageInput(images);
+  const [rememberedDocuments] = useState(() => ({ initial: interjectionDocuments.get(key) ?? [], save: (items: readonly DraftDocument[]) => { if (items.length) interjectionDocuments.set(key, items); else interjectionDocuments.delete(key); } }));
+  const documents = useDocumentDraft(attachmentApi, rememberedDocuments);
+  const attachInput = useAttachmentInput(images, documents);
   const [text, setTextState] = useState(() => interjectionDrafts.get(key) ?? '');
   const setText = (value: string) => { setTextState(value); if (value) interjectionDrafts.set(key, value); else interjectionDrafts.delete(key); };
   useEffect(() => { setTextState(interjectionDrafts.get(key) ?? ''); }, [key]);
@@ -379,9 +394,12 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
     modelId: member.modelId,
   })), [reasoningTargets, members]);
   const continuation = useContinuation(continuationApi, snapshot.runId, continuing, { content: text, ...(named.length === 1 ? { agentId: named[0].agentId } : {}) }, onContinued ?? noop);
-  const busy = commands.pending !== undefined || continuation.sending || images.uploading;
-  const hasContent = text.trim().length > 0 || images.attachmentIds.length > 0;
-  const attached = images.attachmentIds.length ? { attachmentIds: images.attachmentIds } : {};
+  const busy = commands.pending !== undefined || continuation.sending || images.uploading || documents.uploading;
+  const hasContent = text.trim().length > 0 || images.attachmentIds.length > 0 || documents.documentIds.length > 0;
+  const attached = {
+    ...(images.attachmentIds.length ? { attachmentIds: images.attachmentIds } : {}),
+    ...(documents.documentIds.length ? { documentIds: documents.documentIds } : {}),
+  };
   const imageNotes = imageAudienceNotes(members.map(member => ({ name: member.displayName, support: imageSupport?.(member) })));
   // When the discussion ends, what was said about the live Run (who was named, what comes next) no longer applies.
   const { report } = commands;
@@ -428,7 +446,7 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
     if (chat) {
       const result = await commands.request('chat', { kind: 'interject', content: text.trim() ? text : '', ...attached, ...(effortPayload ?? {}) }, { quiet: true });
       commands.report(result.ok ? {} : { error: `没有发出去：${result.message}内容保留在输入框里。` });
-      if (result.ok) { setText(''); images.clear(); }
+      if (result.ok) { setText(''); images.clear(); documents.clear(); }
       return;
     }
     if (continuing) {
@@ -436,14 +454,14 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
       const result = await continuation.send({ content: text, ...attached, ...(named.length === 1 ? { agentId: named[0].agentId } : {}) });
       if (!result.ok) { commands.report({ error: `没有继续：${result.message}内容保留在输入框里。` }); return; }
       commands.report({ notice: `已在这场讨论里继续：${result.agentIds.length === 1 ? `${memberName(result.agentIds[0])}会回应你这段话` : `${result.agentIds.map(memberName).join('、')}会按顺序各回应一次`}，每位都能看到前面的全部讨论。` });
-      setText(''); images.clear();
+      setText(''); images.clear(); documents.clear();
       return;
     }
     const requestWithEffort: typeof commands.request = (reqKey, command, reqOptions) =>
       commands.request(reqKey, command.kind === 'interject' && effortPayload ? { ...command, ...effortPayload } : command, reqOptions);
-    const result = await sendInterjection(text, options, override?.agentId, requestWithEffort, scheduledNext(snapshot), images.attachmentIds);
+    const result = await sendInterjection(text, options, override?.agentId, requestWithEffort, scheduledNext(snapshot), images.attachmentIds, documents.documentIds);
     commands.report({ notice: result.notice, error: result.error });
-    if (result.clear) { setText(''); images.clear(); }
+    if (result.clear) { setText(''); images.clear(); documents.clear(); }
   };
   const addInstruction = async () => {
     if (!text.trim() || busy) return;
@@ -497,8 +515,9 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
         {!commands.pending && commands.notice && <p role="status">{commands.notice}</p>}
         {!commands.pending && commands.error && <p role="alert" className="field-error">{commands.error}</p>}
       </div>}
-      <div className={cx('composer', imageInput.dropping && 'is-dropping')}>
+      <div className={cx('composer', attachInput.dropping && 'is-dropping')}>
         <ImageTray draft={images} notes={<AudienceNotes notes={imageNotes} />} />
+        <DocumentTray draft={documents} api={attachmentApi} onPreview={onPreviewDocument} />
         <div className="composer-text">
           <textarea ref={area} aria-label={chat ? '发消息' : continuing ? '继续讨论' : '主持人插话'} value={text} rows={2} placeholder={placeholder}
             aria-controls={menu || chatMentions.menu ? menuId : undefined} aria-expanded={menu || chatMentions.menu ? true : undefined} aria-activedescendant={(menu || chatMentions.menu) && filtered[chat ? chatMentions.active : active] ? `${menuId}-${chat ? chatMentions.active : active}` : undefined}
@@ -511,10 +530,10 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
         </div>
         <div className="composer-row">
           <div className="chips">
-            <AttachImageButton draft={images} />
+            <AttachImageButton draft={images} documentDraft={documents} />
             <button type="button" className="chip" aria-expanded={(chat ? chatMentions.menu : menu) !== undefined} aria-controls={menuId} onClick={() => chat ? chatMentions.toggle() : menu ? setMenu(undefined) : openMenu()}><AtSign aria-hidden size={15} />点名</button>
             <ReasoningEffortPicker value={draftEffort} onChange={setDraftEffort} targets={resolvedTargets} readinessKnown={readinessKnown} disabled={busy} />
-            <button type="button" className="chip" disabled={!text.trim() || busy || !instructionsWritable} title="把这段话作为持续指令：之后每位成员的每次发言都遵守，可随时修改或清除。图片不会带进持续指令" onClick={() => void addInstruction()}><Pin aria-hidden size={15} />设为持续指令</button>
+            <button type="button" className="chip" disabled={!text.trim() || busy || !instructionsWritable} title="把这段话作为持续指令：之后每位成员的每次发言都遵守，可随时修改或清除。图片和附件文档不会带进持续指令" onClick={() => void addInstruction()}><Pin aria-hidden size={15} />设为持续指令</button>
           </div>
           {controls ? (chat ? <ChatControls controls={controls} /> : <LiveControls controls={controls} />) : <div className="controls">{settledSlot}</div>}
         </div>

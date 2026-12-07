@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ImageOff, LoaderCircle, Paperclip, X } from 'lucide-react';
 import { imageMediaTypeValues, imageUrl, MAX_IMAGES_PER_MESSAGE, type ImageAttachment } from '../../../shared/schemas/attachment';
+import { DOCUMENT_ACCEPT_ATTR } from '../../../shared/schemas/document';
 import { MAX_REQUEST_IMAGE_BYTES } from '../../../shared/schemas/provider';
 import { Button, IconButton, Modal, cx } from '../../components/ui';
+import { isImageFileCandidate, type DocumentDraft } from './useDocumentDraft';
 import type { ImageDraft } from './useImageDraft';
 import './images.css';
 
@@ -63,13 +65,42 @@ export function ImageTray({ draft, notes }: { draft: ImageDraft; notes?: ReactNo
   </div>;
 }
 
-/** Opens the system's file dialog; the page only ever gets the chosen file's bytes. */
-export function AttachImageButton({ draft }: { draft: ImageDraft }) {
+/** Opens the system's file dialog; when document attachments are supported, routes selected files cleanly between images and documents. */
+export function AttachImageButton({ draft, documentDraft }: { draft: ImageDraft; documentDraft?: DocumentDraft }) {
   const input = useRef<HTMLInputElement>(null);
-  if (!draft.available) return null;
+  const canDocs = Boolean(documentDraft?.available);
+  if (!draft.available && !canDocs) return null;
+  const accept = canDocs && draft.available
+    ? `${imageMediaTypeValues.join(',')},${DOCUMENT_ACCEPT_ATTR}`
+    : canDocs
+      ? DOCUMENT_ACCEPT_ATTR
+      : imageMediaTypeValues.join(',');
+  const handleFiles = (files: File[]) => {
+    if (!files.length) return;
+    if (!canDocs) {
+      draft.addFiles(files);
+      return;
+    }
+    const imgs: File[] = [];
+    const docs: File[] = [];
+    for (const file of files) {
+      if (isImageFileCandidate(file) && draft.available) imgs.push(file);
+      else docs.push(file);
+    }
+    if (imgs.length) draft.addFiles(imgs);
+    if (docs.length) documentDraft!.addFiles(docs);
+  };
   return <>
-    <input ref={input} className="image-file-input" type="file" tabIndex={-1} aria-hidden accept={imageMediaTypeValues.join(',')} multiple
-      onChange={event => { draft.addFiles([...event.target.files ?? []]); event.target.value = ''; }} />
-    <IconButton icon={Paperclip} label="添加图片" className="chip-icon" title={`添加图片，也可以粘贴或拖进来。支持 PNG、JPEG、WebP，每张不超过 10 MB，每条最多 ${MAX_IMAGES_PER_MESSAGE} 张`} onClick={() => input.current?.click()} />
+    <input ref={input} className="image-file-input" type="file" tabIndex={-1} aria-hidden accept={accept} multiple
+      onChange={event => { handleFiles([...event.target.files ?? []]); event.target.value = ''; }} />
+    <IconButton
+      icon={Paperclip}
+      label={canDocs ? '添加附件' : '添加图片'}
+      className="chip-icon"
+      title={canDocs
+        ? `添加图片或文档，也可以粘贴或拖进来。图片支持 PNG/JPEG/WebP（最多 ${MAX_IMAGES_PER_MESSAGE} 张）；文档支持 PDF/Markdown/TXT/CSV/JSON 及常见代码文件（每条最多 4 份，单文件不超过 10 MB）`
+        : `添加图片，也可以粘贴或拖进来。支持 PNG、JPEG、WebP，每张不超过 10 MB，每条最多 ${MAX_IMAGES_PER_MESSAGE} 张`}
+      onClick={() => input.current?.click()}
+    />
   </>;
 }

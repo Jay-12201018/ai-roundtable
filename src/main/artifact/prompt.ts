@@ -1,10 +1,11 @@
 import type { MemberSnapshot } from '../../shared/schemas/persistence';
 import { artifactKindLabels, artifactNothingKinds, type ArtifactKind, type ArtifactReference } from '../../shared/schemas/artifact';
 import type { Memory } from '../../shared/schemas/memory';
+import type { DocumentContent } from '../../shared/schemas/document';
 import type { ProviderMessage } from '../providers/types';
 import type { ActiveSummary, PublicSlot } from '../context/summary';
 import { affectedVersions } from '../host/versions';
-import { artifactReferenceText, boundaryText, hasRevisionNote, memoryText, projectBriefText, recordedImageNote, renderEntry, taskText, type TranscriptEntry } from '../context/transcript';
+import { artifactReferenceText, boundaryText, hasRevisionNote, memoryText, projectBriefText, projectDocumentText, recordedDocumentNote, recordedImageNote, renderEntry, taskText, type TranscriptEntry } from '../context/transcript';
 import type { Database } from '../database/Database';
 
 type Snapshot = ReturnType<Database['readRunSnapshot']>;
@@ -122,6 +123,8 @@ export type ArtifactPlanInput = {
   projectBrief?: string;
   memories?: readonly Memory[];
   artifactReferences?: readonly ArtifactReference[];
+  projectDocuments?: readonly DocumentContent[];
+  taskDocuments?: readonly DocumentContent[];
 };
 
 /**
@@ -144,12 +147,12 @@ export function buildArtifactRequest(input: ArtifactPlanInput): { messages: Prov
   for (const slot of input.slots) {
     const revised = basedOn?.revisedSlotIds.includes(slot.slotId) ?? false;
     if (basedOn && slot.number <= basedOn.lastNumber && !revised) continue;
-    if (slot.message.status !== 'completed' || !slot.message.content.trim() && !slot.message.attachments?.length) continue;
+    if (slot.message.status !== 'completed' || !slot.message.content.trim() && !slot.message.attachments?.length && !slot.message.documents?.length) continue;
     const member = slot.agentId ? input.members.find(item => item.agentId === slot.agentId) : undefined;
     if (slot.author === 'agent' && !member) continue;
     const truncated = input.snapshot.attempts.find(attempt => attempt.messageId === slot.message.id)?.finishReason === 'length';
     entries.push({ speaker: slot.author === 'host' ? 'host' : 'member', ...(member ? { member } : {}), content: slot.message.content, number: slot.number,
-      editedByHost: slot.active.origin === 'edit', basedOnRevisedHistory: (affected.get(slot.message.id)?.length ?? 0) > 0, truncated, ...(revised ? { revisedAfterSummary: true } : {}), ...recordedImageNote(slot.message.attachments) });
+      editedByHost: slot.active.origin === 'edit', basedOnRevisedHistory: (affected.get(slot.message.id)?.length ?? 0) > 0, truncated, ...(revised ? { revisedAfterSummary: true } : {}), ...recordedImageNote(slot.message.attachments), ...recordedDocumentNote(slot.message.documents) });
     basis.push(slot.message.id);
     if (!numbers.includes(slot.number)) numbers.push(slot.number);
   }
@@ -159,6 +162,7 @@ export function buildArtifactRequest(input: ArtifactPlanInput): { messages: Prov
     ...(input.projectBrief?.trim() ? [projectBriefText(input.projectBrief.trim())] : []),
     ...(input.memories ?? []).map(memoryText),
     ...(input.artifactReferences ?? []).map(artifactReferenceText),
+    ...(input.projectDocuments ?? []).map(projectDocumentText),
   ];
   return {
     messages: [
@@ -166,7 +170,7 @@ export function buildArtifactRequest(input: ArtifactPlanInput): { messages: Prov
       { role: 'system', content: artifactRoleText },
       // The kind's requirements close the user message, right before the answer: the common prefix stays cacheable,
       // and every Provider takes a final user turn (a system message mid-conversation is not portable).
-      { role: 'user', content: [...background, taskText(input.task, recordedImageNote(input.snapshot.taskAttachments).imageNote), ...entries.map(renderEntry), artifactRulesText(input.kind, entries.some(hasRevisionNote)),
+      { role: 'user', content: [...background, taskText(input.task, recordedImageNote(input.snapshot.taskAttachments).imageNote, input.taskDocuments), ...entries.map(renderEntry), artifactRulesText(input.kind, entries.some(hasRevisionNote)),
         artifactCueText(input.kind, lastNumber)].join('\n\n') },
     ],
     basis, numbers: numbers.sort((a, b) => a - b),

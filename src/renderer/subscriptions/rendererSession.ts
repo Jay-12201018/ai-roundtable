@@ -187,7 +187,7 @@ export function createRendererSession(api: RunSessionApiContract, storage?: Iden
       if (ownsCommand(token, generation)) store.getState().setError('创建任务失败，请稍后重试。', generation);
     } finally { store.getState().endCommand(token); }
   }
-  async function startRun(workflow?: Pick<StartRunInput, 'workflowConfig' | 'workflowPreviewId'>, limits: Pick<StartRunInput, 'mode' | 'outputTokenLimit' | 'attachmentIds' | 'artifactVersionIds'> & { groupChat?: boolean } = {}) {
+  async function startRun(workflow?: Pick<StartRunInput, 'workflowConfig' | 'workflowPreviewId'>, limits: Pick<StartRunInput, 'mode' | 'outputTokenLimit' | 'attachmentIds' | 'documentIds' | 'projectDocumentIds' | 'artifactVersionIds'> & { groupChat?: boolean } = {}) {
     if (!mounted || options.requireRoom && !store.getState().roomId) return;
     const token = store.getState().beginCommand('start');
     if (token === undefined) return;
@@ -196,8 +196,17 @@ export function createRendererSession(api: RunSessionApiContract, storage?: Iden
     try {
       const selectedRoom = roomId ?? (await api.room.createDemo(task)).roomId;
       if (!ownsCommand(token, generation)) return;
-      const result = await api.run.start({ roomId: selectedRoom, task, ...(workflow?.workflowConfig ? workflow : { workflowSnapshot: limits.groupChat ? { ...groupChatWorkflowSnapshot } : { templateId: 'draft-review-finalize', version: 1 } }),
-        ...(limits.attachmentIds?.length ? { attachmentIds: limits.attachmentIds } : {}), ...(limits.artifactVersionIds?.length ? { artifactVersionIds: limits.artifactVersionIds } : {}), ...(limits.mode ? { mode: limits.mode } : {}), ...(limits.outputTokenLimit === undefined ? {} : { outputTokenLimit: limits.outputTokenLimit }) });
+      const result = await api.run.start({
+        roomId: selectedRoom,
+        task,
+        ...(workflow?.workflowConfig ? workflow : { workflowSnapshot: limits.groupChat ? { ...groupChatWorkflowSnapshot } : { templateId: 'draft-review-finalize', version: 1 } }),
+        ...(limits.attachmentIds?.length ? { attachmentIds: limits.attachmentIds } : {}),
+        ...(limits.documentIds?.length ? { documentIds: limits.documentIds } : {}),
+        ...(limits.projectDocumentIds !== undefined ? { projectDocumentIds: limits.projectDocumentIds } : {}),
+        ...(limits.artifactVersionIds?.length ? { artifactVersionIds: limits.artifactVersionIds } : {}),
+        ...(limits.mode ? { mode: limits.mode } : {}),
+        ...(limits.outputTokenLimit === undefined ? {} : { outputTokenLimit: limits.outputTokenLimit }),
+      });
       if (!ownsCommand(token, generation)) return;
       const parsed = runSnapshotSchema.safeParse(result);
       if (!parsed.success || parsed.data.roomId !== selectedRoom) throw new Error('Invalid start response');

@@ -53,8 +53,13 @@ import { DEFAULT_OUTPUT_TOKEN_LIMIT } from '../shared/schemas/run';
 import { canCommand, canRecover, initialDraft, selectTaskTitle } from './store/rendererStore';
 import { createRendererSession } from './subscriptions/rendererSession';
 import { MessageImages } from './features/attachments/images';
+import { DocumentPreviewModal, MessageDocuments } from './features/attachments/documents';
+import { ProjectDocRefBar } from './features/attachments/ProjectDocRefBar';
+import { useDocumentDraft } from './features/attachments/useDocumentDraft';
+import { useProjectDocuments } from './features/attachments/useProjectDocuments';
 import { useImageDraft } from './features/attachments/useImageDraft';
 import { imageAudienceNotes, memberImageSupport } from './features/attachments/support';
+import type { DocumentAttachment } from '../shared/schemas/document';
 import './features/shell/shell.css';
 
 // D103: whole tokens within the workflow schema's ceiling; Main still refuses anything above the member's model limit.
@@ -146,11 +151,15 @@ export function App() {
   // D167: a new 独立讨论 could not be made; the page says so instead of trying again on its own.
   const [landingFailed, setLandingFailed] = useState(false);
   const [selectedArtifactVersionIds, setSelectedArtifactVersionIds] = useState<string[]>([]);
+  const [projectDocSelections, setProjectDocSelections] = useState<Record<string, string[]>>({});
+  const [projectDocsVersion, setProjectDocsVersion] = useState(0);
+  const [previewDoc, setPreviewDoc] = useState<DocumentAttachment>();
   const landing = useRef(false);
   const [madeRoom, setMadeRoom] = useState<RoomConfiguration>();
   const [startChecking, setStartChecking] = useState(false);
-  // D147: images going with the goal; like its words, they wait here until the discussion starts.
+  // D147 / D184: images and documents going with the goal wait here until the discussion starts.
   const taskImages = useImageDraft(api.attachment);
+  const taskDocuments = useDocumentDraft(api.attachment);
   const draft = useStore(session.store, state => state.draft);
   const title = useStore(session.store, selectTaskTitle);
   const error = useStore(session.store, state => state.error);
@@ -278,7 +287,7 @@ export function App() {
   };
   const pickMode = (mode: DiscussionMode) => { saveWorkflow(nextDraft({ template: mode, previous: stored.draft, previousMembers: modeMembers, members: modeMembers }).draft, mode); };
   /** Starts the discussion in `target`: Main checks the flow against the members as they are now, and says why when it no longer fits. */
-  const launch = async (target: string, task: string, mode: DiscussionMode, flow: WorkflowDraft | undefined, members: readonly WorkflowMember[], artifactVersionIds: readonly string[] = []) => {
+  const launch = async (target: string, task: string, mode: DiscussionMode, flow: WorkflowDraft | undefined, members: readonly WorkflowMember[], artifactVersionIds: readonly string[] = [], projectDocumentIds?: readonly string[]) => {
     let workflow: { workflowConfig: ReturnType<typeof workflowConfigFromDraft>; workflowPreviewId: string } | undefined;
     if (flow) {
       const problems = draftProblems(flow, members);
@@ -293,11 +302,29 @@ export function App() {
       if (session.store.getState().roomId !== target) return;
     }
     const groupChat = !flow && mode === 'group-chat';
-    void session.startRun(workflow, { outputTokenLimit, mode: stepMode && !groupChat ? 'step' : 'automatic', attachmentIds: taskImages.attachmentIds, artifactVersionIds: [...artifactVersionIds], groupChat })
+    void session.startRun(workflow, {
+      outputTokenLimit,
+      mode: stepMode && !groupChat ? 'step' : 'automatic',
+      attachmentIds: taskImages.attachmentIds,
+      documentIds: taskDocuments.documentIds,
+      ...(projectDocumentIds !== undefined ? { projectDocumentIds: [...projectDocumentIds] } : {}),
+      artifactVersionIds: [...artifactVersionIds],
+      groupChat,
+    })
       .then(() => {
         // Once the goal has become a Run, the box is empty for the next one, so a finished discussion is not restarted by accident.
         const state = session.store.getState();
-        if (state.snapshot?.execution?.task === task && state.draft.trim() === task) { state.setDraft(''); taskImages.clear(); }
+        if (state.snapshot?.execution?.task === task && state.draft.trim() === task) {
+          state.setDraft('');
+          taskImages.clear();
+          taskDocuments.clear();
+          setProjectDocSelections(prev => {
+            if (!(target in prev)) return prev;
+            const next = { ...prev };
+            delete next[target];
+            return next;
+          });
+        }
       });
   };
   const startRun = async () => {
@@ -319,7 +346,15 @@ export function App() {
       return;
     }
     if (flowNeedsMembers && !membersRead) return;
-    await launch(roomId, task, roomMode, stored.draft, modeMembers, room?.kind === 'project' ? selectedArtifactVersionIds : []);
+    await launch(
+      roomId,
+      task,
+      roomMode,
+      stored.draft,
+      modeMembers,
+      room?.kind === 'project' ? selectedArtifactVersionIds : [],
+      room?.kind === 'project' ? effectiveSelectedProjectDocIds : undefined,
+    );
   };
 
   const goDiscussion = useCallback(() => { setPage('discussion'); setNavOpen(false); }, []);
@@ -371,6 +406,14 @@ export function App() {
     const objective = (knownObjective ?? [...(directory.rooms ?? []), ...directory.archived].find(room => room.id === id)?.objective)?.trim();
     if (objective && (knownObjective !== undefined || !session.store.getState().draft.trim())) session.store.getState().setDraft(objective);
     setSelectedArtifactVersionIds([]);
+    if (id) {
+      setProjectDocSelections(prev => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }
     setPage('discussion'); setNavOpen(false);
   };
 
@@ -397,6 +440,16 @@ export function App() {
   // R14: artifacts of the selected Run — the generate dialog, the reader, and going back to a message it cites.
   const artifactCommands = useArtifacts(api.artifact, snapshot?.runId, snapshot?.sequence, api.codeExport);
   const projectArtifactDirectory = useProjectArtifacts(api.artifact, room?.kind === 'project' ? room.id : undefined, directoryKey);
+  const projectDocumentDirectory = useProjectDocuments(api.attachment, room?.kind === 'project' ? room.id : undefined, projectDocsVersion);
+  const effectiveSelectedProjectDocIds = useMemo(() => {
+    if (room?.kind !== 'project') return undefined;
+    const docs = projectDocumentDirectory.documents;
+    if (!docs) return undefined;
+    const validIds = new Set(docs.map(item => item.id));
+    const custom = projectDocSelections[room.id];
+    if (custom !== undefined) return custom.filter(id => validIds.has(id));
+    return docs.filter(item => item.enabled).map(item => item.id);
+  }, [room?.kind, room?.id, projectDocumentDirectory.documents, projectDocSelections]);
   const [generateTarget, setGenerateTarget] = useState<{ kind: ArtifactKind; artifactId?: string }>();
   const [readerTarget, setReaderTarget] = useState<{ artifactId: string; versionId?: string }>();
   const [readerExpanded, setReaderExpanded] = useState(false);
@@ -691,7 +744,7 @@ export function App() {
   const rawExecutionTask = snapshot?.execution?.task?.trim();
   const titleTooltip = snapshot && rawExecutionTask && rawExecutionTask !== title ? `${title}\n原目标：${rawExecutionTask}` : undefined;
 
-  const hasAppModal = roomDialog || connectOpen || workflowOpen || Boolean(generateTarget) || Boolean(summaryTarget) || Boolean(readerTarget && !canSplitArtifact);
+  const hasAppModal = roomDialog || connectOpen || workflowOpen || Boolean(generateTarget) || Boolean(summaryTarget) || Boolean(previewDoc) || Boolean(readerTarget && !canSplitArtifact);
   const shortcutRef = useRef({
     firstUse,
     hasAppModal,
@@ -827,7 +880,16 @@ export function App() {
     starting={pending?.command === 'start' || startChecking} onStart={() => void startRun()} notices={<>{syncNotices}{taskNotices}</>}
     placeholder={snapshot ? standalone ? '用同一批成员再开一场，写下目标和约束…' : '在这个项目里开始新的讨论，写下目标和约束…' : undefined}
     chat={!snapshot && chatting ? { members: speakersOf(undefined, roomMembers ?? []).map(member => ({ agentId: member.id, name: member.displayName })) } : undefined}
-    images={taskImages} imageNotes={roomMembers ? imageAudienceNotes(speakersOf(stored.draft, roomMembers).map(member => ({ name: member.displayName, support: member.providerId || member.builtInDemo ? memberImageSupport(member, providers, readiness.rows) : undefined }))) : []}
+    images={taskImages} documents={taskDocuments} attachmentApi={api.attachment} onPreviewDocument={setPreviewDoc}
+    projectDocs={room?.kind === 'project' && projectDocumentDirectory.documents?.length ? (
+      <ProjectDocRefBar
+        documents={projectDocumentDirectory.documents}
+        selectedIds={effectiveSelectedProjectDocIds ?? []}
+        onChange={nextIds => setProjectDocSelections(prev => ({ ...prev, [room.id]: nextIds }))}
+        api={api.attachment}
+      />
+    ) : undefined}
+    imageNotes={roomMembers ? imageAudienceNotes(speakersOf(stored.draft, roomMembers).map(member => ({ name: member.displayName, support: member.providerId || member.builtInDemo ? memberImageSupport(member, providers, readiness.rows) : undefined }))) : []}
     settings={{ outputLimitText, setOutputLimitText, outputLimitValid: outputTokenLimit !== undefined,
       stepMode, setStepMode, workflowLabel, onOpenWorkflow: roomId && snapshot ? () => setWorkflowOpen(true) : undefined,
       reasoning: { value: reasoningEffort, onChange: setReasoningEffort, targets: taskReasoningTargets, readinessKnown } }} />;
@@ -840,7 +902,7 @@ export function App() {
       <Button size="sm" icon={ArchiveRestore} onClick={() => archiveDiscussion(room.id, false)}>{standalone ? '恢复这场讨论' : '恢复项目'}</Button></div>;
     if (snapshot && interjectionBoxFor(snapshot, runActive)) return <HostComposer key={snapshot.runId} snapshot={snapshot} commands={hostCommands} controls={controls}
       instructionsWritable={snapshot.status !== 'idle' && snapshot.status !== 'cancelling'} notices={<>{syncNotices}{otherLive && !runActive ? taskNotices : undefined}</>}
-      continueApi={api.run} onContinued={synchronizeHost} attachmentApi={api.attachment} imageSupport={member => memberImageSupport(member, providers, readiness.rows)}
+      continueApi={api.run} onContinued={synchronizeHost} attachmentApi={api.attachment} onPreviewDocument={setPreviewDoc} imageSupport={member => memberImageSupport(member, providers, readiness.rows)}
       reasoningTargets={hostReasoningTargets} readinessKnown={readinessKnown}
       settledSlot={<Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
         onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button>} />;
@@ -852,10 +914,11 @@ export function App() {
     if (snapshot) return <DiscussionTimeline snapshot={snapshot} commands={hostCommands} providers={providerNames} summaries={summaryCommands}
       onRegenerateSummary={summaryId => void summarizeNow(summaryId)} onChooseSummary={openSummary} reveal={reveal}
       onRetryTurn={snapshot.groupChat ? retryChatTurn : undefined}
+      onPreviewDocument={setPreviewDoc}
       header={<><MemoryUsage api={api.memory} roomId={snapshot.roomId} roomKind={room?.kind === 'project' ? 'project' : 'standalone'} />
         {snapshot.groupChat ? <><div className="sys-line">{groupChatMode.label}{runMembers?.length ? ` · ${runMembers.join('、')}` : ''}</div>
-        <article className="msg is-host" aria-label="主持人的第一条消息"><div className="host-label"><span>主持人</span></div><MessageImages images={snapshot.taskAttachments} /><div className="bubble">{snapshot.execution?.task}</div></article></>
-        : <><div className="goal-card"><div className="label">讨论目标</div><p>{snapshot.execution?.task?.trim() || '历史任务（目标未记录）'}</p><MessageImages images={snapshot.taskAttachments} /></div>
+        <article className="msg is-host" aria-label="主持人的第一条消息"><div className="host-label"><span>主持人</span></div><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} align="right" onPreview={setPreviewDoc} /><div className="bubble">{snapshot.execution?.task}</div></article></>
+        : <><div className="goal-card"><div className="label">讨论目标</div><p>{snapshot.execution?.task?.trim() || '历史任务（目标未记录）'}</p><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} onPreview={setPreviewDoc} /></div>
         <div className="sys-line">{snapshot.workflow ? workflowTemplateLabels[snapshot.workflow.templateId] : '按顺序轮流发言'}{runMembers?.length ? ` · ${runMembers.join(' → ')}` : ''}</div></>}</>}
       footer={<RunNotices snapshot={snapshot} error={error} syncFailed={syncStatus === 'error'} onRetrySync={synchronizeHost}
         retry={{ enabled: retryEnabled, run: () => void session.repeat('retryTurn') }} resume={{ enabled: continueEnabled, run: () => void session.repeat('continueMessage') }}
@@ -925,6 +988,17 @@ export function App() {
   })() : chatting ? groupChatMode.description : `参与讨论的成员按顺序轮流发言，共 ${Math.max(3, enabledMembers?.length ?? 0)} 回合。`;
   const pageBody: Record<Exclude<Page, 'discussion' | 'settings'>, () => ReactNode> = {
     rooms: () => room ? <RoomPage key={room.id} onEditMember={() => refreshStaleModels(settingsApi, providers)} api={api.rooms} memory={api.memory} room={room} providers={providers} readiness={readiness.rows} runs={directory.runs}
+      attachment={api.attachment}
+      onProjectDocumentsChanged={() => {
+        setProjectDocsVersion(version => version + 1);
+        setProjectDocSelections(prev => {
+          if (!(room.id in prev)) return prev;
+          const next = { ...prev };
+          delete next[room.id];
+          return next;
+        });
+      }}
+      onPreviewDocument={setPreviewDoc}
       projectArtifacts={projectArtifactDirectory.artifacts} projectArtifactsLoading={projectArtifactDirectory.loading} projectArtifactsFailed={projectArtifactDirectory.failed} onReloadProjectArtifacts={() => void projectArtifactDirectory.reload()}
       onOpenArtifact={artifact => { setPage('discussion'); setProjectReaderTarget(artifact); void session.selectRun(artifact.runId); }}
       mode={{ value: roomMode, detail: modeDetail, onPick: pickMode, onCustomize: () => setWorkflowOpen(true) }}
@@ -945,7 +1019,7 @@ export function App() {
     onCollapse={drawer ? undefined : () => collapseSidebar(true)} onClose={drawer ? () => setNavOpen(false) : undefined} />;
   const panel = <RunPanel snapshot={snapshot} commands={hostCommands} providers={providerNames} tab={panelTab} onTab={setPanelTab}
     onClose={() => { if (layout === 'wide') { setPanelPinned(false); remember('roundtable.panelOpen', false); } else setPanelDrawer(false); }}
-    onSummarize={() => void summarizeNow()} onChooseSummary={() => openSummary()} onOpenWorkflow={roomId && !snapshot?.groupChat ? () => { setPanelDrawer(false); setWorkflowOpen(true); } : undefined} syncLabel={syncStatus === 'ready' ? '主进程快照 · 已同步' : syncStatus === 'syncing' ? '正在同步' : syncStatus === 'error' ? '同步失败' : '未同步'}
+    onSummarize={() => void summarizeNow()} onChooseSummary={() => openSummary()} onOpenWorkflow={roomId && !snapshot?.groupChat ? () => { setPanelDrawer(false); setWorkflowOpen(true); } : undefined} onPreviewDocument={setPreviewDoc} syncLabel={syncStatus === 'ready' ? '主进程快照 · 已同步' : syncStatus === 'syncing' ? '正在同步' : syncStatus === 'error' ? '同步失败' : '未同步'}
     artifactCount={artifactCommands.artifacts?.length}
     artifacts={snapshot && artifactCommands.available ? <ArtifactsPanel snapshot={snapshot} commands={artifactCommands}
       onGenerate={kind => void generateNow(kind)} onChoose={kind => { setPanelDrawer(false); setGenerateTarget({ kind }); }} onOpen={artifactId => { setPanelDrawer(false); setReaderExpanded(false); setReaderTarget({ artifactId }); }} /> : undefined} />;
@@ -1013,6 +1087,7 @@ export function App() {
       artifactId={generateTarget.artifactId} commands={artifactCommands} onClose={() => setGenerateTarget(undefined)}
       onStarted={result => { setGenerateTarget(undefined); setPanelDrawer(false); setReaderTarget({ artifactId: result.artifactId, versionId: result.versionId }); }} />}
     {snapshot && summaryTarget && <SummaryDialog key={summaryTarget.summaryId ?? 'new'} snapshot={snapshot} summaries={summaryCommands} summaryId={summaryTarget.summaryId} onClose={() => setSummaryTarget(undefined)} />}
+    {previewDoc && <DocumentPreviewModal document={previewDoc} api={api.attachment} onClose={() => setPreviewDoc(undefined)} />}
     <CommandPalette
       open={paletteOpen}
       onClose={() => setPaletteOpen(false)}

@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { networkPhaseText, upstreamText } from '../../../shared/schemas/error';
+import { documentKindLabels, type DocumentAttachment } from '../../../shared/schemas/document';
 import type { RunSnapshot } from '../../../shared/types/run';
+import { DocumentKindIcon, DocumentPreviewModal, formatDocTokens } from '../attachments/documents';
 import { Avatar, Button, IconButton, Pill, Tabs, cx } from '../../components/ui';
 import { durationStopText, runStatusLabel } from '../../locales/zhCN';
 import { HostTextArea } from '../host/HostTextArea';
@@ -27,7 +29,15 @@ function insertedText(snapshot: RunSnapshot): string {
   return ` · 另有 ${inserted.length} 轮插入（${[named ? `点名 ${named}` : '', continued ? `继续讨论 ${continued}` : ''].filter(Boolean).join('、')}）`;
 }
 
-function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow }: { snapshot: RunSnapshot; onSummarize?: () => void; onChooseSummary?: () => void; onOpenWorkflow?: () => void }) {
+function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow, onPreviewDocument }: { snapshot: RunSnapshot; onSummarize?: () => void; onChooseSummary?: () => void; onOpenWorkflow?: () => void; onPreviewDocument?: (doc: DocumentAttachment) => void }) {
+  const [internalPreview, setInternalPreview] = useState<DocumentAttachment>();
+  const preview = onPreviewDocument ?? setInternalPreview;
+  const projectDocs = snapshot.projectDocuments ?? [];
+  const taskDocs = snapshot.taskDocuments ?? [];
+  const referenceDocs = [
+    ...projectDocs.map(doc => ({ doc, sourceLabel: '项目参考' })),
+    ...taskDocs.map(doc => ({ doc, sourceLabel: '开场附件' })),
+  ];
   const progress = workflowProgressForFeature(snapshot);
   const workflow = snapshot.workflow;
   const used = usedSummary(snapshot);
@@ -93,6 +103,37 @@ function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow }:
         : `输入 ${totals.inputTokens.toLocaleString('zh-CN')} / 输出 ${totals.outputTokens.toLocaleString('zh-CN')} tokens · ${totals.requests} 次请求${totals.unknownRequests ? `，其中 ${totals.unknownRequests} 次没拿到完整用量` : ''}。费用由服务商收取，这里不估算。`}</p>
     </section>
     {pressureBlock}
+    {referenceDocs.length > 0 && (
+      <section className="ctx-sec" aria-label="本场参考文档">
+        <h3>
+          <span>本场参考文档</span>
+          <span className="small muted">{referenceDocs.length} 份</span>
+        </h3>
+        <ul className="ctx-doc-list">
+          {referenceDocs.map(({ doc, sourceLabel }) => (
+            <li key={`${sourceLabel}:${doc.id}`}>
+              <button
+                type="button"
+                className="ctx-doc-item"
+                title={`点击预览：${doc.fileName}`}
+                onClick={() => preview(doc)}
+              >
+                <DocumentKindIcon kind={doc.kind} size={15} />
+                <span className="ctx-doc-info">
+                  <b>{doc.fileName}</b>
+                  <small>
+                    {sourceLabel} · {documentKindLabels[doc.kind]}
+                    {doc.pageCount ? ` · ${doc.pageCount} 页` : ''}
+                    {` · 约 ${formatDocTokens(doc.estimatedTokens)}`}
+                    {doc.truncated ? ' · 已截断' : ''}
+                  </small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <section className="ctx-sec"><h3>讨论方式{onOpenWorkflow && <button type="button" className="link-btn" aria-label="查看讨论方式" onClick={onOpenWorkflow}>查看</button>}</h3>
       {progress && workflow ? <>
         <p className="small muted ctx-lead">{workflowTemplateLabels[workflow.templateId]} · 第 {Math.min(progress.completedTurns + (snapshot.turns.some(turn => turn.turnId === snapshot.currentTurnId && !turn.overrideActionId) ? 1 : 0), progress.totalTurns)} / {progress.totalTurns} 步 · 用时 {duration(progress.elapsedMs)}{progress.limitReason ? ` · ${progress.limitReason}` : ''}{insertedText(snapshot)}</p>
@@ -115,6 +156,7 @@ function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow }:
         {onChooseSummary && <button type="button" className="link-btn small" disabled={!writable || numbered < 2} onClick={onChooseSummary}>选择范围和成员…</button>}</div>
       {!writable && <p className="small muted">暂停运行或等当前请求结束后可以生成摘要。</p>}
     </section>}
+    {internalPreview && <DocumentPreviewModal document={internalPreview} onClose={() => setInternalPreview(undefined)} />}
   </>;
 }
 
@@ -188,9 +230,10 @@ function InstructionsTab({ snapshot, commands }: { snapshot: RunSnapshot; comman
 }
 
 /** 本场信息: for looking things up; acting stays in the composer and on the messages themselves. */
-export function RunPanel({ snapshot, commands, providers, tab, onTab, onClose, onSummarize, onChooseSummary, onOpenWorkflow, syncLabel, artifacts, artifactCount }: {
+export function RunPanel({ snapshot, commands, providers, tab, onTab, onClose, onSummarize, onChooseSummary, onOpenWorkflow, onPreviewDocument, syncLabel, artifacts, artifactCount }: {
   snapshot: RunSnapshot | undefined; commands: HostCommands; providers?: ProviderNames;
-  tab: PanelTab; onTab: (tab: PanelTab) => void; onClose: () => void; onSummarize?: () => void; onChooseSummary?: () => void; onOpenWorkflow?: () => void; syncLabel: string;
+  tab: PanelTab; onTab: (tab: PanelTab) => void; onClose: () => void; onSummarize?: () => void; onChooseSummary?: () => void; onOpenWorkflow?: () => void;
+  onPreviewDocument?: (doc: DocumentAttachment) => void; syncLabel: string;
   /** R14: the artifacts tab, assembled by the App (it owns the artifact dialogs). */ artifacts?: ReactNode; artifactCount?: number;
 }) {
   const instructions = snapshot?.host?.instructions.filter(item => item.status === 'active').length ?? 0;
@@ -201,7 +244,7 @@ export function RunPanel({ snapshot, commands, providers, tab, onTab, onClose, o
       { id: 'instructions', label: '指令', count: instructions }, { id: 'artifacts', label: '产物', count: artifactCount }]} />
     <div className="ctx-body" id={`ctx-panel-${tab}`} role="tabpanel" aria-labelledby={`ctx-tab-${tab}`}>
       {!snapshot ? <p className="small muted">开始讨论后，这里会显示这场讨论的用量、讨论方式的进度、成员状态和持续指令。</p>
-        : tab === 'progress' ? <ProgressTab snapshot={snapshot} onSummarize={onSummarize} onChooseSummary={onChooseSummary} onOpenWorkflow={onOpenWorkflow} />
+        : tab === 'progress' ? <ProgressTab snapshot={snapshot} onSummarize={onSummarize} onChooseSummary={onChooseSummary} onOpenWorkflow={onOpenWorkflow} onPreviewDocument={onPreviewDocument} />
         : tab === 'members' ? <MembersTab snapshot={snapshot} commands={commands} providers={providers} />
         : tab === 'instructions' ? <InstructionsTab snapshot={snapshot} commands={commands} />
         : artifacts ?? <p className="small muted">这个版本的应用没有产物功能。</p>}

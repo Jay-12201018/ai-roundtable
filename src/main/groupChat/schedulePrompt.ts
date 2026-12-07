@@ -1,10 +1,17 @@
 import { GROUP_CHAT_MAX_TURNS, GROUP_CHAT_SCHEDULE_MESSAGE_CHARS, GROUP_CHAT_SCHEDULE_MESSAGES, groupChatIntentValues, groupChatLengthValues, groupChatRelationValues, groupChatRoundModeValues } from '../../shared/schemas/groupChat';
+import { documentKindLabels, type DocumentKind } from '../../shared/schemas/document';
 import type { MemberSnapshot } from '../../shared/schemas/persistence';
 import type { ProviderMessage } from '../providers/types';
 import { labelText, quoteText } from '../context/transcript';
 
-type ChatLine = { speaker: string; content: string; images: number };
+export type ScheduleDocumentBrief = { fileName: string; kind: DocumentKind; excerpt?: string };
+type ChatLine = { speaker: string; content: string; images: number; documents?: readonly ScheduleDocumentBrief[] };
+const MAX_SCHEDULE_DOC_EXCERPT_CHARS = 120;
 const clip = (text: string) => { const flat = text.trim(); return flat.length > GROUP_CHAT_SCHEDULE_MESSAGE_CHARS ? `${flat.slice(0, GROUP_CHAT_SCHEDULE_MESSAGE_CHARS)}…` : flat; };
+const clipDocExcerpt = (text: string) => {
+  const flat = text.replace(/\s+/gu, ' ').trim();
+  return flat.length > MAX_SCHEDULE_DOC_EXCERPT_CHARS ? `${flat.slice(0, MAX_SCHEDULE_DOC_EXCERPT_CHARS)}…` : flat;
+};
 
 /**
  * D160: the scheduling request is the chat's reading of the host's message: how it relates to what came before, what it is about, who should
@@ -29,8 +36,8 @@ const system = [
 ].join('\n');
 
 /**
- * D150: what the scheduling model sees: the roster and the last few messages, each cut short. Never an image, only that there was one,
- * and never anything it could mistake for the application speaking: every line of chat is quoted, under a label the application writes.
+ * D150 / D184: what the scheduling model sees: the roster and the last few messages, each cut short. Never an image, only that there was one,
+ * and for documents only filenames + brief 120-char excerpts (never full 80k bodies), quoted under application labels.
  */
 export type ScheduleState = {
   /** D160: whom the host @-ed in this message. They speak whatever is answered; the model only says what each is asked for. */
@@ -38,13 +45,42 @@ export type ScheduleState = {
   /** D160: who a stop cut off, in their order, when the round before this message ended that way. */
   interrupted?: ReadonlyArray<{ name: string; cutOff: boolean }>;
 };
-export function buildScheduleMessages(input: { task: string; taskImages: number; members: readonly MemberSnapshot[]; lines: readonly ChatLine[]; turnsUsed: number; hinted: readonly string[] } & ScheduleState): ProviderMessage[] {
+export function buildScheduleMessages(input: {
+  task: string;
+  taskImages: number;
+  taskDocuments?: readonly ScheduleDocumentBrief[];
+  projectDocuments?: readonly ScheduleDocumentBrief[];
+  members: readonly MemberSnapshot[];
+  lines: readonly ChatLine[];
+  turnsUsed: number;
+  hinted: readonly string[];
+} & ScheduleState): ProviderMessage[] {
   const roster = [...input.members].sort((a, b) => a.displayOrder - b.displayOrder).map(member => `${labelText(member.displayName)}（${labelText(member.roleTemplateId, '未填写角色')}）`).join('、');
-  const lines = [{ speaker: '主持人', content: input.task, images: input.taskImages }, ...input.lines].slice(-GROUP_CHAT_SCHEDULE_MESSAGES);
-  const chat = lines.map(line => [`【${labelText(line.speaker)}】`, ...(line.images ? [`（附了 ${line.images} 张图）`] : []), ...(line.content.trim() ? [quoteText(clip(line.content))] : [])].join('\n')).join('\n');
+  const lines: ChatLine[] = [
+    { speaker: '主持人', content: input.task, images: input.taskImages, ...(input.taskDocuments?.length ? { documents: input.taskDocuments } : {}) },
+    ...input.lines,
+  ].slice(-GROUP_CHAT_SCHEDULE_MESSAGES);
+  const chat = lines.map(line => {
+    const docList = line.documents?.length
+      ? [`（附了 ${line.documents.length} 份文档：${line.documents.map(doc => `${labelText(doc.fileName, '未命名文档')}（${documentKindLabels[doc.kind]}）`).join('、')}）`]
+      : [];
+    const docExcerpts = (line.documents ?? []).flatMap(doc => doc.excerpt?.trim()
+      ? [quoteText(`${labelText(doc.fileName, '未命名文档')} 摘录：${clipDocExcerpt(doc.excerpt)}`)]
+      : []);
+    return [
+      `【${labelText(line.speaker)}】`,
+      ...(line.images ? [`（附了 ${line.images} 张图）`] : []),
+      ...docList,
+      ...(line.content.trim() ? [quoteText(clip(line.content))] : []),
+      ...docExcerpts,
+    ].join('\n');
+  }).join('\n');
+  const projectDocs = input.projectDocuments?.length
+    ? `项目参考文档（成员发言时已另附全文）：\n${input.projectDocuments.map(doc => quoteText(`${labelText(doc.fileName, '未命名文档')}（${documentKindLabels[doc.kind]}）${doc.excerpt?.trim() ? `：${clipDocExcerpt(doc.excerpt)}` : ''}`)).join('\n')}\n`
+    : '';
   const hinted = input.hinted.length ? `刚才被成员提到的：${input.hinted.map(name => labelText(name)).join('、')}。\n` : '';
   // What the program already knows, said by the program: these lines are outside the quoted chat.
   const mentioned = input.mentioned?.length ? `主持人这条消息 @ 了：${input.mentioned.map(name => labelText(name)).join('、')}。speakers 里正好写这几位，不多不少，你只需要判断每位的 intent 和 length。\n` : '';
   const interrupted = input.interrupted?.length ? `上一轮被主持人叫停了，当时${input.interrupted.map(item => `${labelText(item.name)}${item.cutOff ? '说到一半' : '还没开口'}`).join('，')}。主持人这条如果是让接着刚才的来，relation 写 resume，speakers 留空，程序会把他们接上；如果是别的事，就按别的事排。\n` : '';
-  return [{ role: 'system', content: system }, { role: 'user', content: `成员名单：${roster}。\n聊天记录（最近的）：\n${chat}\n${hinted}${mentioned}${interrupted}主持人这条消息之后已有 ${input.turnsUsed} 次发言，上限 ${GROUP_CHAT_MAX_TURNS} 次。现在输出 JSON。` }];
+  return [{ role: 'system', content: system }, { role: 'user', content: `成员名单：${roster}。\n${projectDocs}聊天记录（最近的）：\n${chat}\n${hinted}${mentioned}${interrupted}主持人这条消息之后已有 ${input.turnsUsed} 次发言，上限 ${GROUP_CHAT_MAX_TURNS} 次。现在输出 JSON。` }];
 }

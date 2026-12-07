@@ -7,6 +7,7 @@ import { PROJECT_BRIEF_MAX_CHARS } from '../../shared/schemas/configuration';
 import { GROUP_CHAT_NOTE_CHARS, groupChatIntentSchema, groupChatLengthSchema, groupChatRelationValues, groupChatSpeakerSourceValues } from '../../shared/schemas/groupChat';
 import { MEMORY_MAX_COUNT, memorySchema } from '../../shared/schemas/memory';
 import { artifactReferenceSchema, MAX_ARTIFACT_REFERENCES, MAX_ARTIFACT_REFERENCE_TOTAL_CHARS } from '../../shared/schemas/artifact';
+import { documentAttachmentSchema, documentContentSchema, MAX_DOCUMENTS_PER_MESSAGE, MAX_PROJECT_DOCUMENTS, MAX_PROJECT_DOCUMENTS_TOTAL_CHARS } from '../../shared/schemas/document';
 
 const instructionSchema = z.object({ id: idSchema, content: z.string().min(1) }).strict();
 const runSchema = storedRunSchema.pick({
@@ -18,7 +19,9 @@ const turnSchema = z.object({
 }).strict();
 const messageSchema = z.object({
   id: idSchema, roomId: idSchema, runId: idSchema, turnId: idSchema.optional(),
-  senderType: z.string(), senderName: z.string(), content: z.string(), status: z.string().optional(), attachments: imageAttachmentsSchema.optional(),
+  senderType: z.string(), senderName: z.string(), content: z.string(), status: z.string().optional(),
+  attachments: imageAttachmentsSchema.optional(),
+  documents: z.array(z.union([documentContentSchema, documentAttachmentSchema])).max(MAX_DOCUMENTS_PER_MESSAGE).optional(),
 }).strict();
 const attemptSchema = z.object({
   requestId: requestAttemptSchema.shape.requestId, runId: requestAttemptSchema.shape.runId,
@@ -49,6 +52,17 @@ export const contextInputSchema = z.object({
     if (new Set(items.map(item => item.versionId)).size !== items.length) ctx.addIssue({ code: 'custom', message: '成果不能重复' });
     if (items.reduce((total, item) => total + item.content.length, 0) > MAX_ARTIFACT_REFERENCE_TOTAL_CHARS) ctx.addIssue({ code: 'custom', message: '成果材料过长' });
   }),
+  /** D184: Main-loaded project reference documents and opening-task document attachments (quoted background only). */
+  projectDocuments: z.array(documentContentSchema).max(MAX_PROJECT_DOCUMENTS).optional().superRefine((items, ctx) => {
+    if (!items) return;
+    if (new Set(items.map(item => item.id)).size !== items.length) ctx.addIssue({ code: 'custom', message: '项目参考文档不能重复' });
+    if (items.reduce((total, item) => total + item.contentText.length, 0) > MAX_PROJECT_DOCUMENTS_TOTAL_CHARS) ctx.addIssue({ code: 'custom', message: '项目参考文档过长' });
+  }),
+  taskDocuments: z.array(documentContentSchema).max(MAX_DOCUMENTS_PER_MESSAGE).optional().superRefine((items, ctx) => {
+    if (!items) return;
+    if (new Set(items.map(item => item.id)).size !== items.length) ctx.addIssue({ code: 'custom', message: '任务文档不能重复' });
+  }),
+  documentContents: z.record(idSchema, documentContentSchema).optional(),
   // D147: the goal's images, and whether this member's model gets images at all. Without a word on it, it does not.
   taskImages: imageAttachmentsSchema.optional(), imagesVisible: z.boolean().optional(),
   // D153: this request is a group-chat reply, and what the program asks of it.
@@ -73,7 +87,7 @@ export interface ModelTokenCounter {
   countMessages(messages: readonly Readonly<ProviderMessage>[]): number | undefined;
 }
 export interface ContextSource {
-  kind: 'boundary' | 'application' | 'host' | 'agent' | 'project' | 'memory' | 'artifact' | 'task' | 'history' | 'summary';
+  kind: 'boundary' | 'application' | 'host' | 'agent' | 'project' | 'memory' | 'artifact' | 'document' | 'task' | 'history' | 'summary';
   runId: string;
   roomId: string;
   sourceId: string;

@@ -56,7 +56,7 @@
 .setup-toggle:hover:enabled { border-color: var(--line-strong); background: var(--surface-3); color: var(--text); }
 .setup-toggle:disabled { color: var(--text-3); background: var(--surface-2); cursor: default; }
 
-.setup-body { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; padding: 10px 14px 10px; }
+.setup-body { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; container-type: inline-size; padding: 10px 14px 10px; }
 .setup-body > * { flex: none; }
 .setup-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
 .setup-label { font-size: 12px; line-height: 16px; color: var(--text-3); font-weight: 500; }
@@ -72,7 +72,7 @@
 .setup-fixed { font-size: 13px; line-height: 30px; color: var(--text); }
 .member-count { display: flex; align-items: center; gap: 4px; height: 30px; }
 .member-count-value { min-width: 22px; text-align: center; font-size: 13.5px; font-weight: 600; }
-.setup-body > .setup-members { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.setup-body > .setup-members { flex: none; display: flex; flex-direction: column; min-height: 0; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .empty-room p.setup-empty { margin: 6px 0 0; }
 .setup-artifacts { margin: 8px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
 .setup-artifacts legend { float: left; width: 100%; margin: 0 0 2px; padding: 0; font-size: 12px; line-height: 16px; color: var(--text-3); font-weight: 500; }

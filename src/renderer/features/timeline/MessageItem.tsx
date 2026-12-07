@@ -1,7 +1,9 @@
 import { Logo } from '../shell/Logo';
 import { MessageImages } from '../attachments/images';
+import { MessageDocuments } from '../attachments/documents';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Ellipsis, Info, Pencil, RefreshCw, Scissors, Sparkles, Square, TriangleAlert } from 'lucide-react';
+import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { RunSnapshot } from '../../../shared/types/run';
 import type { MemberSnapshot } from '../../../shared/schemas/persistence';
 import type { RequestUsage } from '../../../shared/schemas/usage';
@@ -26,6 +28,8 @@ export type SlotProps = {
   coveredBy?: { firstNumber: number; lastNumber: number }; revisedAfterSummary?: boolean;
   /** D155: ask a failed group-chat reply again, in its place; absent when it cannot be asked now. */
   onRetryTurn?: (turnId: string) => void;
+  /** D184: optional callback to open the shared document reader modal. */
+  onPreviewDocument?: (doc: DocumentAttachment) => void;
 };
 
 /** Version stepping shared by members, the host and summaries; looking at an older version holds the scroll. */
@@ -253,13 +257,15 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
 }
 
 /** The host's own words sit on the right, so who is speaking is clear at a glance. */
-export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterSummary }: SlotProps) {
+export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterSummary, onPreviewDocument }: SlotProps) {
   const { index, shown, setViewing } = useVersions(slot);
   const [editing, setEditing] = useState(false);
   const can = slotAbilities(snapshot, slot, shown);
   const disabled = !commands.available || commands.pending !== undefined;
   const replaced = coveredBy && !revisedAfterSummary;
   const images = shown.message.attachments;
+  const documents = shown.message.documents;
+  const hasAttachments = Boolean(images?.length || documents?.length);
   const save = (content: string) => void commands.send(`edit:${slot.slotId}`, { kind: 'editMessage', messageId: shown.messageId, content }, '已保存为新版本。')
     .then(ok => { if (ok) { setEditing(false); setViewing(undefined); } });
   return <article className={cx('msg', 'is-host', snapshot.groupChat && 'is-chat', replaced && 'is-covered')} data-slot={slot.slotId} aria-label={`第 ${slot.number} 条 · 主持人`}>
@@ -267,15 +273,16 @@ export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterS
       {replaced && <Tag title="原文保留；之后的请求用已确认的讨论摘要代替它">已由摘要代替</Tag>}
       {coveredBy && revisedAfterSummary && <Tag tone="accent" title="摘要生成后修改过，所以这条会照常发给之后的成员">摘要后已修改 · 照常发送</Tag>}</div>
     <MessageImages images={images} />
-    {editing ? <EditForm label="修改消息内容" help={images?.length ? '修改为新版本（原文和图片都保留）' : '修改为新版本（原文保留）'} initial={shown.message.content} disabled={disabled} onSave={save} onCancel={() => setEditing(false)} />
-      : (shown.message.content.trim() || !images?.length) && <div className="bubble">{shown.message.content}</div>}
+    <MessageDocuments documents={documents} align="right" onPreview={onPreviewDocument} />
+    {editing ? <EditForm label="修改消息内容" help={images?.length && documents?.length ? '修改为新版本（原文、图片和文档都保留）' : documents?.length ? '修改为新版本（原文和文档都保留）' : images?.length ? '修改为新版本（原文和图片都保留）' : '修改为新版本（原文保留）'} initial={shown.message.content} disabled={disabled} onSave={save} onCancel={() => setEditing(false)} />
+      : (shown.message.content.trim() || !hasAttachments) && <div className="bubble">{shown.message.content}</div>}
     {shown.affectedBy.length > 0 && <Note icon={TriangleAlert}><b>受影响</b> · 依据的{upstream(snapshot, shown.affectedBy)}已变化。</Note>}
     <div className="msg-foot" role="group" aria-label="主持人 的消息操作">
       <VersionSwitch slot={slot} index={index} onView={setViewing} />
       {slot.versions.length > 1 && <span>{originLabels[shown.origin]}{shown.active ? '' : ' · 未生效的历史版本'}</span>}
-      {slot.versions.length < 2 && !snapshot.groupChat && <span>{images?.length ? '从下一回合起发给成员；看不了图的成员只收到一句说明' : '从下一回合起所有成员可见'}</span>}
+      {slot.versions.length < 2 && !snapshot.groupChat && <span>{images?.length && documents?.length ? '从下一回合起发给成员（文档与可见图片将一并发给成员）' : documents?.length ? '从下一回合起所有成员可见（含文档正文）' : images?.length ? '从下一回合起发给成员；看不了图的成员只收到一句说明' : '从下一回合起所有成员可见'}</span>}
       {can.select && <Button size="sm" disabled={disabled} onClick={() => void commands.send(`select:${slot.slotId}`, { kind: 'selectVersion', messageId: shown.messageId }, '已切换当前有效版本。').then(ok => { if (ok) setViewing(undefined); })}>设为当前版本</Button>}
-      <CopyButton text={[shown.message.content.trim() ? shown.message.content : '', images?.length ? `[附图 ${images.length} 张]` : ''].filter(Boolean).join('\n\n')} />
+      <CopyButton text={[shown.message.content.trim() ? shown.message.content : '', images?.length ? `[附图 ${images.length} 张]` : '', ...(documents?.length ? documents.map(doc => `[文档：${doc.fileName}]`) : [])].filter(Boolean).join('\n\n')} />
       {can.edit && !editing && <IconButton size="sm" icon={Pencil} label="修改" disabled={disabled} onClick={() => setEditing(true)} />}
     </div>
   </article>;

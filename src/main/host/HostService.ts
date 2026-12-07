@@ -35,14 +35,31 @@ export class HostService {
         // D149: in a group chat, every host message goes the same way, whatever the Run is doing.
         if (this.runs.isGroupChat(run)) {
           const images = this.database.assertAttachmentIds(command.attachmentIds).map(id => this.database.getAttachment(id)!);
-          return this.runs.sendGroupChatMessage(run.id, { content: command.content, attachments: images, ...(command.reasoningEffort !== undefined ? { reasoningEffort: command.reasoningEffort } : {}) }, messageId => this.result(record({ resultMessageId: messageId })));
+          const documents = this.database.assertDocumentIds(command.documentIds).map(id => this.database.getDocument(id)!);
+          return this.runs.sendGroupChatMessage(run.id, {
+            content: command.content,
+            attachments: images,
+            ...(documents.length ? { documents } : {}),
+            ...(command.reasoningEffort !== undefined ? { reasoningEffort: command.reasoningEffort } : {}),
+          }, messageId => this.result(record({ resultMessageId: messageId })));
         }
         this.assertWritable(run.status, false);
         const attachments = this.database.assertAttachmentIds(command.attachmentIds).map(id => this.database.getAttachment(id)!);
+        const documents = this.database.assertDocumentIds(command.documentIds).map(id => this.database.getDocument(id)!);
         return this.runs.applyHostChange(run.id, () => {
           const messageId = randomUUID();
           // A host interjection is public history attributed to the host, never to an Agent.
-          this.database.insertMessage({ id: messageId, roomId: run.roomId, runId: run.id, senderType: 'user', senderName: hostSenderName, content: command.content, status: 'completed', ...(attachments.length ? { attachments } : {}) });
+          this.database.insertMessage({
+            id: messageId,
+            roomId: run.roomId,
+            runId: run.id,
+            senderType: 'user',
+            senderName: hostSenderName,
+            content: command.content,
+            status: 'completed',
+            ...(attachments.length ? { attachments } : {}),
+            ...(documents.length ? { documents } : {}),
+          });
           if (command.reasoningEffort !== undefined) {
             const effort = command.reasoningEffort;
             this.database.afterCommit(() => this.runs.setRunReasoningEffort(run.id, effort));
@@ -105,7 +122,7 @@ export class HostService {
           const action = record({ messageId: message.id, resultMessageId: editedId });
           // R13B (D107): a summary edit records the covered versions it now stands for and is confirmed by its author.
           const summary = snapshot.summaries.find(item => item.id === version.slotId);
-          this.database.insertMessage({ id: editedId, roomId: run.roomId, runId: run.id, turnId: message.turnId, senderType: message.senderType, senderName: message.senderName, content: command.content, status: 'completed', ...(message.attachments ? { attachments: message.attachments } : {}) },
+          this.database.insertMessage({ id: editedId, roomId: run.roomId, runId: run.id, turnId: message.turnId, senderType: message.senderType, senderName: message.senderName, content: command.content, status: 'completed', ...(message.attachments ? { attachments: message.attachments } : {}), ...(message.documents ? { documents: message.documents } : {}) },
             { origin: 'edit', slotId: version.slotId, parentMessageId: message.id, actionId: action.id, ...(summary ? { basis: summaryBasis(snapshot, summary) } : {}) });
           if (summary) this.database.confirmSummaryVersion({ messageId: editedId, summaryId: summary.id, runId: run.id });
           return this.result(action);

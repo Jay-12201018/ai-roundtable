@@ -12,6 +12,8 @@ import { RequestDetails, SlotItem } from './MessageItem';
 import { GroupChatPlanCard, activeTaskSteps } from './GroupChatPlanCard';
 import { SummaryCard } from './SummaryCard';
 import { Timeline, type TimelineItem } from './Timeline';
+import type { DocumentAttachment } from '../../../shared/schemas/document';
+import { MessageDocuments } from '../attachments/documents';
 import { memberOf, messageStatusText, modelLabel, providerLabel, type ProviderNames } from './model';
 import './timeline.css';
 
@@ -28,20 +30,21 @@ export { providerNamesFrom, modelLabel, providerLabel, type ProviderNames } from
 type Props = { snapshot: RunSnapshot; commands: HostCommands; providers?: ProviderNames; summaries: SummaryCommands;
   onRegenerateSummary: (summaryId: string) => void; onChooseSummary?: (summaryId: string) => void; header?: ReactNode; footer?: ReactNode;
   onRetryTurn?: (turnId: string) => void;
+  onPreviewDocument?: (doc: DocumentAttachment) => void;
   /** R14: a message to bring into view, by slot id (from an artifact's sources). */
   reveal?: { key: string; nonce: number } };
 
 /** The shared public timeline of one Run: one item per message slot, its effective version first. */
-export function DiscussionTimeline({ snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, header, footer, reveal, onRetryTurn }: Props) {
+export function DiscussionTimeline({ snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, header, footer, reveal, onRetryTurn, onPreviewDocument }: Props) {
   const items = useMemo<TimelineItem[]>(() => {
     const slots = timelineSlots(snapshot);
-    if (!slots) return snapshot.messages.map(message => ({ key: message.id, render: () => <LegacyMessage snapshot={snapshot} messageId={message.id} providers={providers} /> }));
+    if (!slots) return snapshot.messages.map(message => ({ key: message.id, render: () => <LegacyMessage snapshot={snapshot} messageId={message.id} providers={providers} onPreviewDocument={onPreviewDocument} /> }));
     const used = usedSummary(snapshot);
     const list: TimelineItem[] = slots.map(slot => ({
       key: slot.slotId,
       render: () => slot.author === 'summary'
         ? <SummaryCard slot={slot} snapshot={snapshot} commands={commands} summaries={summaries} onRegenerate={onRegenerateSummary} onChoose={onChooseSummary} />
-        : <SlotItem slot={slot} snapshot={snapshot} commands={commands} providers={providers} onRetryTurn={onRetryTurn}
+        : <SlotItem slot={slot} snapshot={snapshot} commands={commands} providers={providers} onRetryTurn={onRetryTurn} onPreviewDocument={onPreviewDocument}
           coveredBy={used?.coveredSlotIds.includes(slot.slotId) ? used : undefined} revisedAfterSummary={used?.revisedSlotIds?.includes(slot.slotId) ?? false} />,
     }));
     // D179: mount the lightweight collaboration-plan card right before the first turn of this task round (or right after the triggering host message while steps are still queued).
@@ -62,7 +65,7 @@ export function DiscussionTimeline({ snapshot, commands, providers, summaries, o
       }
     }
     return list;
-  }, [snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, onRetryTurn]);
+  }, [snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, onRetryTurn, onPreviewDocument]);
   const last = snapshot.messages.at(-1);
   return <Timeline viewKey={snapshot.runId} label="讨论时间线" items={items} header={header} footer={footer}
     contentVersion={`${snapshot.sequence}:${snapshot.messages.length}:${last?.content.length ?? 0}`}
@@ -70,7 +73,7 @@ export function DiscussionTimeline({ snapshot, commands, providers, summaries, o
 }
 
 /** Builds without version data keep a flat rendering. */
-function LegacyMessage({ snapshot, messageId, providers }: { snapshot: RunSnapshot; messageId: string; providers?: ProviderNames }) {
+function LegacyMessage({ snapshot, messageId, providers, onPreviewDocument }: { snapshot: RunSnapshot; messageId: string; providers?: ProviderNames; onPreviewDocument?: (doc: DocumentAttachment) => void }) {
   const [details, setDetails] = useState(false);
   const detailsId = useId();
   const message = snapshot.messages.find(item => item.id === messageId)!;
@@ -78,10 +81,12 @@ function LegacyMessage({ snapshot, messageId, providers }: { snapshot: RunSnapsh
   const turn = snapshot.turns.find(value => attempt ? value.turnId === attempt.turnId : value.messageId === message.id);
   const member = memberOf(snapshot, turn?.agentId);
   const name = member?.displayName ?? message.senderName;
+  const hasDocs = Boolean(message.documents?.length);
   return <article className="msg" aria-label={name}>
     <div className="msg-head"><Avatar name={name} /><span className="msg-name">{name}</span><span className="msg-meta">{modelLabel(member, providers)}</span>
       {stageOfTurn(snapshot, turn?.turnId) && <Tag title="讨论方式里的阶段">{stageOfTurn(snapshot, turn?.turnId)}</Tag>}</div>
-    <div className="msg-body">{message.content ? <Markdown text={message.content} /> : <p className="muted small">（没有生成文字）</p>}</div>
+    <MessageDocuments documents={message.documents} onPreview={onPreviewDocument} />
+    {(message.content.trim() || !hasDocs) && <div className="msg-body">{message.content ? <Markdown text={message.content} /> : <p className="muted small">（没有生成文字）</p>}</div>}
     <div className="msg-foot">{messageStatusText(message) && <span>{messageStatusText(message)}</span>}<span className="grow" />
       <IconButton size="sm" icon={Ellipsis} label="请求详情" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails(value => !value)} /></div>
     {details && <RequestDetails id={detailsId} usage={attempt ? usageOfMessage(snapshot, message.id) : undefined}

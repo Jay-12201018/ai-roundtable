@@ -1,0 +1,116 @@
+/* D184: restrained document/code attachment pills, read-only text viewer, and project reference list. */
+.doc-tray { display: grid; gap: 6px; padding: 10px 18px 0; }
+.image-tray + .doc-tray { padding-top: 8px; }
+.doc-tray-notes { display: grid; gap: 4px; }
+
+.doc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; max-width: 100%; }
+.doc-chips.is-right { justify-content: flex-end; }
+.msg.is-host .doc-chips { justify-content: flex-end; margin-bottom: 6px; }
+.goal-card .doc-chips { margin-top: 10px; }
+
+.doc-chip {
+  display: inline-flex; align-items: center; max-width: min(100%, 340px);
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--text); overflow: hidden;
+  transition: border-color .14s ease;
+}
+.doc-chip.is-pending { border-style: dashed; opacity: .9; }
+.doc-chip-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  height: 30px; padding: 0 9px; border: 0; background: transparent;
+  color: var(--text); font-size: 12.5px; line-height: 18px; text-align: left; cursor: pointer;
+}
+.doc-chip-btn:hover { background: var(--surface-3); }
+.doc-chip-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.doc-chip-btn svg { flex: none; color: var(--text-2); }
+.doc-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text); }
+.doc-chip-meta { flex: none; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc-chip-warn { flex: none; font-size: 11px; padding: 1px 5px; border-radius: var(--r-xs); background: var(--warn-soft); color: var(--warn); font-weight: 500; white-space: nowrap; }
+.doc-chip-remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 30px; padding: 0; border: 0; border-left: 1px solid var(--line);
+  background: transparent; color: var(--text-2); cursor: pointer; flex: none;
+}
+.doc-chip-remove:hover { background: var(--surface-3); color: var(--text); }
+.doc-chip-remove:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.doc-chip-pending { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); min-width: 0; }
+.doc-chip-pending svg { flex: none; animation: image-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .doc-chip-pending svg { animation: none; } }
+
+/* Document preview modal */
+.doc-preview-modal .modal-body { display: grid; gap: 12px; }
+.doc-preview-pre {
+  margin: 0; padding: 14px 16px; max-height: min(62vh, 560px); overflow: auto;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2);
+  color: var(--text); font-family: var(--font-ui); font-size: 13.5px; line-height: 22px;
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.doc-preview-pre.is-mono { font-family: var(--font-mono); font-size: 13px; line-height: 20px; }
+
+/* New discussion: restrained project reference documents strip */
+.project-doc-bar { position: relative; margin: 8px 6px 0; display: grid; gap: 8px; }
+.project-doc-bar-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.project-doc-toggle {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--text-2); font-size: 12.5px; line-height: 18px;
+  cursor: pointer;
+}
+.project-doc-toggle:hover { background: var(--surface-2); color: var(--text); }
+.project-doc-toggle.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.project-doc-toggle svg { flex: none; }
+.project-doc-popover {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 25;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--shadow-pop); display: grid; gap: 8px; text-align: left;
+}
+.dock:not(.is-centered) .project-doc-popover { top: auto; bottom: calc(100% + 6px); }
+.project-doc-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-3); }
+.project-doc-popover-head .actions { display: inline-flex; align-items: center; gap: 12px; flex: none; }
+.project-doc-popover-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow-y: auto; }
+.project-doc-popover-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--r-xs); }
+.project-doc-popover-row:hover { background: var(--surface-2); }
+.project-doc-popover-row input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); flex: none; cursor: pointer; }
+.project-doc-popover-name {
+  flex: 1 1 auto; min-width: 0; border: 0; padding: 0; background: transparent;
+  color: var(--text); font-size: 13px; text-align: left; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.project-doc-popover-name:hover { color: var(--accent); text-decoration: underline; }
+.project-doc-popover-meta { flex: none; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* Project page: 项目参考文档 */
+.project-docs-drop {
+  border-radius: var(--r-md); border: 1px dashed transparent;
+  transition: border-color .15s ease;
+}
+.project-docs-drop.is-dropping {
+  border-color: var(--accent); background: var(--accent-soft); padding: 6px; margin: -6px;
+}
+.project-docs-stats { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.project-docs-empty {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+  border: 1px dashed var(--line-strong); border-radius: var(--r-md); background: var(--surface);
+  color: var(--text-2); font-size: 13.5px; line-height: 20px;
+}
+.project-docs-empty svg { flex: none; color: var(--text-3); }
+.project-doc-list { list-style: none; margin: 0; padding: 0; }
+.project-doc-list .card-row { gap: 10px; }
+.project-doc-list .card-row.is-off .project-doc-link b { color: var(--text-2); }
+.project-doc-link { border: 0; padding: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
+.project-doc-link:hover b, .project-doc-link:focus-visible b { color: var(--accent); text-decoration: underline; }
+.project-doc-meta { display: block; margin-top: 2px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.project-docs-foot { margin: 8px 0 0; font-size: 12px; color: var(--text-3); }
+
+/* RunPanel: 本场参考文档 */
+.ctx-doc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ctx-doc-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); text-align: left; cursor: pointer;
+}
+.ctx-doc-item:hover { background: var(--surface-2); border-color: var(--accent); }
+.ctx-doc-item svg { flex: none; color: var(--text-2); }
+.ctx-doc-info { flex: 1 1 auto; min-width: 0; }
+.ctx-doc-info b { display: block; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-doc-info small { display: block; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }

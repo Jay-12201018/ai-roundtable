@@ -6,6 +6,7 @@ import { ContractError } from '../../shared/contracts/errors';
 import { exportRunMarkdownInputSchema, exportRunMarkdownResultSchema } from '../../shared/schemas/run';
 import type { ExportRunMarkdownInput, ExportRunMarkdownResult } from '../../shared/contracts/run';
 import type { MemberSnapshot } from '../../shared/schemas/persistence';
+import { documentKindLabels, type DocumentAttachment } from '../../shared/schemas/document';
 import type { MessageSnapshot, RunSnapshot } from '../../shared/types/run';
 import { contentOf, isEffective, represented, affectedNumbers } from '../artifact/view';
 import { markdownExport, type ExportMeta } from '../artifact/exportText';
@@ -127,6 +128,16 @@ function memberModelLabel(member: Pick<MemberSnapshot, 'providerId' | 'modelId'>
   return modelNames.get(`${member.providerId}:${member.modelId}`) ?? member.modelId;
 }
 
+function formatDocumentMeta(doc: DocumentAttachment): string {
+  const parts = [
+    documentKindLabels[doc.kind],
+    ...(doc.pageCount ? [`${doc.pageCount} 页`] : []),
+    `约 ${doc.estimatedTokens.toLocaleString('zh-CN')} tokens`,
+    ...(doc.truncated ? ['已截断'] : []),
+  ];
+  return `${doc.fileName}（${parts.join(' · ')}）`;
+}
+
 /** D183: formats a whole discussion (and optionally reasoning/artifacts) into clean Markdown and saves via Main dialog. */
 export class DiscussionExportService {
   constructor(private readonly database: Database, private readonly runs: RunService) {}
@@ -152,6 +163,12 @@ export class DiscussionExportService {
     lines.push(`- 讨论方式：${discussionModeLabel(snapshot)}`);
     lines.push(`- 参与成员：${memberLabels.length ? memberLabels.join('、') : '未记录'}`);
     lines.push(`- 导出时间：${formatExportTime()}`);
+    if (snapshot.projectDocuments?.length) {
+      lines.push(`- 项目参考文档：${snapshot.projectDocuments.map(formatDocumentMeta).join('、')}`);
+    }
+    if (snapshot.taskDocuments?.length) {
+      lines.push(`- 讨论附件文档：${snapshot.taskDocuments.map(formatDocumentMeta).join('、')}`);
+    }
     if (rawTask && rawTask !== title) {
       if (rawTask.includes('\n')) {
         lines.push('- 原始讨论目标：');
@@ -192,6 +209,7 @@ export class DiscussionExportService {
         const bodyParts: string[] = [];
         if (message.content.trim()) bodyParts.push(message.content.trim());
         if (message.attachments?.length) bodyParts.push(`[附图 ${message.attachments.length} 张]`);
+        if (message.documents?.length) bodyParts.push(`[附件文档：${message.documents.map(formatDocumentMeta).join('、')}]`);
         if (message.status === 'aborted') bodyParts.push('（已中止，以上为部分输出）');
         else if (message.status === 'failed') bodyParts.push(message.content.trim() ? '（生成失败，以上为部分输出）' : '（生成失败）');
         else if (message.status === 'streaming') bodyParts.push('（生成中）');
