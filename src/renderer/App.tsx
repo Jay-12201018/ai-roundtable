@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { ArchiveRestore, Check, Plus } from 'lucide-react';
+import { ArchiveRestore, Check, GitBranch, Plus } from 'lucide-react';
 import type { AgentConfiguration, ProviderSettingsApiContract, ProviderSummary, RoomConfiguration } from '../shared/contracts/configuration';
-import { NewDiscussionSetup, memberBlocked, RoomDialog, RoomPage, createStarterRoom, defaultModelFor, starterTemplates } from './features/rooms';
+import { NewDiscussionSetup, ScenarioPresetsBar, memberBlocked, RoomDialog, RoomPage, createStarterRoom, defaultModelFor, starterTemplates } from './features/rooms';
+import { findScenarioPreset, type ScenarioPreset } from '../shared/scenarios';
 import { claimLegacyModes, createWorkflowDraft, defaultModeLabel, WorkflowDialog, draftProblems, groupChatMode, legacyRoomMode, nextDraft, readRoomWorkflow, speakersOf, stageLabels, templateLabel, workflowConfigFromDraft, workflowPlanSummary, workflowTemplateLabels,
   writeRoomWorkflow, type DiscussionMode, type WorkflowCheck, type WorkflowDraft, type WorkflowMember } from './features/workflows';
 import { errorCodeSchema } from '../shared/schemas/error';
@@ -157,6 +158,14 @@ export function App() {
   const landing = useRef(false);
   const [madeRoom, setMadeRoom] = useState<RoomConfiguration>();
   const [startChecking, setStartChecking] = useState(false);
+  const [activeScenario, setActiveScenario] = useState<{ roomId: string; presetId: ScenarioPreset['id']; kind: 'standalone' | 'project' }>();
+  const [scenarioBusy, setScenarioBusy] = useState(false);
+  const [scenarioError, setScenarioError] = useState<string>();
+  const [taskFocusNonce, setTaskFocusNonce] = useState(0);
+  const [hostFocusNonce, setHostFocusNonce] = useState(0);
+  const [forkingMessageId, setForkingMessageId] = useState<string>();
+  const [forkNotice, setForkNotice] = useState<{ runId: string; text: string }>();
+  const [forkError, setForkError] = useState<{ runId: string; text: string }>();
   // D147 / D184: images and documents going with the goal wait here until the discussion starts.
   const taskImages = useImageDraft(api.attachment);
   const taskDocuments = useDocumentDraft(api.attachment);
@@ -279,6 +288,10 @@ export function App() {
     const target = room;
     writeRoomWorkflow(target.id, value);
     setModeOverride({ roomId: target.id, mode }); setWorkflowVersion(version => version + 1); setWorkflowNotice(undefined);
+    if (activeScenario?.roomId === target.id) {
+      const preset = findScenarioPreset(activeScenario.presetId);
+      if (preset && preset.recommendedMode !== mode) setActiveScenario(undefined);
+    }
     if (mode !== roomMode) void Promise.resolve().then(() => api.rooms.updateRoom({ id: target.id, name: target.name, objective: target.objective, defaultMode: mode })).then(() => directory.reload(), () => {
       setModeOverride(previous => previous?.roomId === target.id ? undefined : previous);
       setWorkflowNotice({ roomId: target.id, text: '讨论方式没有保存下来，现在还是原来的方式。请再选一次。' });
@@ -359,9 +372,15 @@ export function App() {
 
   const goDiscussion = useCallback(() => { setPage('discussion'); setNavOpen(false); }, []);
   const openSettings = useCallback((section: SettingsSection = 'services') => { setSettingsSection(section); setPage('settings'); setNavOpen(false); }, []);
+  const providerNames = useMemo(() => providerNamesFrom(providers, providerLoadState), [providers, providerLoadState]);
+  // D114: what Main would decide for each configured model now; D113: where each confirmed Key goes.
+  const readiness = useReadiness(settingsApi, providers);
+
   const openRoom = (id: string) => {
     setPendingArtifactJump(undefined);
     setPendingMessageJump(undefined);
+    setActiveScenario(undefined);
+    setScenarioError(undefined);
     if (id !== roomId || snapshot) session.selectRoom(id);
     setPage('rooms');
     setNavOpen(false);
@@ -371,22 +390,25 @@ export function App() {
    * `opening` is the app's own move when nothing is open. The host may go somewhere else while it is being made (a project, 设置,
    * a discussion in the sidebar); then what they chose wins, and the room just made stays unstarted until the next 新讨论 removes it.
    */
+  const resolveFallbackModel = useCallback(async (explicit?: { providerId: string; modelId: string }) => {
+    if (explicit) return explicit;
+    let rows = readiness.rows;
+    if (!rows) { try { rows = await settingsApi.listModelReadiness?.(); } catch { rows = undefined; } }
+    const usual = defaultModelFor(providers, rows);
+    const demoService = providers.find(provider => provider.kind === 'mock' && provider.enabled);
+    return usual ? { providerId: usual.providerId, modelId: usual.modelId } : demoService ? { providerId: demoService.id, modelId: 'mock' } : undefined;
+  }, [providers, readiness.rows, settingsApi]);
+
   const newStandalone = async (fromRoomId?: string, model?: { providerId: string; modelId: string }, opening = false) => {
     // One at a time: a second click, or the app's own opening move, while one is being made would make two.
     if (landing.current) return undefined;
     landing.current = true; setLandingFailed(false);
     try {
-      let fallback = model;
-      if (!fallback) {
-        let rows = readiness.rows;
-        if (!rows) { try { rows = await settingsApi.listModelReadiness?.(); } catch { rows = undefined; } }
-        const usual = defaultModelFor(providers, rows); const demoService = providers.find(provider => provider.kind === 'mock' && provider.enabled);
-        fallback = usual ? { providerId: usual.providerId, modelId: usual.modelId } : demoService ? { providerId: demoService.id, modelId: 'mock' } : undefined;
-      }
+      const fallback = await resolveFallbackModel(model);
       const made = await api.rooms.createStandalone({ ...(fromRoomId ? { fromRoomId } : {}), ...(fallback ? { fallbackModel: fallback } : {}) });
       const state = session.store.getState();
       if (opening && (state.roomId || state.runId || pageRef.current !== 'discussion')) return undefined;
-      if (!opening) { setPendingArtifactJump(undefined); setPendingMessageJump(undefined); }
+      if (!opening) { setPendingArtifactJump(undefined); setPendingMessageJump(undefined); setActiveScenario(undefined); setScenarioError(undefined); }
       setMadeRoom(made); session.selectRoom(made.id); setPage('discussion');
       void directory.reload();
       return made;
@@ -397,10 +419,56 @@ export function App() {
     }
     finally { landing.current = false; }
   };
+
+  const applyScenarioPreset = async (preset: ScenarioPreset, forceStandalone = false) => {
+    if (!roomId || !room || scenarioBusy) return;
+    if (!standalone && !forceStandalone) {
+      if (roomMode !== preset.recommendedMode) pickMode(preset.recommendedMode);
+      setScenarioError(undefined);
+      setActiveScenario({ roomId: room.id, presetId: preset.id, kind: 'project' });
+      setTaskFocusNonce(value => value + 1);
+      return;
+    }
+    if (landing.current) return;
+    landing.current = true;
+    setScenarioBusy(true);
+    setScenarioError(undefined);
+    try {
+      const fallback = await resolveFallbackModel();
+      const made = await api.rooms.createStandalone({
+        defaultMode: preset.recommendedMode,
+        members: preset.members.map(member => ({ ...member })),
+        ...(fallback ? { fallbackModel: fallback } : {}),
+      });
+      writeRoomWorkflow(made.id, null);
+      setModeOverride(undefined);
+      setPendingArtifactJump(undefined);
+      setPendingMessageJump(undefined);
+      setMadeRoom(made);
+      setActiveScenario({ roomId: made.id, presetId: preset.id, kind: 'standalone' });
+      session.selectRoom(made.id);
+      setPage('discussion');
+      setTaskFocusNonce(value => value + 1);
+      void directory.reload();
+    } catch {
+      setScenarioError('没能切换这个场景阵容，请再试一次。');
+    } finally {
+      landing.current = false;
+      setScenarioBusy(false);
+    }
+  };
+
+  const restoreUsualLineup = async () => {
+    setScenarioError(undefined);
+    const made = await newStandalone();
+    if (made) setTaskFocusNonce(value => value + 1);
+  };
   const archiveDiscussion = (id: string, archived: boolean) => { void Promise.resolve().then(() => api.rooms.archiveRoom({ id, archived })).catch(() => {}).then(() => directory.reload()); };
   const newDiscussion = (id = roomId, knownObjective?: string) => {
     setPendingArtifactJump(undefined);
     setPendingMessageJump(undefined);
+    setActiveScenario(undefined);
+    setScenarioError(undefined);
     if (id && (id !== roomId || snapshot)) session.selectRoom(id);
     // A room's default goal pre-fills an empty box; the host can change it before starting.
     const objective = (knownObjective ?? [...(directory.rooms ?? []), ...directory.archived].find(room => room.id === id)?.objective)?.trim();
@@ -417,9 +485,6 @@ export function App() {
     setPage('discussion'); setNavOpen(false);
   };
 
-  const providerNames = useMemo(() => providerNamesFrom(providers, providerLoadState), [providers, providerLoadState]);
-  // D114: what Main would decide for each configured model now; D113: where each confirmed Key goes.
-  const readiness = useReadiness(settingsApi, providers);
   const synchronizeHost = useCallback(() => { void session.synchronize(); }, [session]);
   const hostCommands = useHostCommands(api.host, snapshot?.runId, synchronizeHost);
   // Summaries of the selected Run (D107).
@@ -875,10 +940,69 @@ export function App() {
     }));
   }, [snapshot?.execution?.membersSnapshot, providers, readiness.rows]);
 
+  const refreshMemberModels = useCallback(async (providerId: string) => {
+    if (!settingsApi.refreshModels) return;
+    await settingsApi.refreshModels({ providerId, force: true });
+    await reloadProviders();
+    await readiness.reload();
+  }, [settingsApi, reloadProviders, readiness]);
+
+  const forkFromMessage = useCallback(async (messageId: string, messageNumber?: number) => {
+    const currentRunId = snapshot?.runId;
+    if (!currentRunId || !api.run.fork || forkingMessageId) return;
+    setForkingMessageId(messageId);
+    setForkError(undefined);
+    try {
+      const result = await api.run.fork({ runId: currentRunId, messageId });
+      const atNumber = result.snapshot.forkedFrom?.messageNumber ?? messageNumber;
+      setPendingArtifactJump(undefined);
+      setPendingMessageJump(undefined);
+      await session.selectRun(result.runId);
+      setForkNotice({
+        runId: result.runId,
+        text: `已从第 #${atNumber ?? '?'} 条消息分叉出新讨论，可沿新方向继续，原讨论保持不变`,
+      });
+      setHostFocusNonce(value => value + 1);
+      void directory.reload();
+    } catch (cause) {
+      const code = codeOf(cause);
+      const reason = code === 'invalid_state'
+        ? '当前消息状态或讨论状态不支持分叉（仅支持已完成且未归档的发言）。'
+        : code === 'not_found'
+          ? '原讨论或目标消息已经不存在。'
+          : '分叉新讨论失败，请稍后重试。';
+      setForkError({ runId: currentRunId, text: reason });
+    } finally {
+      setForkingMessageId(undefined);
+    }
+  }, [api.run, forkingMessageId, session, snapshot?.runId]);
+
+  const jumpToForkOrigin = useCallback((origin: NonNullable<RunSnapshot['forkedFrom']>) => {
+    setPendingArtifactJump(undefined);
+    setPendingMessageJump({
+      runId: origin.runId,
+      ...(origin.messageId ? { messageId: origin.messageId } : {}),
+      messageNumber: origin.messageNumber,
+    });
+    setPage('discussion');
+    setNavOpen(false);
+    void session.selectRun(origin.runId);
+  }, [session]);
+
+  useEffect(() => {
+    const activeRunId = snapshot?.runId ?? runId;
+    setForkNotice(prev => (prev && prev.runId !== activeRunId ? undefined : snapshot?.status === 'running' ? undefined : prev));
+    setForkError(prev => (prev && prev.runId !== activeRunId ? undefined : prev));
+  }, [snapshot?.runId, snapshot?.status, runId]);
+
+  const activeScenarioForRoom = activeScenario?.roomId === roomId ? activeScenario : undefined;
+  const activeScenarioPreset = activeScenarioForRoom ? findScenarioPreset(activeScenarioForRoom.presetId) : undefined;
+
   const renderTaskComposer = (centered = false) => <TaskComposer centered={centered} draft={draft} setDraft={value => session.store.getState().setDraft(value)}
     canStart={startEnabled && modeReady && !otherLive && !startChecking && !room?.archivedAt && outputTokenLimit !== undefined && blockedMembers.length === 0}
     starting={pending?.command === 'start' || startChecking} onStart={() => void startRun()} notices={<>{syncNotices}{taskNotices}</>}
-    placeholder={snapshot ? standalone ? '用同一批成员再开一场，写下目标和约束…' : '在这个项目里开始新的讨论，写下目标和约束…' : undefined}
+    placeholder={snapshot ? standalone ? '用同一批成员再开一场，写下目标和约束…' : '在这个项目里开始新的讨论，写下目标和约束…' : activeScenarioPreset?.promptPlaceholder}
+    focusNonce={centered ? taskFocusNonce : 0}
     chat={!snapshot && chatting ? { members: speakersOf(undefined, roomMembers ?? []).map(member => ({ agentId: member.id, name: member.displayName })) } : undefined}
     images={taskImages} documents={taskDocuments} attachmentApi={api.attachment} onPreviewDocument={setPreviewDoc}
     projectDocs={room?.kind === 'project' && projectDocumentDirectory.documents?.length ? (
@@ -900,10 +1024,16 @@ export function App() {
     if (snapshot && room?.archivedAt && !runActive) return <div className="composer-archived" role="note">
       <span>{standalone ? '这场讨论已归档，只能查看。恢复后可以接着聊。' : `项目「${room.name}」已归档，里面的讨论只能查看。`}</span>
       <Button size="sm" icon={ArchiveRestore} onClick={() => archiveDiscussion(room.id, false)}>{standalone ? '恢复这场讨论' : '恢复项目'}</Button></div>;
+    const forkComposerNotice = snapshot && (forkError?.runId === snapshot.runId || forkNotice?.runId === snapshot.runId) ? (
+      <div className="composer-alerts">
+        {forkError?.runId === snapshot.runId && <p role="alert" className="field-error">{forkError.text}</p>}
+        {forkNotice?.runId === snapshot.runId && <p role="status" className="ok-text">{forkNotice.text}</p>}
+      </div>
+    ) : undefined;
     if (snapshot && interjectionBoxFor(snapshot, runActive)) return <HostComposer key={snapshot.runId} snapshot={snapshot} commands={hostCommands} controls={controls}
-      instructionsWritable={snapshot.status !== 'idle' && snapshot.status !== 'cancelling'} notices={<>{syncNotices}{otherLive && !runActive ? taskNotices : undefined}</>}
+      instructionsWritable={snapshot.status !== 'idle' && snapshot.status !== 'cancelling'} notices={<>{syncNotices}{otherLive && !runActive ? taskNotices : undefined}{forkComposerNotice}</>}
       continueApi={api.run} onContinued={synchronizeHost} attachmentApi={api.attachment} onPreviewDocument={setPreviewDoc} imageSupport={member => memberImageSupport(member, providers, readiness.rows)}
-      reasoningTargets={hostReasoningTargets} readinessKnown={readinessKnown}
+      reasoningTargets={hostReasoningTargets} readinessKnown={readinessKnown} focusNonce={hostFocusNonce}
       settledSlot={<Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
         onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button>} />;
     return renderTaskComposer(false);
@@ -915,6 +1045,8 @@ export function App() {
       onRegenerateSummary={summaryId => void summarizeNow(summaryId)} onChooseSummary={openSummary} reveal={reveal}
       onRetryTurn={snapshot.groupChat ? retryChatTurn : undefined}
       onPreviewDocument={setPreviewDoc}
+      onForkMessage={api.run.fork && !room?.archivedAt ? (messageId, messageNumber) => void forkFromMessage(messageId, messageNumber) : undefined}
+      forkingMessageId={forkingMessageId}
       header={<><MemoryUsage api={api.memory} roomId={snapshot.roomId} roomKind={room?.kind === 'project' ? 'project' : 'standalone'} />
         {snapshot.groupChat ? <><div className="sys-line">{groupChatMode.label}{runMembers?.length ? ` · ${runMembers.join('、')}` : ''}</div>
         <article className="msg is-host" aria-label="主持人的第一条消息"><div className="host-label"><span>主持人</span></div><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} align="right" onPreview={setPreviewDoc} /><div className="bubble">{snapshot.execution?.task}</div></article></>
@@ -951,10 +1083,23 @@ export function App() {
         </p>
       </div>
       {centeredNewDiscussion && renderTaskComposer(true)}
+      {centeredNewDiscussion && <ScenarioPresetsBar
+        activePresetId={activeScenarioForRoom?.presetId}
+        standalone={Boolean(standalone)}
+        busy={scenarioBusy}
+        disabled={pending?.command === 'start' || startChecking}
+        error={scenarioError}
+        onSelect={preset => void applyScenarioPreset(preset)}
+        onRestoreLineup={standalone ? () => void restoreUsualLineup() : undefined}
+        onSwitchToStandalone={!standalone ? preset => void applyScenarioPreset(preset, true) : undefined}
+        onClearNotice={!standalone ? () => setActiveScenario(undefined) : undefined}
+      />}
       {recentTasks.length > 0 && <div className="suggest" aria-label="最近的讨论目标">{recentTasks.map(task => <button key={task} type="button" title={`填入：${task}`} onClick={() => session.store.getState().setDraft(task)}>{task}</button>)}</div>}
       {roomMembers && <NewDiscussionSetup api={api.rooms} roomId={roomId} members={roomMembers} draft={stored.draft} mode={roomMode} providers={providers} readiness={readiness.rows} readOnly={Boolean(room?.archivedAt)}
         reload={reloadRoomMembers} onDraft={saveWorkflow} onCustomFlow={() => setWorkflowOpen(true)} onOpenSettings={() => openSettings()} onConnectMore={() => { setConnectKeepsRoom(true); setConnectOpen(true); }}
         onShown={() => refreshStaleModels(settingsApi, providers)} standalone={standalone} onOpenLineup={() => openSettings('lineup')}
+        onRefreshModels={settingsApi.refreshModels ? refreshMemberModels : undefined}
+        activeScenarioTitle={standalone && activeScenarioPreset ? activeScenarioPreset.title : undefined}
         projectArtifacts={room?.kind === 'project' ? projectArtifactDirectory.artifacts : undefined} selectedArtifactVersionIds={selectedArtifactVersionIds} onArtifactSelectionChange={setSelectedArtifactVersionIds} />}
     </div></div>;
   })();
@@ -1002,6 +1147,7 @@ export function App() {
       projectArtifacts={projectArtifactDirectory.artifacts} projectArtifactsLoading={projectArtifactDirectory.loading} projectArtifactsFailed={projectArtifactDirectory.failed} onReloadProjectArtifacts={() => void projectArtifactDirectory.reload()}
       onOpenArtifact={artifact => { setPage('discussion'); setProjectReaderTarget(artifact); void session.selectRun(artifact.runId); }}
       mode={{ value: roomMode, detail: modeDetail, onPick: pickMode, onCustomize: () => setWorkflowOpen(true) }}
+      onRefreshModels={settingsApi.refreshModels ? refreshMemberModels : undefined}
       onNewDiscussion={() => newDiscussion(room.id)} onOpenRun={selectRun} onOpenSettings={() => openSettings()}
       onChanged={() => { void directory.reload(); setWorkflowVersion(version => version + 1); }}
       onDeleted={() => { writeRoomWorkflow(room.id, null); setPage('discussion'); void directory.reload().then(() => session.selectRoom(undefined)); }} />
@@ -1056,6 +1202,25 @@ export function App() {
           panel={panelAvailable ? { open: panelOpen, onToggle: togglePanel, controls: 'run-panel' } : undefined}
           onRename={canRenameCurrentRun ? renameCurrentRun : undefined} renameKey={snapshot?.runId}
           onMenu={sidebarAsDrawer ? () => setNavOpen(true) : undefined} onExpandSidebar={!sidebarAsDrawer && sidebarCollapsed ? () => collapseSidebar(false) : undefined} />
+        {snapshot?.forkedFrom && (
+          <div className="fork-banner" role="region" aria-label="分支来源">
+            <GitBranch aria-hidden size={13} />
+            <span className="fork-banner-text">
+              <span>分支自</span>
+              <span className="fork-banner-origin" title={snapshot.forkedFrom.title ?? '原讨论'}>
+                「{snapshot.forkedFrom.title ?? '原讨论'}」
+              </span>
+              <span>第 #{snapshot.forkedFrom.messageNumber} 条</span>
+            </span>
+            <button
+              type="button"
+              className="fork-banner-btn"
+              onClick={() => jumpToForkOrigin(snapshot.forkedFrom!)}
+            >
+              回到原讨论
+            </button>
+          </div>
+        )}
         {discussionBody}
         {!centeredNewDiscussion && composer}
       </> : page === 'settings' ? <>

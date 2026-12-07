@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ChartColumn, Folder, FolderOpen, PanelLeftClose, Plus, Search, Settings2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ChartColumn, Folder, FolderOpen, GitBranch, PanelLeftClose, Plus, Search, Settings2, X } from 'lucide-react';
 import type { RoomConfiguration, RoomManagementApiContract, RunSummary, StandaloneDiscussion } from '../../../shared/contracts/configuration';
 import { Avatar, Button, IconButton, cx } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
@@ -113,11 +113,13 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   const shown = showAll ? runs : runs.slice(0, RUNS_SHOWN);
   const runItem = (run: RunSummary) => {
     const title = titleOf(run);
+    const forkTitle = run.forkedFromRunId ? `分叉自另一场讨论的第 #${run.forkedAtMessageNumber ?? '?'} 条` : undefined;
     return <li key={run.id}>
       <button type="button" className="sb-item" aria-current={run.id === runId && page === 'discussion' ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
-        title={`${runTooltip(run)} · ${runStatusLabel(run)}`}>
+        title={`${runTooltip(run)}${forkTitle ? ` · ${forkTitle}` : ''} · ${runStatusLabel(run)}`}>
         <span className={cx('run-dot', liveStatuses.includes(run.status) && 'is-live', run.status === 'error' && 'is-warn')} aria-hidden />
-        <span className="t">{title}</span><span className="sr-only">（{runStatusLabel(run)}）</span></button>
+        {forkTitle && <span className="sb-fork-badge" title={forkTitle}><GitBranch aria-hidden size={12} /></span>}
+        <span className="t">{title}</span><span className="sr-only">（{forkTitle ? `${forkTitle}；` : ''}{runStatusLabel(run)}）</span></button>
     </li>;
   };
   const roomItem = (room: RoomConfiguration) => {
@@ -139,12 +141,13 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   };
   const recentItem = ({ room, run, members }: StandaloneDiscussion) => {
     const live = liveStatuses.includes(run.status); const title = titleOf(run); const archivedRow = Boolean(room.archivedAt);
+    const forkTitle = run.forkedFromRunId ? `分叉自另一场讨论的第 #${run.forkedAtMessageNumber ?? '?'} 条` : undefined;
     return <li key={run.id} className="sb-recent">
       <button type="button" className="sb-item" aria-current={run.id === runId && page === 'discussion' ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
-        title={`${runTooltip(run)} · ${members.length ? members.join('、') : '成员未记录'} · ${runStatusLabel(run)}`}>
-        <Faces names={members} /><span className="t">{title}</span>
+        title={`${runTooltip(run)}${forkTitle ? ` · ${forkTitle}` : ''} · ${members.length ? members.join('、') : '成员未记录'} · ${runStatusLabel(run)}`}>
+        <Faces names={members} />{forkTitle && <span className="sb-fork-badge" title={forkTitle}><GitBranch aria-hidden size={12} /></span>}<span className="t">{title}</span>
         {(live || run.status === 'error' || run.status === 'interrupted') && <span className={cx('run-dot', live ? 'is-live' : 'is-warn')} aria-hidden />}
-        <span className="sr-only">（{members.length ? `成员：${members.join('、')}；` : ''}{runStatusLabel(run)}）</span></button>
+        <span className="sr-only">（{forkTitle ? `${forkTitle}；` : ''}{members.length ? `成员：${members.join('、')}；` : ''}{runStatusLabel(run)}）</span></button>
       {onArchiveDiscussion && (archivedRow
         ? <IconButton size="sm" className="sb-row-act" icon={ArchiveRestore} label={`恢复「${title}」`} onClick={() => onArchiveDiscussion(room.id, false)} />
         : <IconButton size="sm" className="sb-row-act" icon={Archive} label={live ? `「${title}」还在进行，先停止它再归档` : `归档「${title}」`} disabled={live} onClick={() => onArchiveDiscussion(room.id, true)} />)}

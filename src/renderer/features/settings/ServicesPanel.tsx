@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, CircleAlert, FlaskConical, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, CircleAlert, FlaskConical, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { ProviderConfiguration, ProviderKeyState, ProviderReadiness, ProviderSettingsApiContract, ProviderSummary } from '../../../shared/contracts/configuration';
 import { DEFAULT_MODEL_CONTEXT_WINDOW_TOKENS, DEFAULT_MODEL_MAX_OUTPUT_TOKENS, MAX_MODEL_LIMIT_TOKENS, MIN_MODEL_CONTEXT_WINDOW_TOKENS } from '../../../shared/schemas/provider';
 import { Button, Field, IconButton, Pill, Switch, Tag, cx } from '../../components/ui';
@@ -24,6 +24,8 @@ type Props = {
 /** 设置 › 模型服务: one card per service, its status at a glance, details and the dangerous actions folded away. */
 export function ServicesPanel({ api, providers, loadState, readiness, onChanged, onAdd, onRekey }: Props) {
   const [open, setOpen] = useState<string | undefined>(() => providers.find(provider => provider.kind !== 'mock' && provider.enabled)?.id);
+  const [syncAllBusy, setSyncAllBusy] = useState(false);
+  const [syncAllFeedback, setSyncAllFeedback] = useState<{ tone: 'ok' | 'warn'; text: string }>();
   // A service connected while this page is open (or loaded after it) shows its details without another click.
   const known = useRef(new Set(providers.map(provider => provider.id)));
   useEffect(() => {
@@ -34,9 +36,86 @@ export function ServicesPanel({ api, providers, loadState, readiness, onChanged,
   // Once the list is there: opening this page is one of the moments a service's model list may be looked at again.
   const looked = useRef(false);
   useEffect(() => { if (!looked.current && loadState === 'ready') { looked.current = true; refreshStaleModels(api, providers); } }, [api, loadState, providers]);
+
+  const hasSavedKey = (provider: ProviderSummary) => {
+    const row = readiness?.find(item => item.providerId === provider.id);
+    return row ? (row.keyState === 'configured' || row.keyState === 'session') : provider.hasStoredKey;
+  };
+  const realProviders = providers.filter(provider => provider.kind !== null && provider.kind !== 'mock');
+  const syncableProviders = realProviders.filter(provider => provider.enabled && provider.configurationValid && hasSavedKey(provider));
+
+  async function syncAllModels() {
+    if (!api.refreshModels || syncAllBusy || syncableProviders.length === 0) return;
+    setSyncAllBusy(true);
+    setSyncAllFeedback(undefined);
+    try {
+      const results = await Promise.allSettled(syncableProviders.map(provider => api.refreshModels!({ providerId: provider.id, force: true })));
+      const freshReadiness = await api.listModelReadiness?.().catch(() => undefined) ?? readiness;
+      onChanged();
+
+      const listedIds: string[] = [];
+      let unsupportedCount = 0;
+      let failedCount = 0;
+      results.forEach((result, index) => {
+        if (result.status !== 'fulfilled') {
+          failedCount += 1;
+          return;
+        }
+        const outcome = result.value.outcome;
+        if (outcome === 'listed') listedIds.push(syncableProviders[index]!.id);
+        else if (outcome === 'unsupported') unsupportedCount += 1;
+        else if (outcome === 'authentication_failed' || outcome === 'failed') failedCount += 1;
+      });
+      const discoveredTotal = listedIds.reduce((sum, id) => {
+        const row = freshReadiness?.find(item => item.providerId === id);
+        const count = row?.discovery?.discoveredCount ?? row?.models.filter(model => model.source === 'discovered').length ?? 0;
+        return sum + count;
+      }, 0);
+
+      if (listedIds.length > 0 && failedCount === 0) {
+        setSyncAllFeedback({
+          tone: 'ok',
+          text: discoveredTotal > 0
+            ? `已同步 ${listedIds.length} 家服务，新发现 ${discoveredTotal} 个模型（不消耗 Token）`
+            : `已同步 ${listedIds.length} 家服务，模型列表与内置目录一致（不消耗 Token）`,
+        });
+      } else if (listedIds.length > 0 && failedCount > 0) {
+        setSyncAllFeedback({
+          tone: 'warn',
+          text: `已同步 ${listedIds.length} 家服务（新发现 ${discoveredTotal} 个模型），另有 ${failedCount} 家同步失败`,
+        });
+      } else if (unsupportedCount > 0 && failedCount === 0) {
+        setSyncAllFeedback({
+          tone: 'ok',
+          text: `已检查 ${unsupportedCount} 家服务，未返回可发现列表，继续使用内置推荐目录`,
+        });
+      } else {
+        setSyncAllFeedback({
+          tone: 'warn',
+          text: `有 ${failedCount || syncableProviders.length} 家服务同步失败，请检查 Key 或网络连接后重试`,
+        });
+      }
+    } finally {
+      setSyncAllBusy(false);
+    }
+  }
+
   return <>
     <div className="page-head"><div className="grow"><h1>模型服务</h1><p>成员用哪个服务、哪个模型，在项目或新讨论页里为每位成员选。这里管理连接和 Key。</p></div>
-      <div className="actions"><Button variant="primary" icon={Plus} onClick={onAdd}>添加服务</Button></div></div>
+      <div className="actions">
+        {api.refreshModels && realProviders.length > 0 && (
+          <Button
+            icon={RefreshCw}
+            disabled={syncAllBusy || syncableProviders.length === 0}
+            title={syncableProviders.length > 0 ? '向所有已启用且已保存 Key 的服务查询最新模型列表（0 Token 消耗）' : '至少启用一家已保存 Key 的服务后可同步'}
+            onClick={() => void syncAllModels()}
+          >
+            {syncAllBusy ? '正在同步…' : '同步全部模型列表'}
+          </Button>
+        )}
+        <Button variant="primary" icon={Plus} onClick={onAdd}>添加服务</Button>
+      </div></div>
+    {syncAllFeedback && <p role="status" className={cx('small svc-sync-status', syncAllFeedback.tone === 'warn' ? 'warn-text' : 'ok-text')}>{syncAllFeedback.text}</p>}
     {loadState === 'loading' && providers.length === 0 && <p role="status" className="muted">正在读取…</p>}
     {loadState === 'error' && <p role="alert" className="field-error">服务列表没有读出来，请稍后重试。<button type="button" className="link-btn" onClick={onChanged}>重试</button></p>}
     {loadState === 'ready' && providers.length === 0 && <div className="card"><div className="card-row"><span className="grow"><b>还没有服务</b><small>点「添加服务」，选 DeepSeek 并粘贴 Key，就能开始真实的讨论。</small></span></div></div>}
@@ -151,13 +230,12 @@ function ServiceCard({ api, summary, readiness, expanded, onToggle, onChanged, o
           : keyNow === 'unavailable' ? <>读不出来 <button type="button" className="link-btn" onClick={() => onRekey(config)}>重新填写</button></>
             : <>还没填写 <Button size="sm" variant="primary" onClick={() => onRekey(config)}>填写 Key</Button></>}</dd>
       </dl>}
-      {config && !mock && !outside && <div className="svc-models">
-        <p className="small muted svc-pad">默认模型只影响之后新建的成员，已有成员的选择不变。每位成员的模型在项目或新讨论页里单独选。{preset?.models.some(model => model.multimodal) ? multimodalText : ''}</p>
-        <div className="model-row svc-discovery"><Button size="sm" disabled={busy || !keySaved || !config.enabled} title={keySaved ? '向服务商查一次模型列表，不生成内容' : '先填写 Key'} onClick={refreshList}>刷新模型列表</Button>
-          <span className="small muted" role="status">{discoveryText(readiness?.discovery)}</span></div>
-        {models.map(model => {
+      {config && !mock && !outside && (() => {
+        const catalogModels = models.filter(model => readiness?.models.find(item => item.modelId === model.id)?.source !== 'discovered');
+        const discoveredModels = models.filter(model => readiness?.models.find(item => item.modelId === model.id)?.source === 'discovered');
+        const renderModelRow = (model: { id: string; name: string }, discovered: boolean) => {
           const state = readiness?.models.find(item => item.modelId === model.id);
-          return <div className="model-row" key={model.id}><span className="model-name"><b>{model.name}{config.defaultModelId === model.id && <Tag tone="accent">默认</Tag>}</b><span><code>{model.id}</code>{listedNote(model.id) && <small> · {listedNote(model.id)}</small>}</span>
+          return <div className="model-row" key={model.id}><span className="model-name"><b>{model.name}{config.defaultModelId === model.id && <Tag tone="accent">默认</Tag>}{discovered && <Tag>账号发现</Tag>}</b><span><code>{model.id}</code>{listedNote(model.id) && <small> · {listedNote(model.id)}</small>}</span>
               {state?.delisted && <span className="small warn-text">{delistedText}</span>}</span>
             <span className="push small muted tabular">{state ? `上下文 ${state.contextWindowTokens.toLocaleString('zh-CN')} · 最大输出 ${state.maxOutputTokens.toLocaleString('zh-CN')}` : ''}</span>
             <IconButton size="sm" icon={SlidersHorizontal} label={`${model.name} 的上限`} aria-expanded={limitsOf === model.id} disabled={busy || !state} onClick={() => openLimits(model.id, state)} />
@@ -172,8 +250,27 @@ function ServiceCard({ api, summary, readiness, expanded, onToggle, onChanged, o
                 <Button size="sm" variant="quiet" disabled={busy} onClick={() => saveLimits(model, true)}>恢复默认</Button><Button size="sm" variant="quiet" onClick={() => setLimitsOf(undefined)}>取消</Button></div>
             </form>}
           </div>;
-        })}
-      </div>}
+        };
+        return <div className="svc-models">
+          <p className="small muted svc-pad">默认模型只影响之后新建的成员，已有成员的选择不变。每位成员的模型在项目或新讨论页里单独选。{preset?.models.some(model => model.multimodal) ? multimodalText : ''}</p>
+          <div className="model-row svc-discovery"><Button size="sm" disabled={busy || !keySaved || !config.enabled} title={keySaved ? '向服务商查一次模型列表，不生成内容' : '先填写 Key'} onClick={refreshList}>刷新模型列表</Button>
+            <span className="small muted" role="status">{discoveryText(readiness?.discovery)}</span></div>
+          {catalogModels.length > 0 && (
+            <div className="svc-model-group-head">
+              <span>内置推荐</span>
+              <small className="muted">{catalogModels.length} 个</small>
+            </div>
+          )}
+          {catalogModels.map(model => renderModelRow(model, false))}
+          {discoveredModels.length > 0 && <>
+            <div className="svc-model-group-head is-discovered">
+              <span>账号新发现</span>
+              <small className="muted">来自服务商最新模型列表，若支持看图或思考将自动兼容</small>
+            </div>
+            {discoveredModels.map(model => renderModelRow(model, true))}
+          </>}
+        </div>;
+      })()}
       {config && !outside && <div className="model-row svc-checks">
         <Button size="sm" disabled={busy || !config.enabled || !mock && !keySaved} onClick={runCheck}>测试连接</Button><span className="small muted">{mock ? '演示，不联网' : '可能产生极少的费用'}</span>
         <span className="push" role="status" aria-live="polite">

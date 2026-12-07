@@ -160,6 +160,10 @@ export class DiscussionExportService {
 
     const lines: string[] = [`# ${title}`, ''];
     lines.push(room?.kind === 'project' ? `- 所属项目：${room.name}` : `- 讨论空间：${room?.name?.trim() || '独立讨论'}`);
+    if (snapshot.forkedFrom) {
+      const originLabel = snapshot.forkedFrom.title ? `「${snapshot.forkedFrom.title}」` : '原讨论';
+      lines.push(`- 分支来源：分叉自 ${originLabel} 第 #${snapshot.forkedFrom.messageNumber} 条`);
+    }
     lines.push(`- 讨论方式：${discussionModeLabel(snapshot)}`);
     lines.push(`- 参与成员：${memberLabels.length ? memberLabels.join('、') : '未记录'}`);
     lines.push(`- 导出时间：${formatExportTime()}`);

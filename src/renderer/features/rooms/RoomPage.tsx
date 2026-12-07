@@ -79,13 +79,15 @@ export type RoomPageProps = {
   attachment?: AttachmentApiContract;
   onProjectDocumentsChanged?: () => void;
   onPreviewDocument?: (doc: DocumentAttachment) => void;
+  /** D185: refresh discovered models directly from the member dialog. */
+  onRefreshModels?: (providerId: string) => Promise<void>;
 };
 
 /**
  * 项目 (D167): one page — the project, its 项目说明, its members (order, on/off, menu), how its new discussions talk, its discussions,
  * and archive or delete. The same page with `variant="lineup"` is the 常用阵容 in 设置: members only.
  */
-export function RoomPage({ api, memory, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember, projectArtifacts, projectArtifactsLoading, projectArtifactsFailed, onReloadProjectArtifacts, onOpenArtifact, attachment, onProjectDocumentsChanged, onPreviewDocument }: RoomPageProps) {
+export function RoomPage({ api, memory, room, providers, readiness, runs, mode, variant = 'project', unsetModelText, onNewDiscussion, onOpenRun, onOpenSettings, onChanged, onDeleted, onEditMember, projectArtifacts, projectArtifactsLoading, projectArtifactsFailed, onReloadProjectArtifacts, onOpenArtifact, attachment, onProjectDocumentsChanged, onPreviewDocument, onRefreshModels }: RoomPageProps) {
   const lineup = variant === 'lineup';
   const [agents, setAgents] = useState<AgentConfiguration[]>(); const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -224,9 +226,16 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
         : <ul className="card run-list">{runs.map(run => {
           const runTitle = run.title?.trim() || run.task?.trim() || '旧任务（目标未记录）';
           const rawTask = run.task?.trim();
+          const forkBadge = run.forkedFromRunId ? `分叉自另一场讨论的第 #${run.forkedAtMessageNumber ?? '?'} 条` : undefined;
           return <li key={run.id} className="card-row">
             <span className={cx('run-dot', liveStatuses.includes(run.status) && 'is-live', run.status === 'error' && 'is-warn')} aria-hidden />
-            <div className="grow"><b title={rawTask && rawTask !== runTitle ? `${runTitle}\n原目标：${rawTask}` : runTitle}>{runTitle}</b><small>{runStatusLabel(run)} · {when(run.createdAt)}</small></div>
+            <div className="grow">
+              <span className="run-title-line">
+                {run.forkedFromRunId && <span className="run-fork-badge" title={forkBadge}><GitBranch aria-hidden size={13} /></span>}
+                <b title={rawTask && rawTask !== runTitle ? `${runTitle}\n原目标：${rawTask}` : runTitle}>{runTitle}</b>
+              </span>
+              <small>{runStatusLabel(run)}{run.forkedFromRunId ? ` · 分叉自第 #${run.forkedAtMessageNumber ?? '?'} 条` : ''} · {when(run.createdAt)}</small>
+            </div>
             <Button size="sm" variant="quiet" onClick={() => onOpenRun(run.id)}>打开</Button></li>;
         })}</ul>}
     </section>}
@@ -239,7 +248,7 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
     </section>}
 
     {editor && <MemberDialog key={editor === 'new' ? 'new' : editor.id} agent={editor === 'new' ? undefined : editor} roomId={room.id}
-      order={active.length ? Math.max(...active.map(agent => agent.displayOrder)) + 1 : 0} providers={providers} readiness={readiness} onOpenSettings={onOpenSettings}
+      order={active.length ? Math.max(...active.map(agent => agent.displayOrder)) + 1 : 0} providers={providers} readiness={readiness} onOpenSettings={onOpenSettings} onRefreshModels={onRefreshModels}
       onClose={() => setEditor(undefined)} onSave={async (value: CreateAgentInput) => {
         const target = editor;
         await (target === 'new' ? api.createAgent(value) : api.updateAgent({ ...value, id: target.id }));

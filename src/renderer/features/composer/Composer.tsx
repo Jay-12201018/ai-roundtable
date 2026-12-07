@@ -65,7 +65,7 @@ export type TaskSettings = {
 };
 
 /** 未开始: a multi-line goal, the discussion settings as chips, and 开始讨论 in the slot 暂停 will take (D098). */
-export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint, label = '讨论目标', placeholder, images, documents, imageNotes = [], projectDocs, onPreviewDocument, attachmentApi, chat, centered = false }: {
+export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint, label = '讨论目标', placeholder, images, documents, imageNotes = [], projectDocs, onPreviewDocument, attachmentApi, chat, centered = false, focusNonce = 0 }: {
   draft: string; setDraft: (value: string) => void; canStart: boolean; starting: boolean; onStart: () => void; settings: TaskSettings;
   notices?: ReactNode; hint?: ReactNode; label?: string; placeholder?: string;
   /** D147: images going with the goal, and who will not see them. */
@@ -78,6 +78,8 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
   chat?: { members: ReadonlyArray<{ agentId: string; name: string }> };
   /** Renders the hero composer centered on the new-discussion canvas rather than pinned at the bottom dock. */
   centered?: boolean;
+  /** Incremented by scenario preset selection to gently focus the composer without clearing typed text. */
+  focusNonce?: number;
 }) {
   const attachInput = useAttachmentInput(images ?? noImages, documents);
   const startable = canStart && !images?.uploading && !documents?.uploading;
@@ -97,6 +99,16 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
   const close = useCallback(() => setMoreOpen(false), []);
   useDismiss(moreOpen && !invalid, close, [popover, trigger]);
   useAutosize(area, draft, centered ? 56 : 48);
+  useEffect(() => {
+    if (!focusNonce) return;
+    requestAnimationFrame(() => {
+      const node = area.current;
+      if (!node) return;
+      node.focus();
+      const end = node.value.length;
+      node.setSelectionRange(end, end);
+    });
+  }, [focusNonce]);
   const [fallbackEffort, setFallbackEffort] = useState<ReasoningEffort>('auto');
   const effortValue = settings.reasoning?.value ?? fallbackEffort;
   const onEffortChange = settings.reasoning?.onChange ?? setFallbackEffort;
@@ -119,7 +131,7 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
           {images && <ImageTray draft={images} notes={<>{!draft.trim() && hasImageItems && !hasDocItems && <p className="image-note muted" role="note">{chat ? '第一条消息要写一句文字，图片作为补充。' : '讨论目标要写一句文字，图片作为补充。'}</p>}<AudienceNotes notes={imageNotes} /></>} />}
           {documents && <DocumentTray draft={documents} api={attachmentApi} onPreview={onPreviewDocument} notes={!draft.trim() && hasDocItems ? <p className="image-note muted" role="note">{chat ? (hasImageItems ? '第一条消息要写一句文字，附件作为补充。' : '第一条消息要写一句文字，文档作为补充。') : (hasImageItems ? '讨论目标要写一句文字，附件作为补充。' : '讨论目标要写一句文字，文档作为补充。')}</p> : undefined} />}
           <div className="composer-text">
-            <textarea ref={area} aria-label={chat ? '第一条消息' : label} value={draft} rows={2} placeholder={chat ? '和大家说点什么，比如“集合开会！”。输入 @ 可以点名一位或几位' : placeholder ?? '这场讨论要解决什么？写下目标和约束，例如范围、时间、要交付什么…'}
+            <textarea ref={area} aria-label={chat ? '第一条消息' : label} value={draft} rows={2} placeholder={placeholder ?? (chat ? '和大家说点什么，比如“集合开会！”。输入 @ 可以点名一位或几位' : '这场讨论要解决什么？写下目标和约束，例如范围、时间、要交付什么…')}
               onChange={event => { setDraft(event.target.value); if (chat) mentions.sync(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
               onCompositionStart={() => { composing.current = true; mentions.setComposing(true); }} onCompositionEnd={event => { composing.current = false; mentions.setComposing(false); if (chat) mentions.sync(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length); }}
               onKeyDown={event => {
@@ -327,7 +339,7 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
  * 运行中: the box is the interjection box. Enter sends, Shift+Enter adds a line, `@` names the next speaker (D4),
  * and 设为持续指令 turns the text into a standing instruction. The run controls sit at its right.
  */
-export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument }: {
+export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument, focusNonce = 0 }: {
   snapshot: RunSnapshot; commands: HostCommands; controls?: RunControls;
   /** For a Run that is no longer live: what sits in the primary slot instead of the run controls. */
   settledSlot?: ReactNode; notices?: ReactNode; instructionsWritable: boolean;
@@ -338,6 +350,8 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   onPreviewDocument?: (doc: DocumentAttachment) => void;
   /** D182: current members' resolved catalog services for honest thinking-effort compatibility hints. */
   reasoningTargets?: readonly ReasoningEffortTarget[]; readinessKnown?: boolean;
+  /** D185: focuses the composer immediately after branching into a new discussion. */
+  focusNonce?: number;
 }) {
   const key = snapshot.runId;
   const [rememberedImages] = useState(() => ({ initial: interjectionImages.get(key) ?? [], save: (items: readonly DraftImage[]) => { if (items.length) interjectionImages.set(key, items); else interjectionImages.delete(key); } }));
@@ -355,6 +369,16 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   const menuId = useId();
   const dockRef = useRef<HTMLDivElement>(null);
   useAutosize(area, text);
+  useEffect(() => {
+    if (!focusNonce) return;
+    requestAnimationFrame(() => {
+      const node = area.current;
+      if (!node) return;
+      node.focus();
+      const end = node.value.length;
+      node.setSelectionRange(end, end);
+    });
+  }, [focusNonce, snapshot.runId]);
   const chat = Boolean(snapshot.groupChat);
   const continuing = Boolean(continueApi) && canContinueRun(snapshot);
   const members = snapshot.execution?.membersSnapshot ?? [];

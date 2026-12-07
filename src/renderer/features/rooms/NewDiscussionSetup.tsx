@@ -41,6 +41,10 @@ export type NewDiscussionSetupProps = {
   standalone?: boolean; onOpenLineup?: () => void;
   /** D173: optional project results. An empty selection is intentional and is the default. */
   projectArtifacts?: readonly ProjectArtifact[]; selectedArtifactVersionIds?: readonly string[]; onArtifactSelectionChange?: (ids: string[]) => void;
+  /** D185: refresh discovered models directly from the member dialog. */
+  onRefreshModels?: (providerId: string) => Promise<void>;
+  /** D185: active scenario preset title when this standalone session was seeded from a scenario preset. */
+  activeScenarioTitle?: string;
 };
 
 const byOrder = (members: readonly AgentConfiguration[]) => [...members].sort((a, b) => a.displayOrder - b.displayOrder);
@@ -50,7 +54,7 @@ const asWorkflowMembers = (members: readonly AgentConfiguration[]) => members.ma
  * 新讨论: compact collapsible workbench card below the centered hero composer. Saved as it changes. A discussion takes
  * its members when it starts, so this applies to the next one and those after it, never to one that already ran.
  */
-export function NewDiscussionSetup({ api, roomId, members, draft, mode, providers, readiness, readOnly, reload, onDraft, onOpenSettings, onConnectMore, onCustomFlow, onShown, standalone, onOpenLineup, projectArtifacts, selectedArtifactVersionIds = [], onArtifactSelectionChange }: NewDiscussionSetupProps) {
+export function NewDiscussionSetup({ api, roomId, members, draft, mode, providers, readiness, readOnly, reload, onDraft, onOpenSettings, onConnectMore, onCustomFlow, onShown, standalone, onOpenLineup, projectArtifacts, selectedArtifactVersionIds = [], onArtifactSelectionChange, onRefreshModels, activeScenarioTitle }: NewDiscussionSetupProps) {
   const [changing, setChanging] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState<Record<string, Partial<AgentInput>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -204,11 +208,11 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
       </fieldset>}
       {error && <p className="field-error setup-message" role="alert">{error}</p>}
       {notice && <p className="small muted setup-message" role="status">{notice}</p>}
-      <p className="small muted setup-foot">{standalone ? <>成员来自常用阵容，这里的改动只用于这一场。{onOpenLineup && <button type="button" className="link-btn setup-link setup-link-first" onClick={onOpenLineup}>修改常用阵容</button>}</>
+      <p className="small muted setup-foot">{standalone ? <>{activeScenarioTitle ? `当前为「${activeScenarioTitle}」场景专属阵容，这里的改动只用于这一场，不会改动常用阵容。` : '成员来自常用阵容，这里的改动只用于这一场。'}{onOpenLineup && <button type="button" className="link-btn setup-link setup-link-first" onClick={onOpenLineup}>修改常用阵容</button>}</>
         : '每位成员可以用不同的模型。这里改的是项目的成员和默认讨论方式，对这场和之后的讨论生效，已有讨论不变。'}
         {!readOnly && realServices <= 1 && <button type="button" className="link-btn setup-link" onClick={onConnectMore}>连接更多模型服务</button>}</p>
     </div>}
-    {editor && <MemberDialog key={editor.id} agent={editor} roomId={roomId} order={editor.displayOrder} providers={providers} readiness={readiness} onOpenSettings={onOpenSettings}
+    {editor && <MemberDialog key={editor.id} agent={editor} roomId={roomId} order={editor.displayOrder} providers={providers} readiness={readiness} onOpenSettings={onOpenSettings} onRefreshModels={onRefreshModels}
       onClose={() => setEditor(undefined)} onSave={async (input: CreateAgentInput) => {
         await api.updateAgent({ ...input, id: editor.id });
         await reload();

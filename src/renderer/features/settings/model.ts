@@ -86,7 +86,15 @@ export const delistedText = '服务商列表里已经没有这个模型，可能
 /** D143: where the model list on the page comes from, in one plain sentence. */
 export function discoveryText(discovery: ProviderReadiness['discovery']): string {
   switch (discovery?.outcome) {
-    case 'listed': return `已按服务商的列表更新（${new Date(discovery.checkedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}），新发现的模型排在后面。`;
+    case 'listed': {
+      const at = new Date(discovery.checkedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+      if (discovery.discoveredCount !== undefined) {
+        return discovery.discoveredCount > 0
+          ? `已按服务商的列表更新 · 已同步账号列表（${at}）· 新发现 ${discovery.discoveredCount} 个模型`
+          : `已按服务商的列表更新 · 已同步账号列表（${at}）· 与内置目录一致`;
+      }
+      return `已按服务商的列表更新（${at}），新发现的模型排在后面。`;
+    }
     case 'unsupported': return '这家服务没有给出可用的模型列表，继续用内置列表。';
     case 'authentication_failed': return '模型列表接口没有接受这把 Key，可能是 Key 的问题，也可能是这家的接口不接受这种访问。内置列表和讨论不受影响；想确认 Key，点“测试连接”。';
     case 'failed': return '这次没连上服务商，模型列表没有更新；内置列表照常可选。';

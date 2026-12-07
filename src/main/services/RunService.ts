@@ -6,7 +6,7 @@ import type { ForkRunInput, ForkRunResult, RenameRunInput, RenameRunResult, Star
 import type { InterruptedRunDecision } from '../../shared/types/run';
 import { ContractError, toPublicError } from '../../shared/contracts/errors';
 import { failedBeforeWriting, inputError, publicError, type ErrorCode } from '../../shared/schemas/error';
-import { DEFAULT_OUTPUT_TOKEN_LIMIT, interruptedRunDecisionSchema, renameRunInputSchema, renameRunResultSchema, runEventSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../../shared/schemas/run';
+import { DEFAULT_OUTPUT_TOKEN_LIMIT, forkRunInputSchema, forkRunResultSchema, interruptedRunDecisionSchema, renameRunInputSchema, renameRunResultSchema, runEventSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../../shared/schemas/run';
 import { compileWorkflow, nextWorkflowStep, readWorkflowSnapshot } from '../workflow';
 import type { WorkflowConfig, WorkflowSnapshot, WorkflowStep } from '../workflow';
 import { DEFAULT_RUN_DURATION_MS, workflowPreviewInputSchema } from '../../shared/schemas/workflow';
@@ -270,14 +270,30 @@ export class RunService {
     });
   }
 
-  /** D185: fork a new discussion from any completed public message (implemented in task 7D). */
-  forkRun(_input: ForkRunInput): ForkRunResult {
-    throw new ContractError('unsupported');
+  /** D185: fork a new discussion from any completed public message without modifying the original history. */
+  forkRun(input: ForkRunInput): ForkRunResult {
+    const parsed = forkRunInputSchema.safeParse(input);
+    if (!parsed.success) throw new ContractError('invalid_input', inputError(parsed.error).field);
+    const { runId, messageId, title } = parsed.data;
+    this.requireRun(runId);
+    const result = this.database.forkRunFromMessage({
+      sourceRunId: runId,
+      targetMessageId: messageId,
+      ...(title !== undefined ? { title } : {}),
+    });
+    const snapshot = this.getSnapshot(result.runId);
+    return forkRunResultSchema.parse({
+      runId: result.runId,
+      roomId: result.roomId,
+      roomKind: result.roomKind,
+      ...(result.title ? { title: result.title } : {}),
+      snapshot,
+    });
   }
 
   private snapshotFrom(data: ReturnType<Database['readRunSnapshot']>): RunSnapshot {
       const {run,turns,messages,attempts,sequence} = data;
-      const {id,roomId,status,workflowSnapshot,lastError,title,...execution} = run;
+      const {id,roomId,status,workflowSnapshot,lastError,title,forkedFromRunId:_f1,forkedFromMessageId:_f2,forkedAtMessageNumber:_f3,...execution} = run;
       const versions = this.versionView(data);
       const lastFailure = turns.some(turn => turn.status === 'failed') ? this.database.latestTurnFailure(run.id) : undefined;
       const durationStop = this.durationStop(data);
@@ -1244,6 +1260,7 @@ export class RunService {
     const context = this.contexts.get(runId) ?? this.contextFrom(run);
     if (context.executing) throw new ContractError('invalid_state');
     const latest = snapshot.attempts.filter(attempt => attempt.turnId === turn.id).at(-1);
+    if (!latest && run.forkedFromRunId && version.origin === 'edit') throw new ContractError('invalid_state');
     const base = { turn, modelId: member.modelId ?? 'mock', sourceRequestId: latest?.requestId ?? turn.requestId, kind: 'regenerate' as const, sourceMessageId: messageId, actionId };
     let extend: { messages: StreamChatInput['messages']; prefix: string } | undefined;
     if (mode === 'continue') {
@@ -1418,11 +1435,25 @@ export class RunService {
     return 'config' in value || 'steps' in value;
   }
 
+  private isAncestorRoom(run: RunRecord, roomId: string): boolean {
+    let cursor = run.forkedFromRunId;
+    const seen = new Set<string>([run.id]);
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor);
+      const ancestor = this.database.getRun(cursor);
+      if (!ancestor) break;
+      if (ancestor.roomId === roomId) return true;
+      cursor = ancestor.forkedFromRunId;
+    }
+    return false;
+  }
+
   private workflowPlan(run: RunRecord): WorkflowSnapshot | undefined {
     if (!this.hasWorkflowPlan(run.workflowSnapshot)) return;
     let plan: WorkflowSnapshot;
     try { plan = readWorkflowSnapshot(run.workflowSnapshot); } catch { throw new ContractError('invalid_state'); }
-    if (plan.roomId !== run.roomId || !sameMembers(run.membersSnapshot, plan.members)) throw new ContractError('invalid_state');
+    const validRoom = plan.roomId === run.roomId || (Boolean(run.forkedFromRunId) && this.isAncestorRoom(run, plan.roomId));
+    if (!validRoom || !sameMembers(run.membersSnapshot, plan.members)) throw new ContractError('invalid_state');
     return plan;
   }
 
@@ -1438,13 +1469,14 @@ export class RunService {
     const plan = this.workflowPlan(run);
     const ordered = [...turns].sort((a, b) => a.turnIndex - b.turnIndex);
     const planTurns = planTurnsOf(ordered);
-    if (run.nextTurnIndex !== ordered.length || plan && planTurns.some((turn, index) => turn.agentId !== plan.steps[index]?.agentId) || ordered.some((turn, index) => {
+    if (run.nextTurnIndex !== ordered.length || (!run.forkedFromRunId && plan && planTurns.some((turn, index) => turn.agentId !== plan.steps[index]?.agentId)) || ordered.some((turn, index) => {
       const latest = attempts.filter(attempt => attempt.turnId === turn.id).at(-1);
       const target = repeat && index === (context.groupChat ? repeat.turn.turnIndex : ordered.length - 1);
       const message = target ? latest && messages.find(item => item.id === latest.messageId) : activeMessageOf(snapshot, turn.id);
+      const editedOnly = !target && !latest && Boolean(run.forkedFromRunId && message && snapshot.versions.find(v => v.messageId === message.id)?.origin === 'edit');
       return turn.runId !== run.id || turn.turnIndex !== index
-        || !latest || latest.runId !== run.id || !message || message.runId !== run.id || message.roomId !== run.roomId || message.turnId !== turn.id
-        || (target ? latest.requestId !== repeat.sourceRequestId || turn.id !== repeat.turn.id
+        || (!editedOnly && (!latest || latest.runId !== run.id)) || !message || message.runId !== run.id || message.roomId !== run.roomId || message.turnId !== turn.id
+        || (target ? !latest || latest.requestId !== repeat.sourceRequestId || turn.id !== repeat.turn.id
           || !canRetryTurn(turn.status as TurnStatus) || !canRetryTurn(latest.status) : !ended(turn));
     })) throw new ContractError('invalid_state');
     const stageStep = (step: WorkflowStep | undefined) => step ?? plan?.steps.at(-1);

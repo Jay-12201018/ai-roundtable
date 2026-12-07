@@ -2,7 +2,7 @@ import { Logo } from '../shell/Logo';
 import { MessageImages } from '../attachments/images';
 import { MessageDocuments } from '../attachments/documents';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Copy, Ellipsis, Info, Pencil, RefreshCw, Scissors, Sparkles, Square, TriangleAlert } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Ellipsis, GitBranch, Info, Pencil, RefreshCw, Scissors, Sparkles, Square, TriangleAlert } from 'lucide-react';
 import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { RunSnapshot } from '../../../shared/types/run';
 import type { MemberSnapshot } from '../../../shared/schemas/persistence';
@@ -30,6 +30,9 @@ export type SlotProps = {
   onRetryTurn?: (turnId: string) => void;
   /** D184: optional callback to open the shared document reader modal. */
   onPreviewDocument?: (doc: DocumentAttachment) => void;
+  /** D185: fork a new discussion from any completed public message. */
+  onForkMessage?: (messageId: string, messageNumber?: number) => void;
+  forkingMessageId?: string;
 };
 
 /** Version stepping shared by members, the host and summaries; looking at an older version holds the scroll. */
@@ -155,7 +158,7 @@ function UsageButton({ usage, open, onToggle, controls }: { usage: RequestUsage 
 }
 
 /** One member reply: identity line, notes only when something needs the host, then a light footer. */
-export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, revisedAfterSummary, onRetryTurn }: SlotProps) {
+export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, revisedAfterSummary, onRetryTurn, onForkMessage, forkingMessageId }: SlotProps) {
   const { index, shown, setViewing } = useVersions(slot);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
@@ -242,6 +245,17 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
       {can.select && <Button size="sm" disabled={disabled} onClick={() => void commands.send(`select:${slot.slotId}`, { kind: 'selectVersion', messageId: shown.messageId }, '已切换当前有效版本。').then(ok => { if (ok) setViewing(undefined); })}>设为当前版本</Button>}
       {can.generating && <Button size="sm" variant="quiet" icon={Square} disabled={disabled} onClick={() => void commands.send('abort', { kind: 'abortGeneration' }, '已中止重新生成，部分输出已保留。')}>中止重新生成</Button>}
       {!streaming && <CopyButton text={shown.message.content} />}
+      {onForkMessage && shown.active && shown.message.status === 'completed' && !streaming && !editing && (
+        <IconButton
+          size="sm"
+          icon={GitBranch}
+          label={forkingMessageId === shown.messageId ? '正在创建分支…' : '从此处分叉'}
+          title={forkingMessageId === shown.messageId ? '正在创建分支讨论…' : '从此处分叉出新讨论'}
+          disabled={disabled || Boolean(forkingMessageId)}
+          aria-busy={forkingMessageId === shown.messageId || undefined}
+          onClick={() => onForkMessage(shown.messageId, slot.number)}
+        />
+      )}
       {can.edit && !editing && <IconButton size="sm" icon={Pencil} label="修改" disabled={disabled} onClick={() => setEditing(true)} />}
       {can.regenerate && shown.affectedBy.length === 0 && <IconButton size="sm" icon={RefreshCw} label="重新生成" disabled={disabled} onClick={regenerate} />}
       <IconButton size="sm" icon={Ellipsis} label="请求详情" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails(value => !value)} />
@@ -257,7 +271,7 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
 }
 
 /** The host's own words sit on the right, so who is speaking is clear at a glance. */
-export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterSummary, onPreviewDocument }: SlotProps) {
+export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterSummary, onPreviewDocument, onForkMessage, forkingMessageId }: SlotProps) {
   const { index, shown, setViewing } = useVersions(slot);
   const [editing, setEditing] = useState(false);
   const can = slotAbilities(snapshot, slot, shown);
@@ -283,6 +297,17 @@ export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterS
       {slot.versions.length < 2 && !snapshot.groupChat && <span>{images?.length && documents?.length ? '从下一回合起发给成员（文档与可见图片将一并发给成员）' : documents?.length ? '从下一回合起所有成员可见（含文档正文）' : images?.length ? '从下一回合起发给成员；看不了图的成员只收到一句说明' : '从下一回合起所有成员可见'}</span>}
       {can.select && <Button size="sm" disabled={disabled} onClick={() => void commands.send(`select:${slot.slotId}`, { kind: 'selectVersion', messageId: shown.messageId }, '已切换当前有效版本。').then(ok => { if (ok) setViewing(undefined); })}>设为当前版本</Button>}
       <CopyButton text={[shown.message.content.trim() ? shown.message.content : '', images?.length ? `[附图 ${images.length} 张]` : '', ...(documents?.length ? documents.map(doc => `[文档：${doc.fileName}]`) : [])].filter(Boolean).join('\n\n')} />
+      {onForkMessage && shown.active && shown.message.status === 'completed' && !editing && (
+        <IconButton
+          size="sm"
+          icon={GitBranch}
+          label={forkingMessageId === shown.messageId ? '正在创建分支…' : '从此处分叉'}
+          title={forkingMessageId === shown.messageId ? '正在创建分支讨论…' : '从此处分叉出新讨论'}
+          disabled={disabled || Boolean(forkingMessageId)}
+          aria-busy={forkingMessageId === shown.messageId || undefined}
+          onClick={() => onForkMessage(shown.messageId, slot.number)}
+        />
+      )}
       {can.edit && !editing && <IconButton size="sm" icon={Pencil} label="修改" disabled={disabled} onClick={() => setEditing(true)} />}
     </div>
   </article>;

@@ -47,7 +47,8 @@ export function slotAbilities(snapshot: RunSnapshot, slot: TimelineSlot, shown: 
   const settled = slot.author === 'host' || turn?.status === 'completed';
   const lastTurn = snapshot.turns.at(-1)?.turnId === slot.turnId;
   const idle = runIdle(snapshot);
-  const regenerate = slot.author === 'agent' && idle && (settled ? directable.includes(snapshot.status)
+  const hasTurnAttempt = !snapshot.forkedFrom || !snapshot.attempts || snapshot.attempts.some(attempt => attempt.turnId === slot.turnId);
+  const regenerate = slot.author === 'agent' && idle && (hasTurnAttempt || shown.origin !== 'edit') && (settled ? directable.includes(snapshot.status)
     : lastTurn && ['failed', 'aborted', 'interrupted'].includes(turn?.status ?? '') && ['error', 'cancelled', 'interrupted'].includes(snapshot.status));
   // D102: a reply that hit the output limit is complete but unfinished; it can be continued as a new version.
   const truncated = shown.message.status === 'completed' && snapshot.attempts?.find(attempt => attempt.messageId === shown.messageId)?.finishReason === 'length';

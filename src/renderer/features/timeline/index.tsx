@@ -31,11 +31,13 @@ type Props = { snapshot: RunSnapshot; commands: HostCommands; providers?: Provid
   onRegenerateSummary: (summaryId: string) => void; onChooseSummary?: (summaryId: string) => void; header?: ReactNode; footer?: ReactNode;
   onRetryTurn?: (turnId: string) => void;
   onPreviewDocument?: (doc: DocumentAttachment) => void;
+  onForkMessage?: (messageId: string, messageNumber?: number) => void;
+  forkingMessageId?: string;
   /** R14: a message to bring into view, by slot id (from an artifact's sources). */
   reveal?: { key: string; nonce: number } };
 
 /** The shared public timeline of one Run: one item per message slot, its effective version first. */
-export function DiscussionTimeline({ snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, header, footer, reveal, onRetryTurn, onPreviewDocument }: Props) {
+export function DiscussionTimeline({ snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, header, footer, reveal, onRetryTurn, onPreviewDocument, onForkMessage, forkingMessageId }: Props) {
   const items = useMemo<TimelineItem[]>(() => {
     const slots = timelineSlots(snapshot);
     if (!slots) return snapshot.messages.map(message => ({ key: message.id, render: () => <LegacyMessage snapshot={snapshot} messageId={message.id} providers={providers} onPreviewDocument={onPreviewDocument} /> }));
@@ -44,7 +46,7 @@ export function DiscussionTimeline({ snapshot, commands, providers, summaries, o
       key: slot.slotId,
       render: () => slot.author === 'summary'
         ? <SummaryCard slot={slot} snapshot={snapshot} commands={commands} summaries={summaries} onRegenerate={onRegenerateSummary} onChoose={onChooseSummary} />
-        : <SlotItem slot={slot} snapshot={snapshot} commands={commands} providers={providers} onRetryTurn={onRetryTurn} onPreviewDocument={onPreviewDocument}
+        : <SlotItem slot={slot} snapshot={snapshot} commands={commands} providers={providers} onRetryTurn={onRetryTurn} onPreviewDocument={onPreviewDocument} onForkMessage={onForkMessage} forkingMessageId={forkingMessageId}
           coveredBy={used?.coveredSlotIds.includes(slot.slotId) ? used : undefined} revisedAfterSummary={used?.revisedSlotIds?.includes(slot.slotId) ?? false} />,
     }));
     // D179: mount the lightweight collaboration-plan card right before the first turn of this task round (or right after the triggering host message while steps are still queued).
@@ -65,7 +67,7 @@ export function DiscussionTimeline({ snapshot, commands, providers, summaries, o
       }
     }
     return list;
-  }, [snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, onRetryTurn, onPreviewDocument]);
+  }, [snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, onRetryTurn, onPreviewDocument, onForkMessage, forkingMessageId]);
   const last = snapshot.messages.at(-1);
   return <Timeline viewKey={snapshot.runId} label="讨论时间线" items={items} header={header} footer={footer}
     contentVersion={`${snapshot.sequence}:${snapshot.messages.length}:${last?.content.length ?? 0}`}

@@ -84,7 +84,8 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
     <div className="page settings-content"><div className={cx('page-inner', 'settings-inner')}>
       {section === 'services' && <ServicesPanel api={api} providers={providers} loadState={providerLoadState} readiness={readiness.rows} onChanged={changed}
         onAdd={() => setWizard({})} onRekey={provider => setWizard({ rekey: provider })} />}
-      {section === 'lineup' && <LineupPanel rooms={rooms} providers={providers} readiness={readiness.rows} onOpenServices={() => onSection('services')} />}
+      {section === 'lineup' && <LineupPanel rooms={rooms} providers={providers} readiness={readiness.rows} onOpenServices={() => onSection('services')}
+        onRefreshModels={api.refreshModels ? async providerId => { await api.refreshModels!({ providerId, force: true }); changed(); } : undefined} />}
       {section === 'memory' && (memory ? <GlobalMemoryPanel api={memory} /> : <p role="alert" className="field-error">记忆服务暂时不可用。</p>)}
       {section === 'appearance' && <>
         <div className="page-head"><div className="grow"><h1>外观</h1><p>默认跟随系统，切换后立即生效，并记在这台电脑上。</p></div></div>
@@ -119,7 +120,7 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
 }
 
 /** 常用阵容 (D167): the members a new 独立讨论 starts with. The same member list a project has, with nothing else around it. */
-function LineupPanel({ rooms, providers, readiness, onOpenServices }: { rooms?: RoomManagementApiContract; providers: readonly ProviderSummary[]; readiness: readonly ProviderReadiness[] | undefined; onOpenServices: () => void }) {
+function LineupPanel({ rooms, providers, readiness, onOpenServices, onRefreshModels }: { rooms?: RoomManagementApiContract; providers: readonly ProviderSummary[]; readiness: readonly ProviderReadiness[] | undefined; onOpenServices: () => void; onRefreshModels?: (providerId: string) => Promise<void> }) {
   const [lineup, setLineup] = useState<RoomConfiguration>(); const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     if (!rooms) { setFailed(true); return; }
@@ -132,5 +133,5 @@ function LineupPanel({ rooms, providers, readiness, onOpenServices }: { rooms?: 
   const fallback = defaultModelFor(providers, readiness);
   return <RoomPage variant="lineup" api={rooms} room={lineup} providers={providers} readiness={readiness} runs={[]}
     unsetModelText={fallback ? `没有指定模型 · 新讨论时用默认模型（${fallback.label}）` : '没有指定模型 · 新讨论开始前再选'}
-    onNewDiscussion={() => {}} onOpenRun={() => {}} onOpenSettings={onOpenServices} onChanged={() => {}} onDeleted={() => {}} />;
+    onNewDiscussion={() => {}} onOpenRun={() => {}} onOpenSettings={onOpenServices} onChanged={() => {}} onDeleted={() => {}} onRefreshModels={onRefreshModels} />;
 }

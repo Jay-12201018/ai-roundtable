@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, CircleAlert, FlaskConical } from 'lucide-react';
+import { Check, CircleAlert, FlaskConical, RefreshCw } from 'lucide-react';
 import type { AgentConfiguration, CreateAgentInput, ProviderReadiness, ProviderSummary } from '../../../shared/contracts/configuration';
 import { createAgentInputSchema } from '../../../shared/schemas/configuration';
 import { catalogServiceAt, modelNote, serviceCatalog } from '../../../shared/serviceCatalog';
@@ -8,7 +8,19 @@ import { delistedText, modelBlockText, multimodalText } from '../settings/model'
 import { defaultModelFor, roleTemplates, roomErrorText } from './templates';
 
 const SEPARATOR = '\u0000';
-type Option = { value: string; providerId: string; group: string; modelId: string; label: string; multimodal: boolean; usable?: boolean; reason: string; mock: boolean };
+type Option = {
+  value: string;
+  providerId: string;
+  group: string;
+  modelId: string;
+  label: string;
+  multimodal: boolean;
+  usable?: boolean;
+  reason: string;
+  mock: boolean;
+  source?: 'catalog' | 'discovered';
+};
+
 /** Every configured model of every usable service, labelled with why it cannot take part when it cannot. */
 export function modelOptions(providers: readonly ProviderSummary[], readiness: readonly ProviderReadiness[] | undefined): Option[] {
   return providers.filter(provider => provider.enabled && provider.configurationValid && provider.kind !== null).flatMap(provider => {
@@ -20,8 +32,18 @@ export function modelOptions(providers: readonly ProviderSummary[], readiness: r
       const name = provider.customModels.find(model => model.id === modelId)?.name ?? modelId;
       const listed = catalogServiceAt(serviceCatalog, row?.baseUrl)?.models.find(model => model.id === modelId);
       const note = listed && modelNote(listed);
-      return [{ value: `${provider.id}${SEPARATOR}${modelId}`, providerId: provider.id, group: provider.name, modelId, multimodal: Boolean(listed?.multimodal), mock: provider.kind === 'mock',
-        label: provider.kind === 'mock' ? '演示（不联网）' : `${name === modelId ? modelId : `${name}（${modelId}）`}${note ? ` · ${note}` : ''}`, usable: state?.usable, reason: state?.delisted ? delistedText : modelBlockText(state) }];
+      return [{
+        value: `${provider.id}${SEPARATOR}${modelId}`,
+        providerId: provider.id,
+        group: provider.name,
+        modelId,
+        multimodal: Boolean(listed?.multimodal),
+        mock: provider.kind === 'mock',
+        source: state?.source ?? (provider.kind === 'mock' ? undefined : listed ? 'catalog' : undefined),
+        label: provider.kind === 'mock' ? '演示（不联网）' : `${name === modelId ? modelId : `${name}（${modelId}）`}${note ? ` · ${note}` : ''}`,
+        usable: state?.usable,
+        reason: state?.delisted ? delistedText : modelBlockText(state),
+      }];
     });
   });
 }
@@ -34,14 +56,38 @@ export function modelChoice(value: string): { providerId: string | null; modelId
   return { providerId: providerId ?? null, modelId: modelId ?? null };
 }
 
-/** The choices of a model select, under each service's name. A choice no longer on offer stays visible and says so; nothing replaces it. */
+/** The choices of a model select, grouped by source when discovered models exist, else under each service's name. */
 export function ModelOptions({ options, value, emptyLabel = '暂不选择' }: { options: readonly Option[]; value: string; emptyLabel?: string }) {
+  const hasDiscovered = options.some(option => option.source === 'discovered');
+  const realProviders = new Set(options.filter(option => !option.mock).map(option => option.providerId)).size;
+  const formatOption = (option: Option, prefixProvider = false) =>
+    `${prefixProvider ? `${option.group} · ` : ''}${option.label}${option.reason ? ` — ${option.reason}` : ''}`;
+
+  if (hasDiscovered) {
+    const catalogGroup = options.filter(option => !option.mock && option.source !== 'discovered');
+    const discoveredGroup = options.filter(option => !option.mock && option.source === 'discovered');
+    const mockGroup = options.filter(option => option.mock);
+    return <>
+      <option value="">{emptyLabel}</option>
+      {value !== '' && !options.some(option => option.value === value) && <option value={value}>原来的选择已不可用，请换一个模型</option>}
+      {catalogGroup.length > 0 && <optgroup label="内置推荐">
+        {catalogGroup.map(option => <option key={option.value} value={option.value}>{formatOption(option, realProviders > 1)}</option>)}
+      </optgroup>}
+      {discoveredGroup.length > 0 && <optgroup label="账号新发现">
+        {discoveredGroup.map(option => <option key={option.value} value={option.value}>{formatOption(option, realProviders > 1)}</option>)}
+      </optgroup>}
+      {mockGroup.length > 0 && <optgroup label={mockGroup[0]!.group}>
+        {mockGroup.map(option => <option key={option.value} value={option.value}>{formatOption(option, false)}</option>)}
+      </optgroup>}
+    </>;
+  }
+
   return <>
     <option value="">{emptyLabel}</option>
     {value !== '' && !options.some(option => option.value === value) && <option value={value}>原来的选择已不可用，请换一个模型</option>}
     {[...new Set(options.map(option => option.providerId))].map(providerId => {
       const group = options.filter(option => option.providerId === providerId);
-      return <optgroup key={providerId} label={group[0]!.group}>{group.map(option => <option key={option.value} value={option.value}>{option.label}{option.reason ? ` — ${option.reason}` : ''}</option>)}</optgroup>;
+      return <optgroup key={providerId} label={group[0]!.group}>{group.map(option => <option key={option.value} value={option.value}>{formatOption(option, false)}</option>)}</optgroup>;
     })}
   </>;
 }
@@ -49,10 +95,11 @@ export function ModelOptions({ options, value, emptyLabel = '暂不选择' }: { 
 export type MemberDialogProps = {
   agent?: AgentConfiguration; roomId: string; order: number; providers: readonly ProviderSummary[]; readiness: readonly ProviderReadiness[] | undefined;
   onSave: (input: CreateAgentInput) => Promise<void>; onClose: () => void; onOpenSettings: () => void;
+  onRefreshModels?: (providerId: string) => Promise<void>;
 };
 
 /** 添加 / 编辑成员: a role template fills name, role and 设定 (D5-A); the difference between name and role is written out. */
-export function MemberDialog({ agent, roomId, order, providers, readiness, onSave, onClose, onOpenSettings }: MemberDialogProps) {
+export function MemberDialog({ agent, roomId, order, providers, readiness, onSave, onClose, onOpenSettings, onRefreshModels }: MemberDialogProps) {
   const fallback = agent ? undefined : defaultModelFor(providers, readiness);
   const [template, setTemplate] = useState(agent ? '' : roleTemplates[0].id);
   const [name, setName] = useState(agent?.displayName ?? roleTemplates[0].name);
@@ -60,9 +107,43 @@ export function MemberDialog({ agent, roomId, order, providers, readiness, onSav
   const [prompt, setPrompt] = useState(agent?.systemPrompt ?? roleTemplates[0].prompt);
   const [model, setModel] = useState(agent?.providerId && agent.modelId ? modelValue(agent) : fallback ? modelValue(fallback) : '');
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false); const [refreshNote, setRefreshNote] = useState('');
   const options = modelOptions(providers, readiness);
   const selected = options.find(option => option.value === model);
   const stale = model !== '' && !selected;
+
+  const hasSavedKey = (provider: ProviderSummary) => {
+    const row = readiness?.find(item => item.providerId === provider.id);
+    return row ? (row.keyState === 'configured' || row.keyState === 'session') : provider.hasStoredKey;
+  };
+  const selectedChoiceProviderId = modelChoice(model).providerId;
+  const activeProvider = (selectedChoiceProviderId
+    ? providers.find(item => item.id === selectedChoiceProviderId)
+    : undefined)
+    ?? providers.find(item => item.enabled && item.configurationValid && item.kind !== null && item.kind !== 'mock' && hasSavedKey(item));
+  const canRefreshTarget = Boolean(
+    onRefreshModels
+    && activeProvider
+    && activeProvider.enabled
+    && activeProvider.configurationValid
+    && activeProvider.kind !== null
+    && activeProvider.kind !== 'mock'
+    && hasSavedKey(activeProvider),
+  );
+
+  async function handleRefreshModels() {
+    if (!onRefreshModels || !activeProvider || !canRefreshTarget || refreshing) return;
+    setRefreshing(true);
+    setRefreshNote('');
+    try {
+      await onRefreshModels(activeProvider.id);
+      setRefreshNote(`已同步「${activeProvider.name}」最新模型列表`);
+    } catch {
+      setRefreshNote('未能刷新模型列表，请稍后重试');
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   function choose(id: string) {
     const next = roleTemplates.find(item => item.id === id)!;
@@ -87,9 +168,25 @@ export function MemberDialog({ agent, roomId, order, providers, readiness, onSav
         <Field label="角色" help="决定 TA 做什么。起草、审查、总结在严格流程里会自动带上内置的发言要求；其他角色按下面的设定发言。">{props => <input {...props} className="input" value={role} disabled={busy} onChange={event => setRole(event.target.value)} aria-invalid={!role.trim() || undefined} />}</Field>
       </div>
       <Field label="设定" optional help="写给这位成员的长期要求，每次发言都会带上。">{props => <textarea {...props} className="textarea" rows={3} value={prompt} disabled={busy} onChange={event => setPrompt(event.target.value)} />}</Field>
-      <Field label="模型">{props => <select {...props} className="select input" value={model} disabled={busy} onChange={event => { setModel(event.target.value); setError(''); }}>
-        <ModelOptions options={options} value={model} />
-      </select>}</Field>
+      <Field label="模型">{props => <div className="member-model-row">
+        <select {...props} className="select input" value={model} disabled={busy} onChange={event => { setModel(event.target.value); setError(''); setRefreshNote(''); }}>
+          <ModelOptions options={options} value={model} />
+        </select>
+        {onRefreshModels && activeProvider && activeProvider.kind !== 'mock' && (
+          <Button
+            size="sm"
+            variant="quiet"
+            className="member-refresh-btn"
+            icon={RefreshCw}
+            disabled={busy || refreshing || !canRefreshTarget}
+            title={canRefreshTarget ? `刷新「${activeProvider.name}」的最新模型列表` : '请先启用该服务并填写 Key'}
+            onClick={() => void handleRefreshModels()}
+          >
+            {refreshing ? '刷新中…' : '刷新模型'}
+          </Button>
+        )}
+      </div>}</Field>
+      {refreshNote && <p className="small muted model-state" role="status">{refreshNote}</p>}
       <p className="model-state" role="status">{selected?.mock ? <span className="status-text muted"><FlaskConical aria-hidden />演示成员不联网，回复是预先写好的示例，不代表真实模型的水平。</span>
         : selected?.usable && selected.reason ? <span className="status-text warn-text"><CircleAlert aria-hidden />{selected.reason}。还可以继续用，由你决定。</span>
         : selected?.usable ? <span className="status-text ok-text"><Check aria-hidden />可以使用：Key 已保存。{selected.multimodal ? multimodalText : ''}</span>
