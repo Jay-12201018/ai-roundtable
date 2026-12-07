@@ -1,6 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { ChartColumn, Folder, MessageSquare, Monitor, Moon, PanelLeft, PanelRight, Plus, Search, Settings2, Sun, X } from 'lucide-react';
+import {
+  ChartColumn, Copy, FileCode2, FileText, Folder, MessageSquare, MessageSquareText,
+  Monitor, Moon, PanelLeft, PanelRight, Plus, Search, Settings2, Sun, X,
+} from 'lucide-react';
 import type { RoomConfiguration, RunSummary, StandaloneDiscussion } from '../../../shared/contracts/configuration';
+import { artifactKindLabels } from '../../../shared/schemas/artifact';
+import { SEARCH_MARK_CLOSE, SEARCH_MARK_OPEN, type SearchHit, type SearchQueryResult } from '../../../shared/schemas/search';
 import type { RunSnapshot } from '../../../shared/types/run';
 import { cx, trapTab } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
@@ -33,15 +38,20 @@ export type CommandPaletteProps = {
   onOpenUsage: () => void;
   onToggleSidebar: () => void;
   onTogglePanel?: () => void;
+  onCopyMarkdown?: () => void;
+  onSearch?: (query: string) => Promise<SearchQueryResult>;
+  onSelectSearchHit?: (hit: SearchHit) => void;
 };
 
-type PaletteGroup = 'discussion' | 'project' | 'action';
+type PaletteGroup = 'discussion' | 'project' | 'action' | 'message_hit' | 'artifact_hit';
 
 type PaletteItem = {
   id: string;
   group: PaletteGroup;
   title: string;
-  subtitle?: string;
+  badge?: string;
+  subtitle?: ReactNode;
+  snippet?: boolean;
   meta?: string;
   activeTag?: string;
   shortcut?: string;
@@ -57,7 +67,40 @@ const groupLabels: Record<PaletteGroup, string> = {
   discussion: '讨论',
   project: '项目',
   action: '快捷命令',
+  message_hit: '消息内容',
+  artifact_hit: '产物内容',
 };
+
+/** Safe React highlight renderer for SEARCH_MARK_OPEN/CLOSE delimited snippets; never uses innerHTML. */
+export function HighlightedSnippet({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  let markKey = 0;
+  while (cursor < text.length) {
+    const open = text.indexOf(SEARCH_MARK_OPEN, cursor);
+    if (open < 0) {
+      const tail = text.slice(cursor).replaceAll(SEARCH_MARK_CLOSE, '');
+      if (tail) parts.push(tail);
+      break;
+    }
+    if (open > cursor) {
+      const before = text.slice(cursor, open).replaceAll(SEARCH_MARK_CLOSE, '');
+      if (before) parts.push(before);
+    }
+    const close = text.indexOf(SEARCH_MARK_CLOSE, open + 1);
+    if (close < 0) {
+      const tail = text.slice(open + 1).replaceAll(SEARCH_MARK_CLOSE, '');
+      if (tail) parts.push(tail);
+      break;
+    }
+    const matched = text.slice(open + 1, close);
+    if (matched) {
+      parts.push(<mark key={markKey++} className="cp-mark">{matched}</mark>);
+    }
+    cursor = close + 1;
+  }
+  return <>{parts}</>;
+}
 
 /**
  * Scores a candidate item against the search query.
@@ -83,9 +126,13 @@ export function CommandPalette({
   open, onClose, recent, projectRuns, currentProject, currentSnapshot, rooms, counts,
   theme, sidebarCollapsed, panelAvailable, panelOpen,
   onSelectRun, onOpenRoom, onNewDiscussion, onNewRoom, onSetTheme, onOpenSettings, onOpenUsage, onToggleSidebar, onTogglePanel,
+  onCopyMarkdown, onSearch, onSelectSearchHit,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [remoteHits, setRemoteHits] = useState<SearchHit[]>([]);
+  const [remoteState, setRemoteState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const searchSeqRef = useRef(0);
   const composingRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -94,12 +141,49 @@ export function CommandPalette({
   const listId = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      searchSeqRef.current += 1;
+      setRemoteHits([]);
+      setRemoteState('idle');
+      return;
+    }
     previousFocusRef.current = document.activeElement;
     setQuery('');
     setActiveIndex(0);
+    setRemoteHits([]);
+    setRemoteState('idle');
     inputRef.current?.focus();
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !onSearch) return;
+    const trimmed = query.trim();
+    const requestId = ++searchSeqRef.current;
+    if (!trimmed) {
+      setRemoteHits([]);
+      setRemoteState('idle');
+      return;
+    }
+    setRemoteState('loading');
+    const timer = setTimeout(() => {
+      void Promise.resolve(onSearch(trimmed)).then(
+        result => {
+          if (searchSeqRef.current !== requestId) return;
+          setRemoteHits(Array.isArray(result?.hits) ? result.hits : []);
+          setRemoteState('ready');
+        },
+        () => {
+          if (searchSeqRef.current !== requestId) return;
+          setRemoteHits([]);
+          setRemoteState('error');
+        },
+      );
+    }, 120);
+    return () => {
+      searchSeqRef.current += 1;
+      clearTimeout(timer);
+    };
+  }, [open, query, onSearch]);
 
   const restoreFocus = () => {
     const target = previousFocusRef.current;
@@ -209,6 +293,16 @@ export function CommandPalette({
         secondaryFields: ['创建项目', 'new project', 'room', 'xinjian'],
         run: onNewRoom,
       },
+      ...(onCopyMarkdown ? [{
+        id: 'action:copy-markdown',
+        group: 'action' as const,
+        title: '复制当前讨论 Markdown',
+        icon: <Copy aria-hidden size={16} />,
+        primaryField: '复制当前讨论 Markdown',
+        secondaryFields: ['导出讨论', '导出 markdown', 'export markdown', 'md', 'fuzhi', 'daochu'],
+        restoreFocusOnRun: true,
+        run: onCopyMarkdown,
+      }] : []),
       {
         id: 'action:theme-light',
         group: 'action',
@@ -288,9 +382,14 @@ export function CommandPalette({
     }
 
     return [...items, ...actions];
-  }, [recent, projectRuns, currentProject, currentSnapshot, rooms, counts, theme, sidebarCollapsed, panelAvailable, panelOpen, onSelectRun, onOpenRoom, onNewDiscussion, onNewRoom, onSetTheme, onOpenSettings, onOpenUsage, onToggleSidebar, onTogglePanel]);
+  }, [
+    recent, projectRuns, currentProject, currentSnapshot, rooms, counts, theme,
+    sidebarCollapsed, panelAvailable, panelOpen,
+    onSelectRun, onOpenRoom, onNewDiscussion, onNewRoom, onCopyMarkdown,
+    onSetTheme, onOpenSettings, onOpenUsage, onToggleSidebar, onTogglePanel,
+  ]);
 
-  const filtered = useMemo(() => {
+  const localFiltered = useMemo(() => {
     const trimmed = query.trim();
     if (!trimmed) {
       const discussions = allItems.filter(item => item.group === 'discussion').slice(0, 8);
@@ -305,7 +404,60 @@ export function CommandPalette({
     return scored.map(entry => entry.item);
   }, [allItems, query]);
 
-  const clampedIndex = filtered.length ? Math.min(activeIndex, filtered.length - 1) : -1;
+  const remoteItems = useMemo(() => {
+    if (!query.trim()) return { messages: [] as PaletteItem[], artifacts: [] as PaletteItem[] };
+    const messages: PaletteItem[] = [];
+    const artifacts: PaletteItem[] = [];
+    for (const hit of remoteHits) {
+      if (hit.kind === 'message') {
+        const speakerLabel = hit.senderName?.trim() || '成员';
+        const numLabel = hit.messageNumber ? ` · #${hit.messageNumber}` : '';
+        messages.push({
+          id: `hit:msg:${hit.messageId ?? `${hit.runId}-${hit.messageNumber ?? messages.length}`}`,
+          group: 'message_hit',
+          title: hit.runTitle,
+          badge: `${speakerLabel}${numLabel}`,
+          subtitle: <HighlightedSnippet text={hit.snippet} />,
+          snippet: true,
+          meta: hit.roomKind === 'project' ? hit.roomName : '独立讨论',
+          icon: <MessageSquareText aria-hidden size={16} />,
+          primaryField: hit.runTitle,
+          secondaryFields: [hit.snippet],
+          run: () => {
+            if (onSelectSearchHit) onSelectSearchHit(hit);
+            else onSelectRun(hit.runId);
+          },
+        });
+      } else {
+        const title = hit.artifactTitle?.trim() || '未命名产物';
+        const kindLabel = hit.artifactKind ? artifactKindLabels[hit.artifactKind] : '产物';
+        artifacts.push({
+          id: `hit:art:${hit.versionId ?? hit.artifactId ?? `${hit.runId}-${artifacts.length}`}`,
+          group: 'artifact_hit',
+          title,
+          badge: kindLabel,
+          subtitle: <HighlightedSnippet text={hit.snippet} />,
+          snippet: true,
+          meta: hit.roomKind === 'project' ? `${hit.roomName} · ${hit.runTitle}` : hit.runTitle,
+          icon: hit.artifactKind === 'code' ? <FileCode2 aria-hidden size={16} /> : <FileText aria-hidden size={16} />,
+          primaryField: title,
+          secondaryFields: [hit.snippet],
+          run: () => {
+            if (onSelectSearchHit) onSelectSearchHit(hit);
+            else onSelectRun(hit.runId);
+          },
+        });
+      }
+    }
+    return { messages, artifacts };
+  }, [query, remoteHits, onSelectSearchHit, onSelectRun]);
+
+  const selectable = useMemo(
+    () => (query.trim() ? [...localFiltered, ...remoteItems.messages, ...remoteItems.artifacts] : localFiltered),
+    [query, localFiltered, remoteItems],
+  );
+
+  const clampedIndex = selectable.length ? Math.min(activeIndex, selectable.length - 1) : -1;
 
   useEffect(() => {
     setActiveIndex(0);
@@ -319,22 +471,44 @@ export function CommandPalette({
 
   if (!open) return null;
 
-  const grouped: Array<{ group: PaletteGroup; items: Array<{ item: PaletteItem; index: number }> }> = [];
-  if (!query.trim()) {
+  const trimmedQuery = query.trim();
+  const grouped: Array<{ key: string; label?: string; items: Array<{ item: PaletteItem; index: number }> }> = [];
+  if (!trimmedQuery) {
     for (const group of ['discussion', 'project', 'action'] as const) {
-      const entries = filtered
+      const entries = selectable
         .map((item, index) => ({ item, index }))
         .filter(entry => entry.item.group === group);
-      if (entries.length) grouped.push({ group, items: entries });
+      if (entries.length) grouped.push({ key: group, label: groupLabels[group], items: entries });
     }
-  } else if (filtered.length) {
-    grouped.push({
-      group: 'discussion',
-      items: filtered.map((item, index) => ({ item, index })),
-    });
+  } else {
+    let offset = 0;
+    const hasRemote = remoteItems.messages.length > 0 || remoteItems.artifacts.length > 0;
+    if (localFiltered.length > 0) {
+      grouped.push({
+        key: 'local',
+        label: hasRemote ? '讨论与命令' : undefined,
+        items: localFiltered.map((item, idx) => ({ item, index: offset + idx })),
+      });
+      offset += localFiltered.length;
+    }
+    if (remoteItems.messages.length > 0) {
+      grouped.push({
+        key: 'message_hit',
+        label: groupLabels.message_hit,
+        items: remoteItems.messages.map((item, idx) => ({ item, index: offset + idx })),
+      });
+      offset += remoteItems.messages.length;
+    }
+    if (remoteItems.artifacts.length > 0) {
+      grouped.push({
+        key: 'artifact_hit',
+        label: groupLabels.artifact_hit,
+        items: remoteItems.artifacts.map((item, idx) => ({ item, index: offset + idx })),
+      });
+    }
   }
 
-  const activeItem = clampedIndex >= 0 ? filtered[clampedIndex] : undefined;
+  const activeItem = clampedIndex >= 0 ? selectable[clampedIndex] : undefined;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const composing = composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229;
@@ -346,15 +520,15 @@ export function CommandPalette({
       return;
     }
     if (event.key === 'ArrowDown') {
-      if (!filtered.length) return;
+      if (!selectable.length) return;
       event.preventDefault();
-      setActiveIndex(prev => (prev + 1) % filtered.length);
+      setActiveIndex(prev => (prev + 1) % selectable.length);
       return;
     }
     if (event.key === 'ArrowUp') {
-      if (!filtered.length) return;
+      if (!selectable.length) return;
       event.preventDefault();
-      setActiveIndex(prev => (prev - 1 + filtered.length) % filtered.length);
+      setActiveIndex(prev => (prev - 1 + selectable.length) % selectable.length);
       return;
     }
     if (event.key === 'Enter') {
@@ -379,7 +553,7 @@ export function CommandPalette({
           aria-activedescendant={activeItem ? `${listId}-${activeItem.id}` : undefined}
           aria-label="搜索讨论、项目或命令"
           className="palette-input"
-          placeholder="搜索讨论、项目或命令…"
+          placeholder="搜索讨论、消息内容、产物或命令…"
           value={query}
           onChange={event => setQuery(event.target.value)}
           onCompositionStart={() => { composingRef.current = true; }}
@@ -395,12 +569,16 @@ export function CommandPalette({
       </div>
 
       <div ref={listRef} id={listId} className="palette-list" role="listbox" aria-label="检索结果与命令">
-        {filtered.length === 0 ? (
-          <div className="palette-empty" role="status">没有找到与「{query.trim()}」匹配的讨论、项目或命令</div>
+        {selectable.length === 0 ? (
+          <div className="palette-empty" role="status">
+            {trimmedQuery && remoteState === 'loading'
+              ? '正在搜索讨论、消息与产物…'
+              : `没有找到与「${trimmedQuery}」匹配的讨论、项目、消息或产物`}
+          </div>
         ) : (
           grouped.map(section => (
-            <div key={query.trim() ? 'results' : section.group} className="palette-section">
-              {!query.trim() && <div className="palette-group">{groupLabels[section.group]}</div>}
+            <div key={section.key} className="palette-section">
+              {section.label && <div className="palette-group">{section.label}</div>}
               {section.items.map(({ item, index }) => {
                 const selected = index === clampedIndex;
                 return (
@@ -411,7 +589,7 @@ export function CommandPalette({
                     type="button"
                     role="option"
                     aria-selected={selected}
-                    className={cx('palette-item', selected && 'is-active')}
+                    className={cx('palette-item', item.snippet && 'has-snippet', selected && 'is-active')}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => executeItem(item)}
                   >
@@ -419,12 +597,19 @@ export function CommandPalette({
                       {item.statusDot ? <span className={cx('run-dot', item.statusDot === 'live' && 'is-live', item.statusDot === 'warn' && 'is-warn')} /> : item.icon}
                     </span>
                     <span className="palette-item-main">
-                      <span className="palette-item-title">{item.title}</span>
-                      {item.subtitle && <span className="palette-item-sub">{item.subtitle}</span>}
+                      <span className="palette-item-title-row">
+                        <span className="palette-item-title">{item.title}</span>
+                        {item.badge && <span className="palette-hit-tag">{item.badge}</span>}
+                      </span>
+                      {item.subtitle && (
+                        <span className={cx('palette-item-sub', item.snippet && 'is-snippet')}>
+                          {item.subtitle}
+                        </span>
+                      )}
                     </span>
                     <span className="palette-item-meta">
                       {item.activeTag && <span className="tag is-accent">{item.activeTag}</span>}
-                      {item.meta && <span>{item.meta}</span>}
+                      {item.meta && <span className="palette-meta-text">{item.meta}</span>}
                       {item.shortcut && <kbd className="kbd" aria-hidden>{item.shortcut}</kbd>}
                     </span>
                   </button>
@@ -436,8 +621,8 @@ export function CommandPalette({
       </div>
 
       <div className="palette-foot" aria-hidden>
-        <span>↑↓ 选择 · Enter 打开或执行 · Esc 关闭</span>
-        <span>共 {filtered.length} 项</span>
+        <span>{remoteState === 'loading' ? '↑↓ 选择 · Enter 打开或执行 · 正在全文检索…' : '↑↓ 选择 · Enter 打开或执行 · Esc 关闭'}</span>
+        <span>共 {selectable.length} 项</span>
       </div>
     </div>
   </>;

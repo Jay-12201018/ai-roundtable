@@ -84,17 +84,19 @@ export function Timeline({ viewKey, items, contentVersion, header, footer, label
     return () => { document.removeEventListener('selectionchange', onSelection); observer?.disconnect(); };
   }, [stick]);
 
-  // R14: going back to a cited message stops following and keeps that place as the reading position.
-  const [revealed, setRevealed] = useState<string>();
+  // R14 / D183: going back to a cited or searched message stops following and keeps that place as the reading position.
+  const [revealed, setRevealed] = useState<{ viewKey: string; key: string }>();
   useLayoutEffect(() => {
     const element = scroller.current; if (!element || !reveal) return;
     const index = items.findIndex(item => item.key === reveal.key); if (index < 0) return;
     let y = list.current?.offsetTop ?? 0;
     for (let at = 0; at < index; at++) y += heights.current.get(items[at].key) ?? (virtual ? ESTIMATE : 0);
-    const node = !virtual ? list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(reveal.key)}"]`) : undefined;
+    const node = !virtual && list.current
+      ? [...list.current.children].find((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.key === reveal.key)
+      : undefined;
     element.scrollTop = Math.max(0, (node ? node.offsetTop : y) - 16);
     atBottom.current = false; setFresh(false); setScrollTop(element.scrollTop); positions.set(viewKey, element.scrollTop);
-    setRevealed(reveal.key);
+    setRevealed({ viewKey, key: reveal.key });
     const timer = setTimeout(() => setRevealed(undefined), 2400);
     return () => clearTimeout(timer);
   }, [reveal?.nonce]);
@@ -136,9 +138,12 @@ export function Timeline({ viewKey, items, contentVersion, header, footer, label
           {header}
           <div ref={list} className="thread-list" data-virtual={virtual || undefined} data-rendered={end - start}>
             {virtual && <div aria-hidden style={{ height: before }} />}
-            {items.slice(start, end).map(item => virtual
-              ? <Measured key={item.key} id={item.key} onHeight={measure} revealed={revealed === item.key}>{item.render()}</Measured>
-              : <div key={item.key} className={revealed === item.key ? 'thread-item is-revealed' : 'thread-item'} data-key={item.key}>{item.render()}</div>)}
+            {items.slice(start, end).map(item => {
+              const isRevealed = revealed?.viewKey === viewKey && revealed.key === item.key;
+              return virtual
+                ? <Measured key={item.key} id={item.key} onHeight={measure} revealed={isRevealed}>{item.render()}</Measured>
+                : <div key={item.key} className={isRevealed ? 'thread-item is-revealed' : 'thread-item'} data-key={item.key}>{item.render()}</div>;
+            })}
             {virtual && <div aria-hidden style={{ height: after }} />}
           </div>
           {footer}

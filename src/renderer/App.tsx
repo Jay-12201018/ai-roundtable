@@ -25,7 +25,28 @@ import type { ArtifactKind, ProjectArtifact } from '../shared/schemas/artifact';
 import { Sidebar, useRoomDirectory } from './features/shell/Sidebar';
 import { Topbar } from './features/shell/Topbar';
 import { CommandPalette } from './features/shell/CommandPalette';
-import { Avatar, Button, Drawer, Pill } from './components/ui';
+import { ExportDiscussionMenu } from './features/shell/ExportDiscussionMenu';
+import { Avatar, Button, Drawer, Pill, copyText } from './components/ui';
+import type { SearchHit } from '../shared/schemas/search';
+
+function resolveTimelineRevealKey(
+  snapshot: RunSnapshot,
+  target: { slotId?: string; messageId?: string; messageNumber?: number },
+): string | undefined {
+  const slots = timelineSlots(snapshot);
+  if (slots) {
+    if (target.slotId && slots.some(slot => slot.slotId === target.slotId)) return target.slotId;
+    if (target.messageId) {
+      const version = snapshot.versions?.find(item => item.messageId === target.messageId);
+      if (version && slots.some(slot => slot.slotId === version.slotId)) return version.slotId;
+    }
+    if (target.messageNumber !== undefined) return slots.find(slot => slot.number === target.messageNumber)?.slotId;
+    return undefined;
+  }
+  if (target.messageId && snapshot.messages.some(item => item.id === target.messageId)) return target.messageId;
+  if (target.messageNumber !== undefined) return snapshot.messages[target.messageNumber - 1]?.id;
+  return undefined;
+}
 import { useLayout, useTheme } from './theme/useTheme';
 import { statusLabels, runStatusLabel } from './locales/zhCN';
 import { DEFAULT_OUTPUT_TOKEN_LIMIT } from '../shared/schemas/run';
@@ -302,9 +323,14 @@ export function App() {
   };
 
   const goDiscussion = useCallback(() => { setPage('discussion'); setNavOpen(false); }, []);
-  const selectRun = useCallback((id: string) => { setPage('discussion'); setNavOpen(false); void session.selectRun(id); }, [session]);
   const openSettings = useCallback((section: SettingsSection = 'services') => { setSettingsSection(section); setPage('settings'); setNavOpen(false); }, []);
-  const openRoom = (id: string) => { if (id !== roomId || snapshot) session.selectRoom(id); setPage('rooms'); setNavOpen(false); };
+  const openRoom = (id: string) => {
+    setPendingArtifactJump(undefined);
+    setPendingMessageJump(undefined);
+    if (id !== roomId || snapshot) session.selectRoom(id);
+    setPage('rooms');
+    setNavOpen(false);
+  };
   /** D167: a 独立讨论 on its own copy of the 常用阵容 (or of the people in `fromRoomId`). Members with no model get the default one. */
   /**
    * `opening` is the app's own move when nothing is open. The host may go somewhere else while it is being made (a project, 设置,
@@ -325,6 +351,7 @@ export function App() {
       const made = await api.rooms.createStandalone({ ...(fromRoomId ? { fromRoomId } : {}), ...(fallback ? { fallbackModel: fallback } : {}) });
       const state = session.store.getState();
       if (opening && (state.roomId || state.runId || pageRef.current !== 'discussion')) return undefined;
+      if (!opening) { setPendingArtifactJump(undefined); setPendingMessageJump(undefined); }
       setMadeRoom(made); session.selectRoom(made.id); setPage('discussion');
       void directory.reload();
       return made;
@@ -337,6 +364,8 @@ export function App() {
   };
   const archiveDiscussion = (id: string, archived: boolean) => { void Promise.resolve().then(() => api.rooms.archiveRoom({ id, archived })).catch(() => {}).then(() => directory.reload()); };
   const newDiscussion = (id = roomId, knownObjective?: string) => {
+    setPendingArtifactJump(undefined);
+    setPendingMessageJump(undefined);
     if (id && (id !== roomId || snapshot)) session.selectRoom(id);
     // A room's default goal pre-fills an empty box; the host can change it before starting.
     const objective = (knownObjective ?? [...(directory.rooms ?? []), ...directory.archived].find(room => room.id === id)?.objective)?.trim();
@@ -372,7 +401,17 @@ export function App() {
   const [readerTarget, setReaderTarget] = useState<{ artifactId: string; versionId?: string }>();
   const [readerExpanded, setReaderExpanded] = useState(false);
   const [projectReaderTarget, setProjectReaderTarget] = useState<ProjectArtifact>();
+  const [pendingArtifactJump, setPendingArtifactJump] = useState<{ runId: string; artifactId: string; versionId?: string }>();
+  const [pendingMessageJump, setPendingMessageJump] = useState<{ runId: string; slotId?: string; messageId?: string; messageNumber?: number }>();
   const [reveal, setReveal] = useState<{ key: string; nonce: number }>();
+  const revealNonceRef = useRef(0);
+  const selectRun = useCallback((id: string) => {
+    setPendingArtifactJump(undefined);
+    setPendingMessageJump(undefined);
+    setPage('discussion');
+    setNavOpen(false);
+    void session.selectRun(id);
+  }, [session]);
   useEffect(() => { setGenerateTarget(undefined); setReaderTarget(undefined); setReaderExpanded(false); setReveal(undefined); }, [snapshot?.runId]);
   useEffect(() => { if (!readerTarget) setReaderExpanded(false); }, [readerTarget]);
   useEffect(() => {
@@ -383,6 +422,30 @@ export function App() {
       setProjectReaderTarget(undefined);
     }
   }, [projectReaderTarget, snapshot?.runId]);
+  useEffect(() => {
+    if (pendingArtifactJump && snapshot?.runId === pendingArtifactJump.runId) {
+      setPage('discussion');
+      setNavOpen(false);
+      setPanelDrawer(false);
+      setReaderExpanded(false);
+      setReaderTarget({
+        artifactId: pendingArtifactJump.artifactId,
+        ...(pendingArtifactJump.versionId ? { versionId: pendingArtifactJump.versionId } : {}),
+      });
+      setPendingArtifactJump(undefined);
+    }
+  }, [pendingArtifactJump, snapshot?.runId]);
+  useEffect(() => {
+    if (!pendingMessageJump || !snapshot || snapshot.runId !== pendingMessageJump.runId) return;
+    const targetKey = resolveTimelineRevealKey(snapshot, pendingMessageJump);
+    setPendingMessageJump(undefined);
+    if (targetKey) {
+      setPage('discussion');
+      setNavOpen(false);
+      setPanelDrawer(false);
+      setReveal({ key: targetKey, nonce: ++revealNonceRef.current });
+    }
+  }, [pendingMessageJump, snapshot]);
   const generateNow = useCallback(async (kind: ArtifactKind, artifactId?: string) => {
     setPanelDrawer(false);
     try {
@@ -404,8 +467,42 @@ export function App() {
     // Keep the split artifact pane open on wide/medium viewports so the host can read source & artifact side by side.
     if (!canSplitArtifact) closeReader();
     setPanelDrawer(false);
-    setReveal({ key: slotId, nonce: Date.now() });
+    setReveal({ key: slotId, nonce: ++revealNonceRef.current });
   }, [snapshot, canSplitArtifact, closeReader]);
+  const selectSearchHit = useCallback((hit: SearchHit) => {
+    setPage('discussion');
+    setNavOpen(false);
+    setPanelDrawer(false);
+    if (hit.kind === 'artifact' && hit.artifactId) {
+      setPendingMessageJump(undefined);
+      if (snapshot?.runId === hit.runId) {
+        setReaderExpanded(false);
+        setReaderTarget({ artifactId: hit.artifactId, ...(hit.versionId ? { versionId: hit.versionId } : {}) });
+        return;
+      }
+      setPendingArtifactJump({
+        runId: hit.runId,
+        artifactId: hit.artifactId,
+        ...(hit.versionId ? { versionId: hit.versionId } : {}),
+      });
+      void session.selectRun(hit.runId);
+      return;
+    }
+    setPendingArtifactJump(undefined);
+    if (snapshot?.runId === hit.runId) {
+      if (!canSplitArtifact) closeReader();
+      const targetKey = resolveTimelineRevealKey(snapshot, hit);
+      if (targetKey) setReveal({ key: targetKey, nonce: ++revealNonceRef.current });
+      return;
+    }
+    setPendingMessageJump({
+      runId: hit.runId,
+      ...(hit.slotId ? { slotId: hit.slotId } : {}),
+      ...(hit.messageId ? { messageId: hit.messageId } : {}),
+      ...(hit.messageNumber !== undefined ? { messageNumber: hit.messageNumber } : {}),
+    });
+    void session.selectRun(hit.runId);
+  }, [snapshot, canSplitArtifact, closeReader, session]);
 
   const retryChatTurn = useCallback((turnId: string) => void session.retryChatTurn(turnId), [session]);
   const runStatus = snapshot?.status;
@@ -545,6 +642,39 @@ export function App() {
   const firstUse = providerLoadState === 'ready' && providers.length === 0 && directory.rooms?.length === 0 && directory.archived.length === 0
     && directory.recent?.length === 0 && directory.archivedRecent.length === 0 && !snapshot && !runId && !standalone && page === 'discussion';
   const canRenameCurrentRun = page === 'discussion' && Boolean(snapshot) && !room?.archivedAt && Boolean(api.run.rename);
+  const canExportCurrentRun = page === 'discussion' && Boolean(snapshot) && Boolean(api.run.exportMarkdown);
+  const [exportNotice, setExportNotice] = useState<string>();
+  const exportNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { clearTimeout(exportNoticeTimerRef.current); }, []);
+  useEffect(() => { setExportNotice(undefined); clearTimeout(exportNoticeTimerRef.current); }, [snapshot?.runId]);
+  const hasExportReasoning = useMemo(() => {
+    if (!snapshot) return false;
+    const activeIds = snapshot.versions?.length
+      ? new Set(snapshot.versions.filter(version => version.active).map(version => version.messageId))
+      : undefined;
+    return snapshot.messages.some(message => (!activeIds || activeIds.has(message.id)) && Boolean(message.reasoning?.trim()));
+  }, [snapshot]);
+  const effectiveArtifactCount = useMemo(() => {
+    if (!artifactCommands.artifacts) return 0;
+    return artifactCommands.artifacts.filter(artifact =>
+      artifact.versions.some(version => version.status === 'valid' || version.status === 'exported')).length;
+  }, [artifactCommands.artifacts]);
+  const copyCurrentMarkdown = useCallback(async () => {
+    const currentRunId = snapshot?.runId;
+    if (!currentRunId || !api.run.exportMarkdown) return;
+    try {
+      const result = await api.run.exportMarkdown({ runId: currentRunId, target: 'clipboard', includeReasoning: false, includeArtifacts: false });
+      const copied = await copyText(result.text ?? '');
+      if (copied) {
+        setExportNotice('已复制 Markdown');
+        clearTimeout(exportNoticeTimerRef.current);
+        exportNoticeTimerRef.current = setTimeout(() => setExportNotice(undefined), 2600);
+      }
+    } catch {
+      // Errors when triggered silently from palette are ignored rather than disrupting focus.
+    }
+  }, [api.run, snapshot?.runId]);
+  const paletteSearch = useMemo(() => (api.search ? (q: string) => api.search!.query({ query: q, limit: 20 }) : undefined), [api.search]);
   const reloadDirectory = directory.reload;
   const renameCurrentRun = useCallback(async (nextTitle: string) => {
     const currentRunId = snapshot?.runId;
@@ -838,6 +968,16 @@ export function App() {
       </> : page === 'discussion' ? <>
         <Topbar title={snapshot ? title : roomId ? '新讨论' : 'AI 圆桌'} titleTooltip={titleTooltip} status={statusPill ?? (roomName ? <span>{roomName}</span> : undefined)}
           detail={statusDetail || (!snapshot && enabledMembers ? `${roomName ? '· ' : ''}${enabledMembers.length} 位成员` : undefined)}
+          actions={canExportCurrentRun && snapshot ? (
+            <ExportDiscussionMenu
+              key={snapshot.runId}
+              runId={snapshot.runId}
+              hasReasoning={hasExportReasoning}
+              effectiveArtifactCount={effectiveArtifactCount}
+              exportMarkdown={api.run.exportMarkdown!}
+              externalNotice={exportNotice}
+            />
+          ) : undefined}
           members={layout === 'narrow' ? undefined : runMembers}
           panel={panelAvailable ? { open: panelOpen, onToggle: togglePanel, controls: 'run-panel' } : undefined}
           onRename={canRenameCurrentRun ? renameCurrentRun : undefined} renameKey={snapshot?.runId}
@@ -895,6 +1035,9 @@ export function App() {
       onOpenUsage={() => { setPage('usage'); setNavOpen(false); }}
       onToggleSidebar={toggleSidebar}
       onTogglePanel={panelAvailable ? togglePanel : undefined}
+      onCopyMarkdown={snapshot && api.run.exportMarkdown ? () => void copyCurrentMarkdown() : undefined}
+      onSearch={paletteSearch}
+      onSelectSearchHit={selectSearchHit}
     />
   </div>;
 }
