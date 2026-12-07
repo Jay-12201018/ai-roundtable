@@ -6,7 +6,7 @@ import type { AnalyzeBlindBatchInput, AnalyzeBlindBatchResult, ForkRunInput, For
 import type { InterruptedRunDecision } from '../../shared/types/run';
 import { ContractError, toPublicError } from '../../shared/contracts/errors';
 import { failedBeforeWriting, inputError, publicError, type ErrorCode } from '../../shared/schemas/error';
-import { DEFAULT_OUTPUT_TOKEN_LIMIT, forkRunInputSchema, forkRunResultSchema, interruptedRunDecisionSchema, renameRunInputSchema, renameRunResultSchema, runEventSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../../shared/schemas/run';
+import { DEFAULT_OUTPUT_TOKEN_LIMIT, analyzeBlindBatchInputSchema, analyzeBlindBatchResultSchema, forkRunInputSchema, forkRunResultSchema, interruptedRunDecisionSchema, renameRunInputSchema, renameRunResultSchema, runEventSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../../shared/schemas/run';
 import { compileWorkflow, nextWorkflowStep, readWorkflowSnapshot } from '../workflow';
 import type { WorkflowConfig, WorkflowSnapshot, WorkflowStep } from '../workflow';
 import { DEFAULT_RUN_DURATION_MS, workflowPreviewInputSchema } from '../../shared/schemas/workflow';
@@ -32,9 +32,10 @@ import { distillDiscussionTitle, sanitizeDiscussionTitle } from './distillTitle'
 import { artifactOutputTokenLimit, buildArtifactRequest } from '../artifact/prompt';
 import { continuationPreviewInputSchema, continueDiscussionInputSchema, type ContinuationPreview, type ContinuationPreviewInput,
   type ContinueDiscussionInput, type ContinueDiscussionResult, type RunContinuation } from '../../shared/schemas/continuation';
-import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS, GROUP_CHAT_SCHEDULE_MAX_TOKENS, GROUP_CHAT_SCHEDULE_TIMEOUT_MS, isGroupChatSnapshot, type GroupChatRoundMode, type GroupChatRoundState, type GroupChatState } from '../../shared/schemas/groupChat';
+import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS, GROUP_CHAT_SCHEDULE_MAX_TOKENS, GROUP_CHAT_SCHEDULE_TIMEOUT_MS, isGroupChatSnapshot, type BlindBatch, type GroupChatRoundMode, type GroupChatRoundState, type GroupChatState } from '../../shared/schemas/groupChat';
 import { classifyHostMessage, firstBatch, isAcknowledgement, isContinueMessage, isDecisionRequest, isGather, isStopMessage, memberHints, namedMembers, parseMentions, parseScheduleOutput, scheduleReadFailure, seedOf, skipsThinking, type PlannedSpeaker, type ScheduleOutput } from '../../shared/groupChat';
 import { buildScheduleMessages, type ScheduleDocumentBrief, type ScheduleState } from '../groupChat/schedulePrompt';
+import { buildBlindSynthesisMessages, parseBlindSynthesisOutput, synthesizeDeterministicBlindAnalysis, type BlindSynthesisEntry } from '../groupChat/blindSynthesis';
 import type { GroupChatRound, GroupChatSpeaker } from '../database/Database';
 import type { GroupChatCue } from '../context/transcript';
 import type { ImageAttachment } from '../../shared/schemas/attachment';
@@ -71,6 +72,8 @@ type RunContext = {
   turnFailed?: boolean;
   /** D182: explicit host-chosen reasoning effort for this Run (`auto` when omitted). */
   reasoningEffort?: ReasoningEffort;
+  /** D186: whether parallel blind answering is enabled for open group-chat opinion rounds. */
+  blindMode?: boolean;
 };
 
 export type RequestPreparation = {
@@ -158,8 +161,12 @@ export class RunService {
     private readonly memoryOrganizer?: MemoryOrganizerHooks) {}
   private readonly pressureCache = new Map<string, { key: string; value?: ContextPressure }>();
   private readonly runReasoningEfforts = new Map<string, ReasoningEffort>();
+  private readonly runBlindModes = new Map<string, boolean>();
+  private readonly analysisControllers = new Set<AbortController>();
   /** D150: how long a scheduling request may take before the rules take over. */
   scheduleTimeoutMs = GROUP_CHAT_SCHEDULE_TIMEOUT_MS;
+  /** D186: how long a blind-batch synthesis request may take before failing cleanly. */
+  blindSynthesisTimeoutMs = 45_000;
 
   createDemoRoom(objective: string): string {
     const roomId = randomUUID();
@@ -226,6 +233,7 @@ export class RunService {
       maxDurationMs: Math.min(input.maxDurationMs ?? workflow?.config.limits.maxDurationMs ?? DEFAULT_RUN_DURATION_MS, workflow?.config.limits.maxDurationMs ?? Number.MAX_SAFE_INTEGER),
       outputTokenLimit: Math.min(input.outputTokenLimit ?? workflow?.config.limits.outputTokenLimit ?? DEFAULT_OUTPUT_TOKEN_LIMIT, workflow?.config.limits.outputTokenLimit ?? Number.MAX_SAFE_INTEGER),
       ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
+      ...(groupChat && input.blindMode !== undefined ? { blindMode: input.blindMode } : {}),
       abortController: new AbortController(), stopRequested: false, timedOut: false, promise: Promise.resolve(), elapsedBefore: 0, executing: false };
     this.schedule(context, () => {
       this.database.insertRun({ id: runId, roomId: input.roomId, status: 'idle', workflowSnapshot: workflow ?? input.workflowSnapshot ?? {}, mode: context.mode, maxTurns: context.maxTurns, maxDurationMs: context.maxDurationMs, outputTokenLimit: context.outputTokenLimit,
@@ -239,6 +247,10 @@ export class RunService {
       if (input.reasoningEffort !== undefined) {
         const effort = input.reasoningEffort;
         this.database.afterCommit(() => { this.runReasoningEfforts.set(runId, effort); });
+      }
+      if (groupChat && input.blindMode !== undefined) {
+        const blindMode = input.blindMode;
+        this.database.afterCommit(() => { this.runBlindModes.set(runId, blindMode); });
       }
     });
     if (input.workflowPreviewId) this.workflowPreviews.delete(input.workflowPreviewId);
@@ -291,9 +303,312 @@ export class RunService {
     });
   }
 
-  /** D186: explicitly synthesize consensus & divergences for one completed parallel blind-answer batch (implemented in task 7E). */
-  async analyzeBlindBatch(_input: AnalyzeBlindBatchInput): Promise<AnalyzeBlindBatchResult> {
-    throw new ContractError('unsupported');
+  /** D186: explicitly synthesize consensus & divergences for one completed parallel blind-answer batch. */
+  async analyzeBlindBatch(rawInput: AnalyzeBlindBatchInput): Promise<AnalyzeBlindBatchResult> {
+    const parsed = analyzeBlindBatchInputSchema.safeParse(rawInput);
+    if (!parsed.success) throw new ContractError('invalid_input', inputError(parsed.error).field);
+    const { runId, batchId } = parsed.data;
+    if (this.shuttingDown) throw new ContractError('invalid_state');
+
+    const setup = this.database.transaction(() => {
+      const run = this.requireRun(runId);
+      if (!this.isGroupChat(run)) throw new ContractError('invalid_state');
+      const snapshot = this.database.readRunSnapshot(runId);
+      const batch = snapshot.blindBatches.find(item => item.batchId === batchId);
+      if (!batch) {
+        throw new ContractError('not_found');
+      }
+      if (batch.status !== 'completed') throw new ContractError('invalid_state');
+      if (batch.analysisStatus === 'generating') throw new ContractError('invalid_state');
+
+      const entries: BlindSynthesisEntry[] = [];
+      for (const turnId of batch.turnIds) {
+        const turn = snapshot.turns.find(item => item.id === turnId);
+        const message = turn ? activeMessageOf(snapshot, turnId) : undefined;
+        const member = turn ? run.membersSnapshot?.find(item => item.agentId === turn.agentId) : undefined;
+        if (turn?.status === 'completed' && message && (message.status ?? 'completed') === 'completed' && message.content.trim()) {
+          entries.push({
+            speaker: member?.displayName ?? message.senderName,
+            ...(member?.roleTemplateId ? { role: member.roleTemplateId } : {}),
+            content: message.content,
+          });
+        }
+      }
+      if (entries.length < 2) throw new ContractError('invalid_state');
+
+      const question = this.blindBatchQuestion(snapshot, batch);
+      const topic = this.roundReading({ members: run.membersSnapshot ?? [] }, { id: batch.roundId })?.topic;
+      const roundState = this.groupChatRoundEventState(runId, batch.roundId);
+      this.database.setBlindBatchAnalysis(batchId, { status: 'generating', error: null });
+      this.appendEvent(runId, 'group_chat_updated', { roundId: batch.roundId, state: roundState, batchId });
+      return { run, batch, entries, question, topic };
+    });
+
+    const { run, batch, entries, question, topic } = setup;
+    const roundState = () => this.groupChatRoundEventState(runId, batch.roundId);
+
+    const recordFailure = (errorMessage: string, requestId?: string | null): AnalyzeBlindBatchResult => {
+      const updated = this.database.transaction(() => {
+        const saved = this.database.setBlindBatchAnalysis(batchId, {
+          status: 'failed',
+          ...(requestId !== undefined ? { requestId } : {}),
+          error: errorMessage,
+        });
+        this.appendEvent(runId, 'group_chat_updated', { roundId: batch.roundId, state: roundState(), batchId });
+        return saved;
+      });
+      return analyzeBlindBatchResultSchema.parse({ runId, batch: updated });
+    };
+
+    try {
+      const targets = this.blindSynthesisTargets(run, batch);
+      if (!targets.length) {
+        const analysis = synthesizeDeterministicBlindAnalysis({ question, topic, entries });
+        const updated = this.database.transaction(() => {
+          const saved = this.database.setBlindBatchAnalysis(batchId, {
+            status: 'completed',
+            requestId: null,
+            analysis,
+            error: null,
+          });
+          this.appendEvent(runId, 'group_chat_updated', { roundId: batch.roundId, state: roundState(), batchId });
+          return saved;
+        });
+        return analyzeBlindBatchResultSchema.parse({ runId, batch: updated });
+      }
+
+      const messages = buildBlindSynthesisMessages({ question, topic, entries });
+      let lastRequestId: string | undefined;
+      let lastErrorMessage = '共识与分歧提炼失败，请点击「重新提炼」重试';
+
+      for (const target of targets.slice(0, 2)) {
+        const result = await this.executeBlindSynthesisRequest(run, batch, target, entries, messages);
+        lastRequestId = result.requestId ?? lastRequestId;
+        if (result.analysis) {
+          const updated = this.database.transaction(() => {
+            const saved = this.database.setBlindBatchAnalysis(batchId, {
+              status: 'completed',
+              requestId: result.requestId ?? null,
+              analysis: result.analysis,
+              error: null,
+            });
+            this.appendEvent(runId, 'group_chat_updated', { roundId: batch.roundId, state: roundState(), batchId });
+            return saved;
+          });
+          return analyzeBlindBatchResultSchema.parse({ runId, batch: updated });
+        }
+        lastErrorMessage = result.errorMessage ?? lastErrorMessage;
+        if (!result.refused || this.shuttingDown) break;
+      }
+
+      return recordFailure(lastErrorMessage, lastRequestId);
+    } catch (error) {
+      const pub = toPublicError(error);
+      return recordFailure(this.blindSynthesisFailureMessage(pub.code));
+    }
+  }
+
+  private groupChatRoundEventState(runId: string, roundId: string): GroupChatRoundState {
+    const open = this.database.openGroupChatRound(runId);
+    if (open?.id === roundId) return 'open';
+    const latest = this.database.latestGroupChatRound(runId);
+    if (latest?.id === roundId) return latest.state;
+    return 'done';
+  }
+
+  private blindBatchQuestion(snapshot: Snapshot, batch: BlindBatch): string {
+    const firstTurnId = batch.turnIds[0];
+    const firstMsgIndex = firstTurnId ? snapshot.messages.findIndex(message => message.turnId === firstTurnId) : -1;
+    const preceding = firstMsgIndex > 0 ? snapshot.messages.slice(0, firstMsgIndex) : snapshot.messages;
+    return [...preceding].reverse().find(message => message.senderType === 'user')?.content ?? snapshot.run.task ?? '';
+  }
+
+  private blindSynthesisFailureMessage(code: ErrorCode): string {
+    switch (code) {
+      case 'timeout': return '提炼请求超时，请点击「重新提炼」重试';
+      case 'rate_limited': return '服务商限流（请求过于频繁），请稍后重新提炼';
+      case 'authentication_failed':
+      case 'forbidden': return '模型服务鉴权失败，请检查模型配置后重新提炼';
+      case 'network_error':
+      case 'target_rejected': return '网络连接异常，未能完成分歧提炼，请重试';
+      case 'invalid_input': return '本轮盲答内容过长超出模型上下文，暂无法一次提炼';
+      case 'cancelled': return '分歧提炼已取消，可点击「重新提炼」再次生成';
+      default: return '未能从模型结果解析出结构化共识与分歧，请点击「重新提炼」重试';
+    }
+  }
+
+  private blindSynthesisTargets(
+    run: RunRecord,
+    batch: BlindBatch,
+  ): Array<{ providerId: string; modelId: string; agentId: string; member: MemberSnapshot }> {
+    if (!this.registry) return [];
+    const members = [...(run.membersSnapshot ?? [])].sort((a, b) => a.displayOrder - b.displayOrder);
+    const realMembers = members.filter(member => member.providerId && member.modelId && this.database.getProviderConfiguration(member.providerId)?.kind !== 'mock');
+    if (!realMembers.length) return [];
+
+    const turns = this.database.listTurns(run.id);
+    const batchAgentIds = new Set(
+      batch.turnIds.map(id => turns.find(turn => turn.id === id)?.agentId).filter((id): id is string => Boolean(id)),
+    );
+    const connected = new Set(
+      this.database.listProviderSummaries()
+        .filter(provider => provider.enabled && provider.configurationValid && provider.hasStoredKey && provider.kind !== 'mock')
+        .map(provider => provider.id),
+    );
+    const candidates: Array<{ providerId: string; modelId: string; agentId: string; member: MemberSnapshot }> = [];
+    const seen = new Set<string>();
+    const addCandidate = (providerId: string, modelId: string, member: MemberSnapshot) => {
+      const key = `${providerId}:${modelId}`;
+      if (seen.has(key) || !connected.has(providerId)) return;
+      try {
+        this.registry!.assertSelection(providerId, modelId);
+        seen.add(key);
+        candidates.push({ providerId, modelId, agentId: member.agentId, member });
+      } catch {
+        // Skip unselectable candidate models.
+      }
+    };
+
+    // Prefer participants of this blind batch (e.g. summarizer first, then roster order), then fallback scheduleCandidates.
+    const prioritizedMembers = [
+      ...realMembers.filter(m => batchAgentIds.has(m.agentId) && summarizerPattern.test(`${m.roleTemplateId} ${m.displayName}`)),
+      ...realMembers.filter(m => batchAgentIds.has(m.agentId)),
+      ...realMembers,
+    ];
+    for (const member of prioritizedMembers) {
+      addCandidate(member.providerId!, member.modelId!, member);
+    }
+    for (const candidate of this.registry.scheduleCandidates(realMembers)) {
+      const owner = realMembers.find(m => m.providerId === candidate.providerId) ?? realMembers[0]!;
+      addCandidate(candidate.providerId, candidate.modelId, owner);
+    }
+
+    const refused = (item: { providerId: string; modelId: string }) => this.database.scheduleModelRefused(item.providerId, item.modelId);
+    return [...candidates.filter(item => !refused(item)), ...candidates.filter(refused)];
+  }
+
+  private async executeBlindSynthesisRequest(
+    run: RunRecord,
+    batch: BlindBatch,
+    target: { providerId: string; modelId: string; agentId: string; member: MemberSnapshot },
+    entries: readonly BlindSynthesisEntry[],
+    messages: StreamChatInput['messages'],
+  ): Promise<{ requestId?: string; analysis?: BlindBatch['analysis']; refused: boolean; errorMessage?: string }> {
+    const budget = this.modelBudget(target.member);
+    if (!budget) return { refused: true, errorMessage: '当前模型暂不支持提炼请求，请检查模型设置' };
+    const inputCount = countModelTokens(messages, target.modelId, budget.counter);
+    if (inputCount === undefined) return { refused: true, errorMessage: '无法估算输入长度，请更换可用模型重试' };
+    const memberMax = Math.min(run.outputTokenLimit, budget.maxOutputTokens ?? run.outputTokenLimit);
+    const availableOutput = Math.min(1600, memberMax, budget.contextWindowTokens - inputCount);
+    if (availableOutput < 256) {
+      return { refused: false, errorMessage: '本轮盲答内容过长超出模型上下文，暂无法一次提炼' };
+    }
+
+    const requestId = randomUUID();
+    const input = streamChatInputSchema.parse({
+      requestId,
+      modelId: target.modelId,
+      outputTokenLimit: availableOutput,
+      agentRole: 'group-chat-blind-synthesis',
+      messages,
+    });
+    try {
+      this.registry!.checkGeneration(target.providerId, input);
+    } catch {
+      return { refused: true, errorMessage: '模型不支持当前提炼请求参数，请更换模型重试' };
+    }
+
+    this.database.transaction(() => {
+      this.database.insertScheduleRequest({
+        requestId,
+        runId: run.id,
+        roundId: batch.roundId,
+        agentId: target.agentId,
+        providerId: target.providerId,
+        modelId: target.modelId,
+        inputSnapshot: input,
+      });
+      this.database.openUsage({
+        requestId,
+        runId: run.id,
+        agentId: target.agentId,
+        providerId: target.providerId,
+        modelId: target.modelId,
+        kind: 'schedule',
+      });
+    });
+
+    const controller = new AbortController();
+    this.analysisControllers.add(controller);
+    const timer = setTimeout(() => controller.abort(new ContractError('timeout')), this.blindSynthesisTimeoutMs);
+    let text = '';
+    let iterator: AsyncIterator<unknown> | undefined;
+    let drained = false;
+    let finishReason: 'stop' | 'length' | 'content_filter' | undefined;
+    let usage: { inputTokens: number; outputTokens: number } | undefined;
+    let cacheHit: number | undefined;
+    let dispatched = false;
+
+    const closeUsageAndRequest = (status: Parameters<Database['finishScheduleRequest']>[1], failure?: string) => {
+      this.database.transaction(() => {
+        this.database.finishScheduleRequest(requestId, status, status === 'failed' && failure ? `[error:${failure}]` : text);
+        this.closeRequestUsage(requestId, finishReason, usage, cacheHit, dispatched);
+      });
+    };
+
+    try {
+      const provider = this.registry!.getAdapter(target.providerId, target.modelId, () => { dispatched = true; });
+      iterator = provider.streamChat({ ...input, signal: controller.signal })[Symbol.asyncIterator]();
+      const aborted = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+        if (controller.signal.aborted) reject(controller.signal.reason);
+      });
+      aborted.catch(() => {});
+      let started = false;
+      while (true) {
+        const next = await Promise.race([iterator.next(), aborted]);
+        if (next.done) { drained = true; break; }
+        const parsed = normalizedChunkSchema.safeParse(next.value);
+        if (!parsed.success || parsed.data.requestId !== requestId || finishReason) throw new ContractError('invalid_response');
+        const chunk = parsed.data;
+        if (chunk.type === 'error') throw new ContractError(chunk.error.code, undefined, chunk.error.upstream, chunk.error.phase);
+        if (chunk.type === 'start') { started = true; continue; }
+        if (!started) throw new ContractError('invalid_response');
+        if (chunk.type === 'finish') finishReason = chunk.reason;
+        else if (chunk.type === 'text_delta') text += chunk.text;
+        else if (chunk.type === 'usage') { usage = { inputTokens: chunk.inputTokens, outputTokens: chunk.outputTokens }; cacheHit = chunk.cacheHitInputTokens; }
+      }
+      if (!finishReason || finishReason === 'content_filter') throw new ContractError('invalid_response');
+      const analysis = parseBlindSynthesisOutput(text, entries.map(entry => entry.speaker));
+      closeUsageAndRequest(analysis ? 'completed' : 'invalid');
+      if (analysis) return { requestId, analysis, refused: false };
+      return {
+        requestId,
+        refused: false,
+        errorMessage: finishReason === 'length'
+          ? '提炼输出被单次上限截断，请点击「重新提炼」重试'
+          : '未能从模型结果解析出结构化共识与分歧，请点击「重新提炼」重试',
+      };
+    } catch (error) {
+      const failure = toPublicError(error);
+      if (failedBeforeWriting(failure.phase)) dispatched = false;
+      const isCancelled = this.shuttingDown || (controller.signal.aborted && toPublicError(controller.signal.reason).code === 'cancelled');
+      const isTimeout = controller.signal.aborted && toPublicError(controller.signal.reason).code === 'timeout';
+      const code = isTimeout ? 'timeout' : isCancelled ? 'cancelled' : failure.code;
+      closeUsageAndRequest(
+        isCancelled ? 'aborted' : 'failed',
+        [code, failure.phase, failure.upstream?.status, failure.upstream?.code].filter(Boolean).join(':'),
+      );
+      return {
+        requestId,
+        refused: !isCancelled && !isTimeout && failure.code !== 'network_error',
+        errorMessage: this.blindSynthesisFailureMessage(code),
+      };
+    } finally {
+      clearTimeout(timer);
+      this.analysisControllers.delete(controller);
+      if (!drained && iterator?.return) void Promise.resolve().then(() => iterator!.return!()).catch(() => {});
+    }
   }
 
   private snapshotFrom(data: ReturnType<Database['readRunSnapshot']>): RunSnapshot {
@@ -303,11 +618,13 @@ export class RunService {
       const lastFailure = turns.some(turn => turn.status === 'failed') ? this.database.latestTurnFailure(run.id) : undefined;
       const durationStop = this.durationStop(data);
       const reasoningEffort = this.resolveRunReasoningEffort(run.id, attempts, turns);
+      const blindMode = this.resolveRunBlindMode(run.id, data);
       return runSnapshotSchema.parse({
         ...(lastFailure ? { lastFailure } : {}),
         ...(durationStop ? { durationStop } : {}),
         ...(title ? { title } : {}),
         ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
+        ...(blindMode !== undefined ? { blindMode } : {}),
         runId: run.id,
         roomId: run.roomId,
         status: run.status,
@@ -571,6 +888,7 @@ export class RunService {
   shutdown(): Promise<void> {
     if (this.shutdownPromise) return this.shutdownPromise;
     this.shuttingDown = true;
+    for (const controller of this.analysisControllers) controller.abort(new ContractError('cancelled'));
     // Drain already queued output once; never wait for a Provider's pending I/O.
     const drained = [...this.contexts.values()].some(context => context.executing) ? drainReadyCallbacks() : Promise.resolve();
     this.shutdownPromise = drained.then(() => Promise.all([...this.contexts.values()].map(async context => {
@@ -1396,15 +1714,43 @@ export class RunService {
     if (context) context.reasoningEffort = reasoningEffort;
   }
 
+  private resolveRunBlindMode(
+    runId: string,
+    data?: Pick<Snapshot, 'run' | 'blindBatches' | 'groupChatRound'>,
+  ): boolean | undefined {
+    const context = this.contexts.get(runId);
+    if (context?.blindMode !== undefined) return context.blindMode;
+    const remembered = this.runBlindModes.get(runId);
+    if (remembered !== undefined) return remembered;
+    if (!data || !isGroupChatSnapshot(data.run.workflowSnapshot)) return undefined;
+    if (!data.blindBatches.length) return undefined;
+    const round = data.groupChatRound;
+    if (round && !data.blindBatches.some(batch => batch.roundId === round.id)) {
+      const nonBlindReplies = round.speakers.filter(
+        speaker => speaker.state === 'started' && speaker.intent === 'reply' && speaker.source !== 'gather' && speaker.source !== 'mention',
+      );
+      if (round.classification !== 'gather' && round.classification !== 'mention' && nonBlindReplies.length >= 2) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private contextFrom(run: RunRecord): RunContext {
     if (run.task === null || run.membersSnapshot === null || !run.membersSnapshot.length || run.nextTurnIndex === null || run.elapsedExecutionMs === null) throw new ContractError('unsupported');
     const plan = this.workflowPlan(run);
     const reasoningEffort = this.resolveRunReasoningEffort(run.id);
+    const blindMode = this.resolveRunBlindMode(run.id, {
+      run,
+      blindBatches: this.database.listBlindBatches(run.id),
+      groupChatRound: this.database.latestGroupChatRound(run.id),
+    });
     return { runId: run.id, roomId: run.roomId, members: run.membersSnapshot, ...(isGroupChatSnapshot(run.workflowSnapshot) ? { groupChat: true } : {}),
       mode: run.mode, maxTurns: Math.min(run.maxTurns, plan?.config.limits.maxTurns ?? Number.MAX_SAFE_INTEGER),
       maxDurationMs: this.durationLimit({ run, continuations: this.database.listContinuations(run.id) }),
       outputTokenLimit: Math.min(run.outputTokenLimit, plan?.config.limits.outputTokenLimit ?? Number.MAX_SAFE_INTEGER),
       ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
+      ...(blindMode !== undefined ? { blindMode } : {}),
       abortController: new AbortController(), stopRequested: false, timedOut: false, promise: Promise.resolve(), elapsedBefore: run.elapsedExecutionMs, executing: false };
   }
 
@@ -1680,7 +2026,7 @@ export class RunService {
    * words, and whoever was queued stands down; the chat is then decided again from this message. Nothing aborted is ever sent again.
    * `record` writes the host action in the same transaction.
    */
-  sendGroupChatMessage<T>(runId: string, input: { content: string; attachments: readonly ImageAttachment[]; documents?: readonly DocumentAttachment[]; reasoningEffort?: ReasoningEffort }, record: (messageId: string) => T & { actionId: string }): T {
+  sendGroupChatMessage<T>(runId: string, input: { content: string; attachments: readonly ImageAttachment[]; documents?: readonly DocumentAttachment[]; reasoningEffort?: ReasoningEffort; blindMode?: boolean }, record: (messageId: string) => T & { actionId: string }): T {
     const run = this.requireRun(runId);
     if (!this.isGroupChat(run) || run.task === null || !run.membersSnapshot?.length || run.nextTurnIndex === null || run.elapsedExecutionMs === null) throw new ContractError('unsupported');
     if (run.status === 'cancelling' || run.status === 'idle') throw new ContractError('invalid_state');
@@ -1702,6 +2048,13 @@ export class RunService {
         this.database.afterCommit(() => {
           context.reasoningEffort = effort;
           this.runReasoningEfforts.set(runId, effort);
+        });
+      }
+      if (input.blindMode !== undefined) {
+        const blindMode = input.blindMode;
+        this.database.afterCommit(() => {
+          context.blindMode = blindMode;
+          this.runBlindModes.set(runId, blindMode);
         });
       }
       this.openRound(context, input.content, messageId, messageId, hasAttachments);
@@ -1812,7 +2165,11 @@ export class RunService {
           const next = await this.nextChatSpeaker(context);
           if (next === 'again') continue;
           if (next === 'done') { this.finishRun(context, 'completed'); return; }
-          await this.executeTurn(context, next.member, this.requireRun(context.runId).nextTurnIndex!, undefined, undefined, next.speaker);
+          if (next.kind === 'blind') {
+            await this.executeBlindBatch(context, next.round, next.targets);
+          } else {
+            await this.executeTurn(context, next.member, this.requireRun(context.runId).nextTurnIndex!, undefined, undefined, next.speaker);
+          }
         }
         if (context.mode === 'step' && !context.interrupt) { this.finishRun(context, 'paused'); return; }
       } catch (error) {
@@ -1827,19 +2184,54 @@ export class RunService {
     }
   }
 
-  /** The next speaker of the open round, deciding the next batch if the queue is empty. */
-  private async nextChatSpeaker(context: RunContext): Promise<'done' | 'again' | { member: MemberSnapshot; speaker: GroupChatSpeaker }> {
+  /** The next speaker (or eligible parallel blind batch) of the open round, deciding the next batch if the queue is empty. */
+  private async nextChatSpeaker(
+    context: RunContext,
+  ): Promise<
+    | 'done'
+    | 'again'
+    | { kind: 'single'; member: MemberSnapshot; speaker: GroupChatSpeaker }
+    | { kind: 'blind'; round: GroupChatRound; targets: Array<{ speaker: GroupChatSpeaker; member: MemberSnapshot }> }
+  > {
     const round = this.database.openGroupChatRound(context.runId);
     if (!round) return 'done';
     const used = round.speakers.filter(speaker => speaker.state === 'started').length;
-    const next = round.speakers.find(speaker => speaker.state === 'queued');
-    if (next) {
+    const queued = round.speakers.filter(speaker => speaker.state === 'queued');
+    if (queued.length) {
       if (used >= GROUP_CHAT_MAX_TURNS) { this.closeRound(context.runId, round.id, 'limit'); return 'done'; }
-      const member = this.chatRoster(context).find(item => item.agentId === next.agentId);
-      if (member) return { member, speaker: next };
-      // Stopped or archived since the queue was made.
-      this.database.dropGroupChatSpeaker(round.id, next.position);
-      return 'again';
+      const roster = this.chatRoster(context);
+      const activeByAgent = new Map(roster.map(item => [item.agentId, item]));
+      const firstSpeaker = queued[0]!;
+      const firstMember = activeByAgent.get(firstSpeaker.agentId);
+      if (!firstMember) {
+        // Stopped or archived since the queue was made.
+        this.database.dropGroupChatSpeaker(round.id, firstSpeaker.position);
+        return 'again';
+      }
+      const alreadyHasBlindBatch = this.database.listBlindBatches(context.runId).some(batch => batch.roundId === round.id);
+      const canBlind = Boolean(context.blindMode)
+        && context.mode !== 'step'
+        && !alreadyHasBlindBatch
+        && round.classification !== 'gather'
+        && round.classification !== 'mention';
+      if (canBlind) {
+        const room = GROUP_CHAT_MAX_TURNS - used;
+        const eligible: Array<{ speaker: GroupChatSpeaker; member: MemberSnapshot }> = [];
+        const seenAgents = new Set<string>();
+        for (const candidate of queued) {
+          const member = activeByAgent.get(candidate.agentId);
+          if (!member) break;
+          if (candidate.intent !== 'reply' || candidate.source === 'gather' || candidate.source === 'mention') break;
+          if (seenAgents.has(candidate.agentId)) break;
+          seenAgents.add(candidate.agentId);
+          eligible.push({ speaker: candidate, member });
+          if (eligible.length >= room) break;
+        }
+        if (eligible.length >= 2) {
+          return { kind: 'blind', round, targets: eligible };
+        }
+      }
+      return { kind: 'single', member: firstMember, speaker: firstSpeaker };
     }
     return this.planNextBatch(context, round, used);
   }
@@ -1939,7 +2331,7 @@ export class RunService {
   }
 
   /** D160: the scheduling model's reading of this round's host message, if it gave one. Read back from its recorded answer, so a repeat says the same. */
-  private roundReading(context: RunContext, round: Pick<GroupChatRound, 'id'>): Pick<ScheduleOutput, 'mode' | 'relation' | 'topic'> | undefined {
+  private roundReading(context: Pick<RunContext, 'members'>, round: Pick<GroupChatRound, 'id'>): Pick<ScheduleOutput, 'mode' | 'relation' | 'topic'> | undefined {
     const text = this.database.firstScheduleOutput(round.id);
     return text ? parseScheduleOutput(text, context.members.map(({ agentId, displayName }) => ({ agentId, displayName }))) : undefined;
   }
@@ -2227,8 +2619,276 @@ export class RunService {
       this.appendEvent(context.runId, 'turn_started', { turnId, messageId, agentId: member.agentId, requestId });
       return {...inputSnapshot,signal:context.abortController.signal};
     });
-    const {signal}=input;
-    let content = extend?.prefix ?? '';
+    await this.streamTurnAttempt(context, member, {
+      turnId,
+      messageId,
+      requestId,
+      turnIndex,
+      input,
+      job: Boolean(job),
+      extendPrefix: extend?.prefix ?? '',
+      tracked,
+      blind: false,
+    });
+  }
+
+  /** D186: launches >=2 contiguous reply turns atomically from the exact same pre-batch snapshot and streams them concurrently. */
+  private async executeBlindBatch(
+    context: RunContext,
+    round: GroupChatRound,
+    targets: ReadonlyArray<{ speaker: GroupChatSpeaker; member: MemberSnapshot }>,
+  ): Promise<void> {
+    type PreparedBlindTask = {
+      speaker: GroupChatSpeaker;
+      member: MemberSnapshot;
+      turnId: string;
+      messageId: string;
+      requestId: string;
+      turnIndex: number;
+      tracked: boolean;
+      inputSnapshot: StreamChatInput;
+    };
+    const batchId = randomUUID();
+    const prepared = this.database.transaction(() => {
+      if (this.deadlineReached(context)) throw new ContractError('timeout');
+      if (context.abortController.signal.aborted) throw new ContractError('cancelled');
+      const baseSnapshot = this.database.readRunSnapshot(context.runId);
+      const { run, turns, messages, attempts } = baseSnapshot;
+      if (
+        this.contexts.get(context.runId) !== context
+        || !context.executing
+        || !this.activeRooms.has(context.roomId)
+        || run.id !== context.runId
+        || run.roomId !== context.roomId
+        || run.status !== 'running'
+        || !sameMembers(run.membersSnapshot, context.members)
+        || turns.some(t => t.status === 'running')
+        || messages.some(m => m.status === 'streaming')
+        || run.nextTurnIndex === null
+        || run.nextTurnIndex !== turns.length
+        || this.workflowPlan(run) !== undefined
+      ) {
+        throw new ContractError('invalid_state');
+      }
+      const latestRound = this.database.latestGroupChatRound(context.runId);
+      if (!latestRound || latestRound.id !== round.id || latestRound.state !== 'open') {
+        throw new ContractError('invalid_state');
+      }
+      if (baseSnapshot.blindBatches.some(item => item.roundId === round.id)) {
+        throw new ContractError('invalid_state');
+      }
+
+      const reading = this.roundReading(context, { id: round.id });
+      const firstRound = this.firstRoundOf(context, round.id);
+      const documentContents = this.loadDocumentContents(baseSnapshot);
+      const effort = context.reasoningEffort;
+      const hadNonAutoAttempt = attempts.some(attempt => attempt.inputSnapshot?.reasoningEffort !== undefined && attempt.inputSnapshot.reasoningEffort !== 'auto');
+      const basis = basisBefore(baseSnapshot.messages, baseSnapshot.versions);
+
+      const tasks: PreparedBlindTask[] = [];
+      for (let index = 0; index < targets.length; index += 1) {
+        const { speaker, member } = targets[index]!;
+        if (!run.membersSnapshot?.some(frozen => memberIdentity(frozen) === memberIdentity(member))) {
+          throw new ContractError('invalid_state');
+        }
+        const turnIndex = run.nextTurnIndex + index;
+        const turnId = randomUUID();
+        const messageId = randomUUID();
+        const requestId = randomUUID();
+        const resumed = this.resumedSpeaker(context, speaker);
+        const ack = this.acknowledged(context, speaker);
+        const cue: GroupChatCue = {
+          intent: speaker.intent,
+          length: speaker.length,
+          source: speaker.source,
+          ...(speaker.assignment ? { assignment: speaker.assignment } : {}),
+          ...(resumed ? { resumed } : {}),
+          ...(ack ? { ack: true as const } : {}),
+          blind: true,
+          ...(reading?.relation && reading.relation !== 'resume' && !resumed && !firstRound ? { relation: reading.relation } : {}),
+          ...(reading?.topic ? { topic: reading.topic } : {}),
+        };
+        const runForMember = index === 0 ? run : { ...run, nextTurnIndex: turnIndex };
+        const snapshotForMember = index === 0 ? baseSnapshot : { ...baseSnapshot, run: runForMember };
+        const preparation: RequestPreparation = {
+          snapshot: snapshotForMember,
+          groupChat: cue,
+          ...(documentContents ? { documentContents } : {}),
+          current: { turnId, requestId, messageId, agentId: member.agentId, turnIndex },
+        };
+        const inputSnapshot = streamChatInputSchema.parse({
+          requestId,
+          modelId: member.modelId ?? 'mock',
+          outputTokenLimit: this.memberOutputLimit(context.outputTokenLimit, member),
+          agentRole: `chat:${cue.length}:${cue.intent}`,
+          turnIndex,
+          ...(effort && effort !== 'auto'
+            ? { reasoningEffort: effort }
+            : {
+                ...(effort === 'auto' && hadNonAutoAttempt ? { reasoningEffort: 'auto' as const } : {}),
+                ...(skipsThinking(cue) ? { fastReply: true as const } : {}),
+              }),
+          messages: this.buildMessages(runForMember, member, turnIndex, preparation),
+        });
+        const tracked = this.tracksUsage(member);
+        if (tracked) this.registry!.checkGeneration(member.providerId!, inputSnapshot);
+        tasks.push({
+          speaker,
+          member,
+          turnId,
+          messageId,
+          requestId,
+          turnIndex,
+          tracked,
+          inputSnapshot,
+        });
+      }
+
+      if (this.deadlineReached(context)) throw new ContractError('timeout');
+      if (context.abortController.signal.aborted) throw new ContractError('cancelled');
+
+      for (const task of tasks) {
+        this.database.insertTurn({
+          id: task.turnId,
+          runId: context.runId,
+          agentId: task.member.agentId,
+          status: transitionTurn('pending', 'running'),
+          requestId: task.requestId,
+          turnIndex: task.turnIndex,
+        });
+        this.database.startGroupChatSpeaker(task.speaker.roundId, task.speaker.position, task.turnId);
+        this.database.insertMessage({
+          id: task.messageId,
+          roomId: context.roomId,
+          runId: context.runId,
+          turnId: task.turnId,
+          senderType: 'agent',
+          senderName: task.member.displayName,
+          content: '',
+          status: 'streaming',
+        }, { origin: 'original', basis });
+        this.database.createAttempt({
+          requestId: task.requestId,
+          runId: context.runId,
+          turnId: task.turnId,
+          messageId: task.messageId,
+          attemptIndex: 0,
+          status: 'pending',
+          inputSnapshot: task.inputSnapshot,
+        });
+        if (task.tracked) {
+          this.database.openUsage({
+            requestId: task.requestId,
+            runId: context.runId,
+            agentId: task.member.agentId,
+            providerId: task.member.providerId!,
+            modelId: task.inputSnapshot.modelId,
+            kind: 'turn',
+          });
+        }
+        this.appendEvent(context.runId, 'turn_started', {
+          turnId: task.turnId,
+          messageId: task.messageId,
+          agentId: task.member.agentId,
+          requestId: task.requestId,
+        });
+      }
+
+      this.database.insertBlindBatch({
+        id: batchId,
+        runId: context.runId,
+        roundId: round.id,
+        turnIds: tasks.map(task => task.turnId),
+      });
+      this.database.updateRun(context.runId, {
+        currentTurnId: tasks[0]!.turnId,
+        currentAgentId: tasks[0]!.member.agentId,
+      });
+      this.database.afterCommit(() => this.memoryOrganizer?.cancel(context.runId));
+      this.appendEvent(context.runId, 'group_chat_updated', { roundId: round.id, state: 'open', batchId });
+      return tasks;
+    });
+
+    const outcomes = await Promise.allSettled(
+      prepared.map(task => this.streamBlindTask(context, {
+        ...task,
+        input: { ...task.inputSnapshot, signal: context.abortController.signal },
+      })),
+    );
+    const anyAborted = context.stopRequested
+      || context.timedOut
+      || context.interrupt
+      || outcomes.some(outcome => outcome.status === 'fulfilled' && outcome.value === 'aborted');
+
+    this.database.transaction(() => {
+      const currentBatch = this.database.getBlindBatch(batchId);
+      if (currentBatch && currentBatch.status === 'running') {
+        this.database.updateBlindBatchStatus(batchId, anyAborted ? 'aborted' : 'completed');
+      }
+      const openRound = this.database.openGroupChatRound(context.runId);
+      const latestRound = this.database.latestGroupChatRound(context.runId);
+      const eventState: GroupChatRoundState = openRound?.id === round.id
+        ? 'open'
+        : latestRound?.id === round.id
+          ? latestRound.state
+          : 'superseded';
+      this.appendEvent(context.runId, 'group_chat_updated', { roundId: round.id, state: eventState, batchId });
+    });
+
+    if (context.stopRequested) throw new ContractError('cancelled');
+    if (context.timedOut) throw new ContractError('timeout');
+  }
+
+  private async streamBlindTask(
+    context: RunContext,
+    task: {
+      member: MemberSnapshot;
+      turnId: string;
+      messageId: string;
+      requestId: string;
+      turnIndex: number;
+      tracked: boolean;
+      input: StreamChatInput & { signal: AbortSignal };
+    },
+  ): Promise<'completed' | 'failed' | 'aborted'> {
+    try {
+      await this.streamTurnAttempt(context, task.member, {
+        turnId: task.turnId,
+        messageId: task.messageId,
+        requestId: task.requestId,
+        turnIndex: task.turnIndex,
+        input: task.input,
+        job: false,
+        extendPrefix: '',
+        tracked: task.tracked,
+        blind: true,
+      });
+      return 'completed';
+    } catch (error) {
+      const { code } = toPublicError(error);
+      const aborted = context.stopRequested || context.timedOut || code === 'cancelled';
+      return aborted ? 'aborted' : 'failed';
+    }
+  }
+
+  private async streamTurnAttempt(
+    context: RunContext,
+    member: MemberSnapshot,
+    params: {
+      turnId: string;
+      messageId: string;
+      requestId: string;
+      turnIndex: number;
+      input: StreamChatInput;
+      job: boolean;
+      extendPrefix: string;
+      tracked: boolean;
+      blind: boolean;
+    },
+  ): Promise<void> {
+    const { turnId, messageId, requestId, turnIndex, input, job, extendPrefix, tracked, blind } = params;
+    const { signal } = input;
+    let content = extendPrefix;
     let reasoningText = '';
     let persistedReasoningLength = 0;
     const REASONING_PERSIST_INTERVAL_CHARS = 400;
@@ -2238,6 +2898,14 @@ export class RunService {
         this.database.updateMessageReasoning(messageId, reasoningText);
         this.database.afterCommit(() => { persistedReasoningLength = nextLength; });
       }
+    };
+    const shiftRunningTurnPointer = () => {
+      if (!blind) return;
+      const nextRunning = this.database.listTurns(context.runId).find(t => t.id !== turnId && t.status === 'running');
+      this.database.updateRun(context.runId, {
+        currentTurnId: nextRunning?.id ?? null,
+        currentAgentId: nextRunning?.agentId ?? null,
+      });
     };
     let iterator: AsyncIterator<unknown> | undefined;
     let drained = false;
@@ -2325,6 +2993,7 @@ export class RunService {
         else this.database.updateTurn(turnId, { status: transitionTurn('running', 'completed'), partialContent: content });
         this.database.updateAttempt(requestId, { status: 'completed', finishReason: completedReason });
         closeUsage();
+        shiftRunningTurnPointer();
         this.persistElapsed(context);
         this.appendEvent(context.runId, 'turn_completed', { turnId, messageId });
       });
@@ -2335,13 +3004,14 @@ export class RunService {
       // A request's own timeout is a failure of that request; only the discussion's limit (timedOut) stops it from outside.
       const aborted = context.stopRequested || context.timedOut || code === 'cancelled';
       // D155: in a group chat one member failing leaves the others free to speak.
-      if (!aborted && context.groupChat) context.turnFailed = true;
+      if (!blind && !aborted && context.groupChat) context.turnFailed = true;
       this.database.transaction(() => {
         persistReasoningIfNeeded();
         this.database.updateMessage(messageId, content, aborted ? 'aborted' : 'failed');
         if (!job) this.database.updateTurn(turnId, { status: transitionTurn('running', aborted ? 'aborted' : 'failed'), partialContent: content });
         this.database.updateAttempt(requestId, { status: aborted ? 'aborted' : 'failed' });
         closeUsage();
+        shiftRunningTurnPointer();
         this.persistElapsed(context);
         this.appendEvent(context.runId, aborted ? 'turn_aborted' : 'turn_failed', { turnId, messageId, error: toPublicError(error, aborted ? 'cancelled' : 'internal_error') });
       });
@@ -2373,6 +3043,9 @@ export class RunService {
           this.database.closeUsage(attempt.requestId, { state: 'unknown' });
           this.appendEvent(context.runId, aborted ? 'turn_aborted' : 'turn_failed', { turnId: turn.id, messageId: message.id,
             error: publicError(context.timedOut ? 'timeout' : aborted ? 'cancelled' : 'internal_error') });
+        }
+        for (const batch of this.database.listBlindBatches(context.runId).filter(item => item.status === 'running')) {
+          this.database.updateBlindBatchStatus(batch.batchId, aborted ? 'aborted' : 'completed');
         }
       }
       this.database.updateRunProgress(context.runId, { elapsedExecutionMs: elapsed });

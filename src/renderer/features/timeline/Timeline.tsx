@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ArrowDown } from 'lucide-react';
 import { TimelineHoldContext } from './hold';
 
-export type TimelineItem = { key: string; render: () => ReactNode };
+export type TimelineItem = { key: string; matchKeys?: readonly string[]; grouped?: boolean; render: (revealedKey?: string) => ReactNode };
 /** Below this many slots everything renders (the common case); above it only what is near the viewport. */
 export const VIRTUALIZE_AT = 150;
 const ESTIMATE = 180, OVERSCAN = 1200, BOTTOM_SLACK = 48;
@@ -88,11 +88,12 @@ export function Timeline({ viewKey, items, contentVersion, header, footer, label
   const [revealed, setRevealed] = useState<{ viewKey: string; key: string }>();
   useLayoutEffect(() => {
     const element = scroller.current; if (!element || !reveal) return;
-    const index = items.findIndex(item => item.key === reveal.key); if (index < 0) return;
+    const index = items.findIndex(item => item.key === reveal.key || item.matchKeys?.includes(reveal.key)); if (index < 0) return;
+    const targetItemKey = items[index]!.key;
     let y = list.current?.offsetTop ?? 0;
     for (let at = 0; at < index; at++) y += heights.current.get(items[at].key) ?? (virtual ? ESTIMATE : 0);
     const node = !virtual && list.current
-      ? [...list.current.children].find((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.key === reveal.key)
+      ? [...list.current.children].find((child): child is HTMLElement => child instanceof HTMLElement && child.dataset.key === targetItemKey)
       : undefined;
     element.scrollTop = Math.max(0, (node ? node.offsetTop : y) - 16);
     atBottom.current = false; setFresh(false); setScrollTop(element.scrollTop); positions.set(viewKey, element.scrollTop);
@@ -140,9 +141,11 @@ export function Timeline({ viewKey, items, contentVersion, header, footer, label
             {virtual && <div aria-hidden style={{ height: before }} />}
             {items.slice(start, end).map(item => {
               const isRevealed = revealed?.viewKey === viewKey && revealed.key === item.key;
+              const revealedChildKey = revealed?.viewKey === viewKey && item.matchKeys?.includes(revealed.key) ? revealed.key : undefined;
+              const rowClass = item.grouped ? 'thread-group' : 'thread-item';
               return virtual
-                ? <Measured key={item.key} id={item.key} onHeight={measure} revealed={isRevealed}>{item.render()}</Measured>
-                : <div key={item.key} className={isRevealed ? 'thread-item is-revealed' : 'thread-item'} data-key={item.key}>{item.render()}</div>;
+                ? <Measured key={item.key} id={item.key} onHeight={measure} revealed={isRevealed} className={rowClass}>{item.render(revealedChildKey)}</Measured>
+                : <div key={item.key} className={isRevealed ? `${rowClass} is-revealed` : rowClass} data-key={item.key}>{item.render(revealedChildKey)}</div>;
             })}
             {virtual && <div aria-hidden style={{ height: after }} />}
           </div>
@@ -154,7 +157,7 @@ export function Timeline({ viewKey, items, contentVersion, header, footer, label
   </TimelineHoldContext.Provider>;
 }
 
-function Measured({ id, onHeight, children, revealed }: { id: string; onHeight: (key: string, height: number) => void; children: ReactNode; revealed?: boolean }) {
+function Measured({ id, onHeight, children, revealed, className = 'thread-item' }: { id: string; onHeight: (key: string, height: number) => void; children: ReactNode; revealed?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current; if (!element) return;
@@ -164,5 +167,5 @@ function Measured({ id, onHeight, children, revealed }: { id: string; onHeight: 
     observer.observe(element);
     return () => observer.disconnect();
   }, [id, onHeight]);
-  return <div ref={ref} className={revealed ? 'thread-item is-revealed' : 'thread-item'} data-key={id}>{children}</div>;
+  return <div ref={ref} className={revealed ? `${className} is-revealed` : className} data-key={id}>{children}</div>;
 }

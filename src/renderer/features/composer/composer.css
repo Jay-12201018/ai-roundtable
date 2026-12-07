@@ -56,6 +56,8 @@
 .chip:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .chip:disabled { color: var(--text-3); cursor: default; }
 .chip[aria-expanded="true"], .chip.is-on { background: var(--accent-soft); color: var(--accent); }
+.chip.blind-toggle { font-weight: 500; }
+.chip.blind-toggle.is-on { border-color: color-mix(in srgb, var(--accent) 32%, transparent); font-weight: 600; }
 .chip.is-warn { color: var(--warn); background: var(--warn-soft); }
 .chip svg { flex: none; }
 .chip-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }

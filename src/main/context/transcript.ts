@@ -89,6 +89,7 @@ export type GroupChatCue = {
   topic?: string;
   priorSpeakers?: string[];
   decision?: true;
+  blind?: true;
 };
 /** D160: how the host's message relates to the chat, as the scheduling model read it, said to the member as what a good turn is here. */
 const relationCues: Record<Exclude<GroupChatRelation, 'resume'>, string> = {
@@ -107,6 +108,7 @@ const intentCues: Record<GroupChatIntent, string> = {
   summarize: '帮大家收个尾：定了什么、还没定什么、下一步谁做。只收这一轮说过的，不加新观点。',
 };
 const decisionCue = '主持人已指定由你做最终拍板：禁止罗列各方原话或和稀泥，必须综合前面各方观点与分歧直接给出：① 最终拍板结论（明确选定哪条方案）；② 核心取舍依据（采纳了哪方关键理由、为何舍弃其他选项）；③ 风险兜底与下一步第一件具体行动。';
+const blindCue = '本轮为背靠背并行盲答：其他成员正与你同时独立作答，彼此完全看不到对方的回答。请直接从你自己的角色视角与依据给出独立立场、核心判断与关键理由，不猜测或铺垫他人看法。';
 const lengthCues: Record<GroupChatLength, string> = {
   short: '一两句话就够。', medium: '几句话说清楚。',
   long: '这次要交付具体内容，可以写长，但每句都要有用。能开工就直接开工：没说明的地方按最常见的做法定，开头用一句话写明你的假设，主持人不同意再改。只有缺了它就完全没法做的事才问，只问一个问题。',
@@ -127,7 +129,7 @@ export function groupChatCueText(member: MemberSnapshot, cue: GroupChatCue): str
   const view = cue.intent === 'reply' && cue.length === 'medium' && !cue.decision ? '主持人想听的是你自己的看法：说你的判断和理由，哪怕你平时负责总结，也别只是把别人说过的理一遍。' : '';
   // D165: the host only said yes. A reminder, a summary or one more question after that is the chat not letting go.
   if (cue.ack) return ['【轮到你说话】', `现在由你（${memberLabel(member)}）接话。主持人只是应了一声，表示知道了或同意了：回一句短的就好（比如“好”“收到”“那就开工”），不要再提醒、总结、追问，也不要重复已经说过的话。`, '直接说，不要加名字或标签。'].join('\n');
-  const prior = cue.priorSpeakers?.length && cue.source !== 'gather' && cue.relation !== 'chitchat'
+  const prior = !cue.blind && cue.priorSpeakers?.length && cue.source !== 'gather' && cue.relation !== 'chitchat'
     ? cue.priorSpeakers.map(name => `「${labelText(name)}」`).join('、')
     : '';
   const antiAnchor = prior
@@ -135,6 +137,7 @@ export function groupChatCueText(member: MemberSnapshot, cue: GroupChatCue): str
     : '';
   const intentPrompt = cue.decision ? decisionCue : (source && cue.intent === 'reply' ? '' : intentCues[cue.intent]);
   return ['【轮到你说话】', `现在由你（${memberLabel(member)}）接话。${resumed}${cue.relation ? relationCues[cue.relation] : ''}${source ?? ''}${intentPrompt}${cue.relation === 'chitchat' ? '' : view}${lengthCues[cue.length]}`,
+    ...(cue.blind ? [blindCue] : []),
     ...(antiAnchor ? [antiAnchor] : []),
     // What the scheduling model wrote is material, quoted like everything a model writes, and says so.
     ...(cue.topic ? ['这一轮在聊什么（程序整理，仅供参考）：', quoteText(cue.topic)] : []),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { ArrowUp, AtSign, Check, ChevronDown, Clock, Ellipsis, Pause, Pin, Play, Square, StepForward, Workflow } from 'lucide-react';
+import { ArrowUp, AtSign, Check, ChevronDown, Clock, Ellipsis, EyeOff, ListOrdered, Pause, Pin, Play, Square, StepForward, Workflow } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
 import type { ReasoningEffort } from '../../../shared/schemas/provider';
 import { Avatar, Button, IconButton, cx, useDismiss } from '../../components/ui';
@@ -52,6 +52,43 @@ function useAutosize(ref: RefObject<HTMLTextAreaElement | null>, value: string, 
 
 const noImages: ImageDraft = { available: false, items: [], error: '', uploading: false, attachmentIds: [], addFiles: () => {}, remove: () => {}, clear: () => {} };
 
+const BLIND_MODE_STORAGE_KEY = 'roundtable.blindMode';
+
+export function readRememberedBlindMode(): boolean {
+  try {
+    const raw = localStorage.getItem(BLIND_MODE_STORAGE_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function writeRememberedBlindMode(value: boolean): void {
+  try {
+    localStorage.setItem(BLIND_MODE_STORAGE_KEY, String(value));
+  } catch {
+    // Ignore storage quota / privacy mode failures; in-window state still works.
+  }
+}
+
+export function BlindModeToggle({ value, onChange, disabled }: { value: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
+  const Icon = value ? EyeOff : ListOrdered;
+  return (
+    <button
+      type="button"
+      className={cx('chip', 'blind-toggle', value && 'is-on')}
+      aria-pressed={value}
+      aria-label={value ? '并行盲答：已开启，点击切换为依次轮流' : '依次轮流：已关闭并行盲答，点击开启'}
+      title="开放问题让成员同时背靠背独立回答（耗时降为 1×，零互相抄袭）；点名与集合聊仍按规则依次回应"
+      disabled={disabled}
+      onClick={() => onChange(!value)}
+    >
+      <Icon aria-hidden size={15} />
+      <span>{value ? '并行盲答' : '依次轮流'}</span>
+    </button>
+  );
+}
+
 export type TaskSettings = {
   outputLimitText: string; setOutputLimitText: (value: string) => void; outputLimitValid: boolean;
   stepMode: boolean; setStepMode: (value: boolean) => void;
@@ -61,6 +98,10 @@ export type TaskSettings = {
     onChange: (value: ReasoningEffort) => void;
     targets?: readonly ReasoningEffortTarget[];
     readinessKnown?: boolean;
+  };
+  blind?: {
+    value: boolean;
+    onChange: (value: boolean) => void;
   };
 };
 
@@ -112,6 +153,12 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
   const [fallbackEffort, setFallbackEffort] = useState<ReasoningEffort>('auto');
   const effortValue = settings.reasoning?.value ?? fallbackEffort;
   const onEffortChange = settings.reasoning?.onChange ?? setFallbackEffort;
+  const [fallbackBlind, setFallbackBlind] = useState<boolean>(() => readRememberedBlindMode());
+  const blindValue = settings.blind?.value ?? fallbackBlind;
+  const onBlindChange = settings.blind?.onChange ?? ((next: boolean) => {
+    setFallbackBlind(next);
+    writeRememberedBlindMode(next);
+  });
   const panelId = useId();
   return <div className={cx('dock', centered && 'is-centered')}>
     <div className="dock-inner" ref={chatDock}>
@@ -158,6 +205,7 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
                 targets={settings.reasoning?.targets}
                 readinessKnown={settings.reasoning?.readinessKnown}
               />
+              {chat && <BlindModeToggle value={blindValue} onChange={onBlindChange} />}
               <IconButton icon={Ellipsis} label="更多设置" className="chip-icon" aria-expanded={open} aria-controls={panelId} onClick={() => setMoreOpen(value => !value)} />
             </div>
             <div className="controls">
@@ -293,8 +341,24 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
   const round = snapshot.groupChat?.round;
   const members = snapshot.execution?.membersSnapshot ?? [];
   const name = (agentId: string | undefined) => members.find(member => member.agentId === agentId)?.displayName ?? '成员';
+  const runningBlind = snapshot.groupChat?.blindBatches?.find(batch => batch.status === 'running');
+  const runningBlindNames = runningBlind && ['running', 'pausing'].includes(snapshot.status)
+    ? runningBlind.turnIds
+        .map(id => snapshot.turns.find(item => item.turnId === id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item && item.status === 'running'))
+        .map(item => name(item.agentId))
+    : [];
   const turn = snapshot.turns.find(item => item.turnId === snapshot.currentTurnId);
   const queue = round?.state === 'open' ? round.queue : [];
+  if (runningBlindNames.length >= 2) {
+    return <div className="next-strip chat-status" role="status" aria-label="谁在说话">
+      <span className="strip-mark"><Logo size={14} /></span>
+      <span>
+        <b>{runningBlindNames.join('、')}</b> 正在并行盲答（彼此不可见）
+        {queue.length > 0 && <> · 接着：<b>{queue.map(item => name(item.agentId)).join('、')}</b></>}
+      </span>
+    </div>;
+  }
   if (!turn && !round?.scheduling && !(queue.length && ['running', 'pausing'].includes(snapshot.status))) {
     // D163: a member who says nothing looks broken unless the page says it was not their turn, and how to hear from them.
     const settledRound = round && (round.state === 'done' || round.state === 'limit') ? round : undefined;
@@ -339,7 +403,7 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
  * 运行中: the box is the interjection box. Enter sends, Shift+Enter adds a line, `@` names the next speaker (D4),
  * and 设为持续指令 turns the text into a standing instruction. The run controls sit at its right.
  */
-export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument, focusNonce = 0 }: {
+export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument, focusNonce = 0, blind, externalPrefill }: {
   snapshot: RunSnapshot; commands: HostCommands; controls?: RunControls;
   /** For a Run that is no longer live: what sits in the primary slot instead of the run controls. */
   settledSlot?: ReactNode; notices?: ReactNode; instructionsWritable: boolean;
@@ -352,6 +416,9 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   reasoningTargets?: readonly ReasoningEffortTarget[]; readinessKnown?: boolean;
   /** D185: focuses the composer immediately after branching into a new discussion. */
   focusNonce?: number;
+  /** D186: group-chat parallel blind-answer toggle & external challenge prefill. */
+  blind?: { value: boolean; onChange: (value: boolean) => void };
+  externalPrefill?: { text: string; nonce: number };
 }) {
   const key = snapshot.runId;
   const [rememberedImages] = useState(() => ({ initial: interjectionImages.get(key) ?? [], save: (items: readonly DraftImage[]) => { if (items.length) interjectionImages.set(key, items); else interjectionImages.delete(key); } }));
@@ -465,10 +532,26 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
       node.setSelectionRange(value.length, value.length);
     });
   };
+  const [fallbackBlind, setFallbackBlind] = useState<boolean>(() => readRememberedBlindMode());
+  const blindValue = blind?.value ?? fallbackBlind;
+  const onBlindChange = blind?.onChange ?? ((next: boolean) => {
+    setFallbackBlind(next);
+    writeRememberedBlindMode(next);
+  });
+  const appliedPrefillNonce = useRef(0);
+  useEffect(() => {
+    if (!externalPrefill || externalPrefill.nonce === appliedPrefillNonce.current) return;
+    appliedPrefillNonce.current = externalPrefill.nonce;
+    prefill(externalPrefill.text);
+  }, [externalPrefill]);
   const send = async () => {
     if (!hasContent || busy || !commands.available) return;
     if (chat) {
-      const result = await commands.request('chat', { kind: 'interject', content: text.trim() ? text : '', ...attached, ...(effortPayload ?? {}) }, { quiet: true });
+      const result = await commands.request(
+        'chat',
+        { kind: 'interject', content: text.trim() ? text : '', ...attached, ...(effortPayload ?? {}), blindMode: blindValue },
+        { quiet: true },
+      );
       commands.report(result.ok ? {} : { error: `没有发出去：${result.message}内容保留在输入框里。` });
       if (result.ok) { setText(''); images.clear(); documents.clear(); }
       return;
@@ -557,6 +640,7 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
             <AttachImageButton draft={images} documentDraft={documents} />
             <button type="button" className="chip" aria-expanded={(chat ? chatMentions.menu : menu) !== undefined} aria-controls={menuId} onClick={() => chat ? chatMentions.toggle() : menu ? setMenu(undefined) : openMenu()}><AtSign aria-hidden size={15} />点名</button>
             <ReasoningEffortPicker value={draftEffort} onChange={setDraftEffort} targets={resolvedTargets} readinessKnown={readinessKnown} disabled={busy} />
+            {chat && <BlindModeToggle value={blindValue} onChange={onBlindChange} disabled={busy} />}
             <button type="button" className="chip" disabled={!text.trim() || busy || !instructionsWritable} title="把这段话作为持续指令：之后每位成员的每次发言都遵守，可随时修改或清除。图片和附件文档不会带进持续指令" onClick={() => void addInstruction()}><Pin aria-hidden size={15} />设为持续指令</button>
           </div>
           {controls ? (chat ? <ChatControls controls={controls} /> : <LiveControls controls={controls} />) : <div className="controls">{settledSlot}</div>}

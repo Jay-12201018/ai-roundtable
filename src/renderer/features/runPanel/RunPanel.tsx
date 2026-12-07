@@ -168,7 +168,13 @@ function MembersTab({ snapshot, commands, providers }: { snapshot: RunSnapshot; 
   const override = snapshot.host?.override;
   const next = ['running', 'pausing', 'paused'].includes(snapshot.status) || override ? nextSpeaker(snapshot) : undefined;
   const nextText = next ? nextSpeakerText(next) : undefined;
-  const speaking = snapshot.turns.find(turn => turn.turnId === snapshot.currentTurnId)?.agentId;
+  const speakingIds = new Set(
+    snapshot.activeTurnIds?.length
+      ? snapshot.activeTurnIds
+          .map(turnId => snapshot.turns.find(turn => turn.turnId === turnId)?.agentId)
+          .filter((id): id is string => Boolean(id))
+      : [snapshot.turns.find(turn => turn.turnId === snapshot.currentTurnId)?.agentId].filter((id): id is string => Boolean(id)),
+  );
   // D110: the member the schedule already has next gets no 点名 (it would only make them speak twice); its row says 下一位.
   const scheduled = scheduledNext(snapshot);
   const disabled = !commands.available || commands.pending !== undefined;
@@ -176,7 +182,7 @@ function MembersTab({ snapshot, commands, providers }: { snapshot: RunSnapshot; 
     <p className="small ctx-lead">{chat ? '在下方输入框里 @ 谁，谁就回应，可以 @ 几位。' : nextText ? `下一位：${nextText.name}（${nextText.source}）${nextText.then ? ` · ${nextText.then}` : ''}`
       : canContinueRun(snapshot) ? '讨论已结束。可以在下方输入框里继续：所有成员各回应一次，或用 @ 只让一位回应。' : '下一位：暂无（运行未在进行，或计划的回合已用完）'}</p>
     {members.map(member => {
-      const state = member.agentId === speaking ? (chat ? '正在输入' : '正在发言') : override?.agentId === member.agentId ? '已点名' : next?.agentId === member.agentId ? '下一位' : undefined;
+      const state = speakingIds.has(member.agentId) ? (chat ? '正在输入' : '正在发言') : override?.agentId === member.agentId ? '已点名' : next?.agentId === member.agentId ? '下一位' : undefined;
       return <div key={member.agentId} className="member-row"><Avatar name={member.displayName} />
         <div className="info"><b>{member.displayName}</b><small>角色：{member.roleTemplateId || '未记录'} · {modelLabel(member, providers)}</small></div>
         {state && <Pill tone={state === '正在发言' || state === '正在输入' ? 'live' : 'neutral'}>{state}</Pill>}

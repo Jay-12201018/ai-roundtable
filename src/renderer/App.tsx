@@ -18,8 +18,9 @@ import { timelineSlots, useHostCommands, useSummaryCommands } from './features/h
 import { UsagePage } from './features/usage';
 import { DiscussionTimeline, RunNotices, SummaryDialog, providerNamesFrom } from './features/timeline';
 import { MemoryUsage } from './features/memory';
-import { HostComposer, TaskComposer, interjectionBoxFor, type RunControls } from './features/composer/Composer';
+import { HostComposer, TaskComposer, interjectionBoxFor, readRememberedBlindMode, writeRememberedBlindMode, type RunControls } from './features/composer/Composer';
 import { catalogServiceForMember, readRememberedReasoningEffort, writeRememberedReasoningEffort, type ReasoningEffortTarget } from './features/composer/ReasoningEffortPicker';
+import { isGroupChatSnapshot } from '../shared/schemas/groupChat';
 import { RunPanel, type PanelTab } from './features/runPanel/RunPanel';
 import { ArtifactReader, ArtifactsPanel, GenerateDialog, useArtifacts, useProjectArtifacts } from './features/artifacts';
 import type { ArtifactKind, ProjectArtifact } from '../shared/schemas/artifact';
@@ -96,6 +97,13 @@ export function App() {
     setReasoningEffortState(value);
     writeRememberedReasoningEffort(value);
   }, []);
+  const blindModeRef = useRef<boolean>(readRememberedBlindMode());
+  const [blindMode, setBlindModeState] = useState<boolean>(() => blindModeRef.current);
+  const setBlindMode = useCallback((value: boolean) => {
+    blindModeRef.current = value;
+    setBlindModeState(value);
+    writeRememberedBlindMode(value);
+  }, []);
   const [notifyOnComplete, setNotifyOnCompleteState] = useState<boolean>(() => readNotifyOnComplete());
   const setNotifyOnComplete = useCallback((value: boolean) => {
     setNotifyOnCompleteState(value);
@@ -108,6 +116,7 @@ export function App() {
       start: input => api.run.start({
         ...input,
         ...(reasoningEffortRef.current !== 'auto' ? { reasoningEffort: reasoningEffortRef.current } : {}),
+        ...(isGroupChatSnapshot(input.workflowSnapshot) ? { blindMode: blindModeRef.current } : {}),
       }),
     },
   }, localStorage, { requireRoom: true }));
@@ -166,6 +175,9 @@ export function App() {
   const [forkingMessageId, setForkingMessageId] = useState<string>();
   const [forkNotice, setForkNotice] = useState<{ runId: string; text: string }>();
   const [forkError, setForkError] = useState<{ runId: string; text: string }>();
+  const [analyzingBatchId, setAnalyzingBatchId] = useState<string>();
+  const [hostPrefill, setHostPrefill] = useState<{ runId: string; text: string; nonce: number }>();
+  const hostPrefillNonceRef = useRef(0);
   // D147 / D184: images and documents going with the goal wait here until the discussion starts.
   const taskImages = useImageDraft(api.attachment);
   const taskDocuments = useDocumentDraft(api.attachment);
@@ -626,8 +638,27 @@ export function App() {
   const runStatus = snapshot?.status;
   // D098: while a Run is live, the start button turns into its controls in place, so the host never chases them.
   const runActive = liveStatuses.includes(runStatus ?? '') || stopEnabled;
-  const activeTurn = snapshot?.turns.find(turn => turn.turnId === snapshot.currentTurnId) ?? snapshot?.turns.find(turn => turn.status === 'running');
-  const speaker = snapshot?.execution?.membersSnapshot?.find(member => member.agentId === activeTurn?.agentId)?.displayName;
+  const activeTurnIds = snapshot?.activeTurnIds?.length
+    ? snapshot.activeTurnIds
+    : snapshot?.currentTurnId
+      ? [snapshot.currentTurnId]
+      : snapshot?.turns.filter(turn => turn.status === 'running').map(turn => turn.turnId) ?? [];
+  const activeTurns = activeTurnIds
+    .map(id => snapshot?.turns.find(turn => turn.turnId === id))
+    .filter((turn): turn is NonNullable<typeof turn> => Boolean(turn));
+  const activeTurn = activeTurns[0];
+  const activeSpeakers = activeTurns
+    .map(turn => snapshot?.execution?.membersSnapshot?.find(member => member.agentId === turn.agentId)?.displayName)
+    .filter((name): name is string => Boolean(name));
+  const speaker = activeSpeakers.length > 1 ? activeSpeakers.join('、') : activeSpeakers[0];
+  const runningBlindBatch = snapshot?.groupChat?.blindBatches?.find(batch => batch.status === 'running');
+  const parallelBlindNames = runningBlindBatch && (runStatus === 'running' || runStatus === 'pausing')
+    ? runningBlindBatch.turnIds
+        .map(id => snapshot?.turns.find(turn => turn.turnId === id))
+        .filter((turn): turn is NonNullable<typeof turn> => Boolean(turn && turn.status === 'running'))
+        .map(turn => snapshot?.execution?.membersSnapshot?.find(member => member.agentId === turn.agentId)?.displayName)
+        .filter((name): name is string => Boolean(name))
+    : [];
   // Stop ends the Run and may abort a request already sent; it asks once, without covering Pause.
   const requestInFlight = runStatus === 'running' || runStatus === 'pausing' || runStatus === 'cancelling' || Boolean(snapshot?.host?.generation);
 
@@ -895,8 +926,10 @@ export function App() {
   const flowStep = flow ? Math.min(flow.totalTurns, flow.completedTurns + (activeTurn && !activeTurn.overrideActionId ? 1 : 0)) : 0;
   const statusDetail = [
     snapshot && room?.kind === 'project' ? room.name : undefined,
-    snapshot?.groupChat ? undefined : flow ? `第 ${Math.max(1, flowStep)}/${flow.totalTurns} 步${flowStage ? ` · ${stageLabels[flowStage.kind]}` : ''}${activeTurn && speaker ? ` · ${speaker}正在发言` : ''}`
-      : activeTurn && snapshot ? `第 ${snapshot.turns.indexOf(activeTurn) + 1} 回合${speaker ? ` · ${speaker}正在发言` : ''}` : undefined,
+    snapshot?.groupChat
+      ? (parallelBlindNames.length >= 2 ? `${parallelBlindNames.join('、')} 正在并行盲答（彼此不可见）` : undefined)
+      : flow ? `第 ${Math.max(1, flowStep)}/${flow.totalTurns} 步${flowStage ? ` · ${stageLabels[flowStage.kind]}` : ''}${activeTurn && speaker ? ` · ${speaker}正在发言` : ''}`
+        : activeTurn && snapshot ? `第 ${snapshot.turns.indexOf(activeTurn) + 1} 回合${speaker ? ` · ${speaker}正在发言` : ''}` : undefined,
     flow ? workflowTemplateLabels[flow.templateId] : snapshot?.groupChat ? groupChatMode.label : undefined,
     syncStatus === 'syncing' ? '正在同步运行状态' : undefined,
     pending ? '操作已发送，等待确认' : undefined,
@@ -995,6 +1028,25 @@ export function App() {
     setForkError(prev => (prev && prev.runId !== activeRunId ? undefined : prev));
   }, [snapshot?.runId, snapshot?.status, runId]);
 
+  const analyzeBlindBatch = useCallback(async (batchId: string) => {
+    const currentRunId = snapshot?.runId;
+    if (!currentRunId || !api.run.analyzeBlindBatch || analyzingBatchId) return;
+    setAnalyzingBatchId(batchId);
+    try {
+      await api.run.analyzeBlindBatch({ runId: currentRunId, batchId });
+      await session.synchronize();
+    } catch {
+      await session.synchronize();
+    } finally {
+      setAnalyzingBatchId(prev => (prev === batchId ? undefined : prev));
+    }
+  }, [api.run, analyzingBatchId, session, snapshot?.runId]);
+
+  const prefillBlindChallenge = useCallback((promptText: string) => {
+    if (!snapshot?.runId) return;
+    setHostPrefill({ runId: snapshot.runId, text: promptText, nonce: ++hostPrefillNonceRef.current });
+  }, [snapshot?.runId]);
+
   const activeScenarioForRoom = activeScenario?.roomId === roomId ? activeScenario : undefined;
   const activeScenarioPreset = activeScenarioForRoom ? findScenarioPreset(activeScenarioForRoom.presetId) : undefined;
 
@@ -1016,7 +1068,8 @@ export function App() {
     imageNotes={roomMembers ? imageAudienceNotes(speakersOf(stored.draft, roomMembers).map(member => ({ name: member.displayName, support: member.providerId || member.builtInDemo ? memberImageSupport(member, providers, readiness.rows) : undefined }))) : []}
     settings={{ outputLimitText, setOutputLimitText, outputLimitValid: outputTokenLimit !== undefined,
       stepMode, setStepMode, workflowLabel, onOpenWorkflow: roomId && snapshot ? () => setWorkflowOpen(true) : undefined,
-      reasoning: { value: reasoningEffort, onChange: setReasoningEffort, targets: taskReasoningTargets, readinessKnown } }} />;
+      reasoning: { value: reasoningEffort, onChange: setReasoningEffort, targets: taskReasoningTargets, readinessKnown },
+      blind: { value: blindMode, onChange: setBlindMode } }} />;
 
   const composer = (() => {
     if (page !== 'discussion') return null;
@@ -1034,6 +1087,8 @@ export function App() {
       instructionsWritable={snapshot.status !== 'idle' && snapshot.status !== 'cancelling'} notices={<>{syncNotices}{otherLive && !runActive ? taskNotices : undefined}{forkComposerNotice}</>}
       continueApi={api.run} onContinued={synchronizeHost} attachmentApi={api.attachment} onPreviewDocument={setPreviewDoc} imageSupport={member => memberImageSupport(member, providers, readiness.rows)}
       reasoningTargets={hostReasoningTargets} readinessKnown={readinessKnown} focusNonce={hostFocusNonce}
+      blind={{ value: blindMode, onChange: setBlindMode }}
+      externalPrefill={hostPrefill?.runId === snapshot.runId ? { text: hostPrefill.text, nonce: hostPrefill.nonce } : undefined}
       settledSlot={<Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
         onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button>} />;
     return renderTaskComposer(false);
@@ -1047,6 +1102,9 @@ export function App() {
       onPreviewDocument={setPreviewDoc}
       onForkMessage={api.run.fork && !room?.archivedAt ? (messageId, messageNumber) => void forkFromMessage(messageId, messageNumber) : undefined}
       forkingMessageId={forkingMessageId}
+      onAnalyzeBlindBatch={api.run.analyzeBlindBatch && !room?.archivedAt ? batchId => void analyzeBlindBatch(batchId) : undefined}
+      analyzingBatchId={analyzingBatchId}
+      onPrefillChallenge={!room?.archivedAt ? prefillBlindChallenge : undefined}
       header={<><MemoryUsage api={api.memory} roomId={snapshot.roomId} roomKind={room?.kind === 'project' ? 'project' : 'standalone'} />
         {snapshot.groupChat ? <><div className="sys-line">{groupChatMode.label}{runMembers?.length ? ` · ${runMembers.join('、')}` : ''}</div>
         <article className="msg is-host" aria-label="主持人的第一条消息"><div className="host-label"><span>主持人</span></div><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} align="right" onPreview={setPreviewDoc} /><div className="bubble">{snapshot.execution?.task}</div></article></>

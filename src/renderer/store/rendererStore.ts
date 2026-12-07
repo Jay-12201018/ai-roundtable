@@ -136,9 +136,13 @@ export function createRendererStore() {
         const messageIndex = snapshot.messages.findIndex((message) => message.id === targetMessageId);
         const message = snapshot.messages[messageIndex];
         const attempt = snapshot.attempts?.find((item) => item.requestId === event.requestId);
+        const activeTurnMatches = Boolean(turn) && (
+          snapshot.activeTurnIds !== undefined
+            ? snapshot.activeTurnIds.includes(turn.turnId)
+            : snapshot.currentTurnId === undefined || snapshot.currentTurnId === turn.turnId
+        );
         if (!turn || !message || turn.runId !== event.runId
-          || (!isRegenerationJob && (turn.requestId !== event.requestId || turn.status !== 'running'
-            || snapshot.currentTurnId !== undefined && snapshot.currentTurnId !== turn.turnId))
+          || (!isRegenerationJob && (turn.requestId !== event.requestId || turn.status !== 'running' || !activeTurnMatches))
           || (isRegenerationJob && (turn.status !== 'completed' || snapshot.currentTurnId !== undefined))
           || message.status !== 'streaming'
           || snapshot.attempts !== undefined && (!attempt || attempt.runId !== event.runId

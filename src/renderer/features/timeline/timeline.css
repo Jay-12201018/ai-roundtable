@@ -114,7 +114,7 @@
 
 /* D149: a chat is many short lines. What a reply offers appears on the reply being looked at, in a row that keeps its place; keyboard focus shows it too. */
 .thread > .msg.is-host { margin-bottom: 20px; }
-.thread-item:has(> .msg.is-chat), .thread-item:has(> .task-plan-card) { padding-bottom: 20px; }
+.thread-item:has(> .msg.is-chat), .thread-item:has(> .task-plan-card), .thread-group { padding-bottom: 20px; }
 /* The row sits over the reply's own first line, at its right, so it takes no room of its own between two replies. */
 .msg.is-chat .msg-foot { position: absolute; top: 0; right: 0; margin: 0; min-height: 28px; padding-left: 12px; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .12s; }
 .msg.is-chat .msg-foot .grow { display: none; }
@@ -191,4 +191,333 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .reasoning-dot { animation: none; }
+}
+
+/* D186: parallel blind-answer group, side-by-side comparison grid, and consensus/divergence synthesis card. */
+.thread:has(.blind-group.is-compare) { max-width: min(1140px, 100%); }
+.thread:has(.blind-group.is-compare) > .msg.is-host,
+.thread:has(.blind-group.is-compare) > .goal-card,
+.thread:has(.blind-group.is-compare) > .sys-line,
+.thread:has(.blind-group.is-compare) > .run-notices,
+.thread:has(.blind-group.is-compare) > .thread-list > .thread-item {
+  max-width: var(--reading-width);
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+.blind-group {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.blind-group.is-running { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+.blind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.blind-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+}
+.blind-status > svg { color: var(--accent); flex: none; }
+.blind-status b { font-weight: 600; white-space: nowrap; }
+.blind-meta { color: var(--text-2); overflow-wrap: anywhere; }
+.blind-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  animation: ui-pulse 1.6s ease-in-out infinite;
+}
+.blind-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  flex: none;
+}
+.blind-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: calc(var(--r-sm) - 2px);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.blind-view-btn:hover { color: var(--text); }
+.blind-view-btn.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+  font-weight: 600;
+}
+.blind-view-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.blind-grid {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+.blind-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 600px) {
+  .blind-grid, .blind-grid[data-cols="2"] { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1023px) {
+  .blind-grid, .blind-grid[data-cols="2"] { grid-template-columns: minmax(0, 1fr); }
+}
+.blind-grid > .blind-item {
+  padding-bottom: 0;
+  min-width: 0;
+  display: flex;
+}
+.blind-grid > .blind-item > .msg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  --msg-indent: 0px;
+}
+.blind-grid > .blind-item > .msg.is-live {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+}
+.blind-grid > .blind-item.is-revealed > .msg {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.blind-grid .msg-head { gap: 5px; align-items: center; flex-wrap: nowrap; }
+.blind-grid .msg-name { white-space: nowrap; flex: none; }
+.blind-grid .msg-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blind-grid .msg-body { flex: 1 1 auto; margin-top: 8px; min-width: 0; }
+.blind-grid .msg-body .md { font-size: 14px; line-height: 22px; }
+.blind-grid .msg.is-chat .msg-foot {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  background: transparent;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  min-height: 24px;
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.blind-grid .msg.is-chat .msg-foot .usage-tag {
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  flex: none;
+}
+.blind-grid .msg.is-chat .msg-foot .icon-btn {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.blind-grid .msg.is-chat .msg-foot .icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+.blind-grid .msg.is-chat .msg-foot .grow { display: block; }
+.blind-grid .msg-details { margin: 8px 0 0; }
+
+.blind-timeline { padding: 16px 18px 4px; }
+.blind-timeline > .blind-item:last-child { padding-bottom: 14px; }
+
+.blind-foot {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.blind-actions-wrap { display: grid; gap: 6px; }
+.blind-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+.blind-hint-note {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-3);
+}
+.blind-generating {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.blind-analysis-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--danger);
+}
+.blind-analysis-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.blind-analysis-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.blind-analysis-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+.blind-analysis-title > svg { color: var(--accent); flex: none; }
+.blind-analysis-badge {
+  font-size: 12px;
+  line-height: 18px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+.blind-analysis-summary {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 22px;
+  color: var(--text);
+}
+.blind-analysis-sections { display: grid; gap: 12px; }
+.blind-subhead {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: .02em;
+}
+.blind-subhead > svg { color: var(--success); flex: none; }
+.blind-consensus-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+.blind-consensus-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--text);
+}
+.blind-consensus-list li > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--success);
+}
+.blind-empty-note { margin: 0; }
+.blind-div-grid { display: grid; gap: 10px; }
+.blind-div-item {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+}
+.blind-div-topic {
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+.blind-div-positions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.blind-div-pos {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 8px 10px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.blind-div-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+.blind-div-stance {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.blind-analysis-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blind-dot { animation: none; }
 }

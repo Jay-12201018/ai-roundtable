@@ -187,11 +187,29 @@ export class DiscussionExportService {
     lines.push('', '---', '');
 
     const entries = activeTimelineEntries(snapshot);
+    const blindBatches = snapshot.groupChat?.blindBatches ?? [];
+    const firstBatchByTurnId = new Map<string, (typeof blindBatches)[number]>();
+    const lastBatchByTurnId = new Map<string, (typeof blindBatches)[number]>();
+    const batchByTurnId = new Map<string, (typeof blindBatches)[number]>();
+    for (const batch of blindBatches) {
+      const presentTurnIds = batch.turnIds.filter(turnId => entries.some(entry => entry.turnId === turnId));
+      for (const turnId of presentTurnIds) batchByTurnId.set(turnId, batch);
+      if (presentTurnIds.length > 0) {
+        firstBatchByTurnId.set(presentTurnIds[0]!, batch);
+        lastBatchByTurnId.set(presentTurnIds[presentTurnIds.length - 1]!, batch);
+      }
+    }
     if (entries.length === 0) {
       lines.push('（暂无讨论发言）', '');
     } else {
       for (const entry of entries) {
         const { message } = entry;
+        const startBatch = entry.turnId ? firstBatchByTurnId.get(entry.turnId) : undefined;
+        if (startBatch) {
+          const statusNote = startBatch.status === 'aborted' ? '已中止' : '0 锚定独立完成';
+          lines.push(`> **背靠背并行盲答**（${startBatch.turnIds.length} 位成员独立作答 · ${statusNote}）`, '');
+        }
+        const inBatch = entry.turnId ? batchByTurnId.has(entry.turnId) : false;
         if (entry.author === 'summary') {
           const summary = snapshot.summaries?.find(item => item.slotId === entry.slotId);
           const range = summary ? `（涵盖第 ${summary.firstNumber}–${summary.lastNumber} 条发言）` : '';
@@ -203,7 +221,7 @@ export class DiscussionExportService {
           const member = turn ? members.find(item => item.agentId === turn.agentId) : undefined;
           const speaker = member?.displayName ?? message.senderName;
           const model = memberModelLabel(member, modelNames);
-          lines.push(`## #${entry.number} ${speaker}${model ? `（${model}）` : ''}`, '');
+          lines.push(`## #${entry.number} ${speaker}${model ? `（${model}）` : ''}${inBatch ? ' · 并行盲答' : ''}`, '');
         }
 
         if (rawInput.includeReasoning && message.reasoning?.trim()) {
@@ -219,6 +237,29 @@ export class DiscussionExportService {
         else if (message.status === 'streaming') bodyParts.push('（生成中）');
 
         lines.push(bodyParts.length ? bodyParts.join('\n\n') : '（无正文）', '');
+
+        const endBatch = entry.turnId ? lastBatchByTurnId.get(entry.turnId) : undefined;
+        if (endBatch?.analysisStatus === 'completed' && endBatch.analysis) {
+          const { analysis } = endBatch;
+          lines.push('### 本轮共识与分歧提炼', '');
+          if (analysis.summary) lines.push(analysis.summary, '');
+          if (analysis.consensus.length) {
+            lines.push('**共识点：**', '');
+            for (const item of analysis.consensus) lines.push(`- ${item}`);
+            lines.push('');
+          }
+          if (analysis.divergences.length) {
+            lines.push('**分歧对比：**', '');
+            for (const div of analysis.divergences) {
+              lines.push(`- **${div.topic}**`);
+              for (const pos of div.positions) lines.push(`  - **${pos.speaker}**：${pos.stance}`);
+            }
+            lines.push('');
+          }
+          if (analysis.suggestedQuestion) {
+            lines.push(`> 建议交叉质疑：${analysis.suggestedQuestion}`, '');
+          }
+        }
       }
     }
 

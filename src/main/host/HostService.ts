@@ -41,6 +41,7 @@ export class HostService {
             attachments: images,
             ...(documents.length ? { documents } : {}),
             ...(command.reasoningEffort !== undefined ? { reasoningEffort: command.reasoningEffort } : {}),
+            ...(command.blindMode !== undefined ? { blindMode: command.blindMode } : {}),
           }, messageId => this.result(record({ resultMessageId: messageId })));
         }
         this.assertWritable(run.status, false);
