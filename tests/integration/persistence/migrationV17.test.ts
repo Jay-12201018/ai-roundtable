@@ -110,7 +110,7 @@ describe('migration 17 (D167): rooms become projects', () => {
 
     const raw = new Sqlite(path);
     try {
-      expect(validateDatabase(raw).schemaVersion).toBe(20);
+      expect(validateDatabase(raw).schemaVersion).toBe(21);
       expect(raw.prepare('SELECT version FROM schema_backups').pluck().all()).toEqual([16]);
       // Row for row: nothing but the lineup was added, and nothing that was there changed (only additive NULL columns in later migrations).
       for (const table of ['workflow_runs', 'turns', 'messages', 'run_events']) expect(JSON.stringify(raw.prepare(`SELECT ${tableColumns[table]} FROM ${table} ORDER BY rowid`).all())).toBe(kept[table]);
@@ -142,7 +142,7 @@ describe('migration 17 (D167): rooms become projects', () => {
     expect(() => raw.prepare('UPDATE rooms SET brief=? WHERE id=?').run('长'.repeat(4001), 'p')).toThrow();
     // A 独立讨论 may become a project later (the second phase can offer that); the lineup never changes.
     raw.prepare("UPDATE rooms SET kind='project' WHERE id='s'").run();
-    expect(validateDatabase(raw).schemaVersion).toBe(20);
+    expect(validateDatabase(raw).schemaVersion).toBe(21);
     db.close();
   });
 

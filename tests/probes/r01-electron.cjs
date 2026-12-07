@@ -169,8 +169,9 @@ async function probe() {
     // R13B added the summary and usage groups: typed methods only, still no generic invoke/send.
     // R14 added artifact: typed methods only; a file export asks Main's save dialog, the page never passes a path.
     // D147 added attachment: bytes go in, and nothing reads a file or takes a path.
-    check(api && JSON.stringify(Object.keys(api).sort()) === JSON.stringify(['app', 'artifact', 'attachment', 'codeExport', 'host', 'memory', 'room', 'rooms', 'run', 'settings', 'summary', 'usage']), 'Unexpected Bridge top-level API');
+    check(api && JSON.stringify(Object.keys(api).sort()) === JSON.stringify(['app', 'artifact', 'attachment', 'codeExport', 'host', 'memory', 'room', 'rooms', 'run', 'search', 'settings', 'summary', 'usage']), 'Unexpected Bridge top-level API');
     check(JSON.stringify(Object.keys(api.app)) === JSON.stringify(['notify']) && typeof api.app.notify === 'function' && !('invoke' in api.app) && !('send' in api.app), 'Unexpected app API');
+    check(JSON.stringify(Object.keys(api.search)) === JSON.stringify(['query']) && typeof api.search.query === 'function' && !('invoke' in api.search) && !('send' in api.search), 'Unexpected search API');
     check(JSON.stringify(Object.keys(api.attachment)) === JSON.stringify(['addImage']) && typeof api.attachment.addImage === 'function' && !('invoke' in api.attachment) && !('send' in api.attachment), 'Unexpected attachment API');
     check(JSON.stringify(Object.keys(api.codeExport)) === JSON.stringify(['chooseRoot', 'preview', 'write']), 'Unexpected code export surface');
     check(JSON.stringify(Object.keys(api.artifact)) === JSON.stringify(['preview', 'generate', 'list', 'listProject', 'getVersion', 'edit', 'export', 'listCodeCandidates'])
@@ -181,7 +182,7 @@ async function probe() {
     check(JSON.stringify(Object.keys(api.room).sort()) === JSON.stringify(['createDemo', 'getMessages']), 'Unexpected room API');
     // R11 added previewWorkflow (a bounded preview that neither reads a Key nor sends a request).
     // Discussion continuity added previewContinuation and continueDiscussion (D111); D180 added rename.
-    const expected = ['continueDiscussion', 'continueMessage', 'getSnapshot', 'onEvent', 'pause', 'previewContinuation', 'previewWorkflow', 'recoverInterruptedRun', 'rename', 'resumeRun', 'retryTurn', 'start', 'step', 'stop', 'subscribe'];
+    const expected = ['continueDiscussion', 'continueMessage', 'exportMarkdown', 'getSnapshot', 'onEvent', 'pause', 'previewContinuation', 'previewWorkflow', 'recoverInterruptedRun', 'rename', 'resumeRun', 'retryTurn', 'start', 'step', 'stop', 'subscribe'];
     check(JSON.stringify(Object.keys(api.run).sort()) === JSON.stringify(expected), 'Unexpected run API');
     const configurationKeys = {
       rooms: ['archiveAgent','archiveRoom','createAgent','createRoom','createStandalone','deleteAgent','deleteRoom','getAgentConfiguration','getLineup','getRoomConfiguration','listAgentConfigurations','listRoomMessages','listRoomRuns','listRooms','listStandalone','reorderAgents','updateAgent','updateRoom'],

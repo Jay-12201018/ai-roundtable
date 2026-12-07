@@ -37,6 +37,20 @@ export const continueMessageInputSchema = z.object({ runId: idSchema, messageId:
 export const RUN_TITLE_MAX_CHARS = 60;
 export const renameRunInputSchema = z.object({ runId: idSchema, title: z.string().trim().min(1).max(RUN_TITLE_MAX_CHARS) }).strict();
 export const renameRunResultSchema = z.object({ runId: idSchema, title: z.string().trim().min(1).max(RUN_TITLE_MAX_CHARS) }).strict();
+/** D183: export a whole discussion as clean Markdown to clipboard or a Main-owned save dialog. */
+export const exportRunMarkdownInputSchema = z.object({
+  runId: idSchema,
+  target: z.enum(['clipboard', 'file']),
+  includeReasoning: z.boolean().optional(),
+  includeArtifacts: z.boolean().optional(),
+}).strict();
+export const exportRunMarkdownResultSchema = z.object({
+  runId: idSchema,
+  target: z.enum(['clipboard', 'file']),
+  text: z.string().max(4_000_000).optional(),
+  saved: z.boolean(),
+  fileName: z.string().max(260).optional(),
+}).strict();
 export const recoveryInputSchema = z.object({ runId: idSchema, decision: interruptedRunDecisionSchema }).strict();
 
 export const turnSnapshotSchema = z.object({

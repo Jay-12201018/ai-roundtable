@@ -59,7 +59,7 @@ describe('migration 20 (D180 run title + D181 message reasoning)', () => {
       expect(db.getMessage('message')?.reasoning).toBe('先比较方案利弊，再给出结论。');
       const raw = new Sqlite(path, { readonly: true });
       try {
-        expect(validateDatabase(raw).schemaVersion).toBe(20);
+        expect(validateDatabase(raw).schemaVersion).toBe(21);
       } finally {
         raw.close();
       }

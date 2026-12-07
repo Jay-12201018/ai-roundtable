@@ -371,8 +371,16 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
       if (!runCols.includes('title') || !msgCols.includes('reasoning_text')) throw new Error('Recovery v20 schema is incomplete');
       assertNoRows(db, "SELECT 1 FROM workflow_runs WHERE title IS NOT NULL AND (length(trim(title)) = 0 OR length(title) > 80) LIMIT 1", 'Invalid run title');
     }
+    if (version >= 21) {
+      if (!tables.includes('messages_fts') || !tables.includes('artifacts_fts')) throw new Error('Recovery v21 schema is incomplete');
+      for (const trigger of ['messages_fts_insert', 'messages_fts_update', 'messages_fts_delete', 'artifacts_fts_insert', 'artifacts_fts_update', 'artifacts_fts_delete']) {
+        if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(trigger)) throw new Error('Missing full-text search index trigger');
+      }
+    }
     hash.update(JSON.stringify(schema));
     for (const table of tables) {
+      // D183: FTS5 internal shadow tables (e.g. *_config WITHOUT ROWID) are managed by SQLite; hash the virtual table itself instead.
+      if (table.startsWith('messages_fts_') || table.startsWith('artifacts_fts_')) continue;
       hash.update(JSON.stringify(table));
       const identifier = '"' + table.replaceAll('"', '""') + '"';
       for (const row of db.prepare(`SELECT * FROM ${identifier} ORDER BY rowid`).safeIntegers().raw().iterate()) {

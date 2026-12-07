@@ -20,6 +20,8 @@ import { ContractError } from '../shared/contracts/errors';
 import { UsageService } from './usage/UsageService';
 import { ArtifactService } from './artifact/ArtifactService';
 import { CodeExportService } from './export/CodeExportService';
+import { DiscussionExportService } from './export/DiscussionExportService';
+import { SearchService } from './search/SearchService';
 import { AttachmentStore } from './attachments/AttachmentStore';
 import { MemoryService } from './memory/MemoryService';
 import { MemoryOrganizer } from './memory/MemoryOrganizer';
@@ -37,6 +39,8 @@ let hostService: HostService | undefined;
 let usageService: UsageService | undefined;
 let artifactService: ArtifactService | undefined;
 let codeExportService: CodeExportService | undefined;
+let discussionExportService: DiscussionExportService | undefined;
+let searchService: SearchService | undefined;
 let attachmentStore: AttachmentStore | undefined;
 let memoryService: MemoryService | undefined;
 let memoryOrganizer: MemoryOrganizer | undefined;
@@ -117,6 +121,8 @@ if (!hasLock) {
       try { realUserData = realpathSync(userData); } catch { /* the folder exists once the database is open; keep the configured path */ }
       codeExportService = new CodeExportService(database, runId => artifactsForExport.listCodeCandidates({ runId }), runService,
         { protectedDirs: [...new Set([userData, realUserData])] });
+      discussionExportService = new DiscussionExportService(database, runService);
+      searchService = new SearchService(database);
       hostService = new HostService(database, runService);
       createAppWindow();
       app.on('activate', () => {
@@ -136,11 +142,13 @@ if (!hasLock) {
 function createAppWindow(): void {
   if (shutdownRequested) return;
   try {
-    if (!runService || !roomService || !settingsService || !hostService || !usageService || !artifactService || !codeExportService || !attachmentStore || !memoryService) throw new Error('Run service is not initialized');
+    if (!runService || !roomService || !settingsService || !hostService || !usageService || !artifactService || !codeExportService || !discussionExportService || !searchService || !attachmentStore || !memoryService) throw new Error('Run service is not initialized');
     const attachments = attachmentStore;
     const usage = usageService;
     const artifacts = artifactService;
     const codeExport = codeExportService;
+    const discussionExport = discussionExportService;
+    const search = searchService;
     const memories = memoryService;
     disposeCurrentIpc();
     const createdWindow = createMainWindow();
@@ -158,6 +166,11 @@ function createAppWindow(): void {
         });
         notification.show();
       },
+    }, search: { query: input => Promise.resolve(search.query(input)) }, discussionExport: {
+      exportMarkdown: (owner, input) => discussionExport.exportMarkdown(input, async defaultName => {
+        const result = await dialog.showSaveDialog(owner, { title: '导出讨论为 Markdown', defaultPath: join(app.getPath('documents'), defaultName), filters: [{ name: 'Markdown', extensions: ['md'] }] });
+        return result.canceled || !result.filePath ? undefined : result.filePath;
+      }),
     }, run: runService, rooms: roomService, settings: settingsService, host: hostService, memory: {
       getSettings: () => memories.getSettings(), setEnabled: enabled => memories.setEnabled(enabled),
       getProjectSettings: projectRoomId => memories.getProjectSettings(projectRoomId),

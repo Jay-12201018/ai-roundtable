@@ -3,7 +3,8 @@ import { workflowPreviewInputSchema, workflowPreviewSchema } from '../schemas/wo
 import { createDemoInputSchema, createDemoResultSchema, notifyInputSchema, roomMessagesSchema } from '../schemas/app';
 import { idSchema, PROTOCOL_VERSION } from '../schemas/common';
 import { apiErrorSchema } from '../schemas/error';
-import { continueMessageInputSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
+import { continueMessageInputSchema, exportRunMarkdownInputSchema, exportRunMarkdownResultSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
+import { searchQueryInputSchema, searchQueryResultSchema } from '../schemas/search';
 import { ContractError } from './errors';
 import { roomManagementContracts, providerSettingsContracts } from './configuration';
 import { compareRunPositions } from '../schemas/configuration';
@@ -26,6 +27,7 @@ export function ipcResponseSchema<T extends z.ZodType>(data: T) {
 }
 export const ipcContracts = {
   'app.notify': { input: notifyInputSchema, output: z.undefined() },
+  'search.query': { input: searchQueryInputSchema, output: searchQueryResultSchema },
   'room.createDemo': { input: createDemoInputSchema, output: createDemoResultSchema },
   'room.getMessages': { input: idSchema, output: roomMessagesSchema },
   'run.getSnapshot': { input: idSchema, output: runSnapshotSchema },
@@ -33,6 +35,7 @@ export const ipcContracts = {
   'run.previewWorkflow': { input: workflowPreviewInputSchema, output: workflowPreviewSchema },
   'run.start': { input: startRunInputSchema, output: runSnapshotSchema },
   'run.rename': { input: renameRunInputSchema, output: renameRunResultSchema },
+  'run.exportMarkdown': { input: exportRunMarkdownInputSchema, output: exportRunMarkdownResultSchema },
   'run.pause': { input: idSchema, output: z.undefined() },
   'run.stop': { input: idSchema, output: z.undefined() },
   'run.step': { input: idSchema, output: z.undefined() },
@@ -144,6 +147,14 @@ export function parseIpcOutput<C extends IpcChannel>(channel: C, input: IpcInput
   }
   if (channel === 'run.rename' || channel === 'run.previewContinuation' || channel === 'summary.preview' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke') {
     matches = (data as { runId: string }).runId === (input as { runId: string }).runId;
+  }
+  if (channel === 'run.exportMarkdown') {
+    const result = data as IpcOutput<'run.exportMarkdown'>;
+    const request = input as IpcInput<'run.exportMarkdown'>;
+    matches = result.runId === request.runId && result.target === request.target;
+  }
+  if (channel === 'search.query') {
+    matches = (data as IpcOutput<'search.query'>).query === (input as IpcInput<'search.query'>).query;
   }
   if (channel.startsWith('artifact.')) {
     const request = input as { runId: string; versionId?: string; kind?: string; artifactId?: string };

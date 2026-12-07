@@ -10,6 +10,7 @@ import type { CodeExportChooseRootInput, CodeExportChooseRootResult, CodeExportP
 import type { UsageExportResult, UsageRange, UsageReport } from '../schemas/usage';
 import type { AddImageInput, ImageAttachment } from '../schemas/attachment';
 import type { MemoryApiContract } from './memory';
+import type { SearchQueryInput, SearchQueryResult } from '../schemas/search';
 
 export type RoomMessage = z.infer<typeof roomMessageSchema>;
 export type CreateDemoResult = z.infer<typeof createDemoResultSchema>;
@@ -66,9 +67,15 @@ export interface CodeExportApiContract {
 export interface AppApiContract {
   notify(input: NotifyInput): Promise<void>;
 }
+/** D183: full-text search across active messages and valid artifacts backed by SQLite FTS5. */
+export interface SearchApiContract {
+  query(input: SearchQueryInput): Promise<SearchQueryResult>;
+}
 export interface RoundtableApiContract {
   /** Optional for pages built before D182; Preload always provides it. */
   app?: AppApiContract;
+  /** Optional for pages built before D183; Preload always provides it. */
+  search?: SearchApiContract;
   room: RoomApiContract;
   host: HostApiContract;
   summary: SummaryApiContract;

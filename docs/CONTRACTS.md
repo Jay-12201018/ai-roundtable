@@ -566,3 +566,13 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `schemas/run.ts`、`host.ts`、`continuation.ts` | `startRunInputSchema`、`hostCommandSchema (interject)`、`continueDiscussionInputSchema`、`runSnapshotSchema` 均新增可选 `reasoningEffort` | 纯追加可选字段；所有旧快照与既有测试 100% 兼容 |
 | Shared `schemas/app.ts` / `contracts/app.ts` / `ipc.ts` / Preload / Main | 新增受限通道 `'app.notify'`（`{ title: 1..80, body: 1..200 }` → `undefined`）；`RoundtableApiContract.app?` 可选，Preload 始终暴露 `window.roundtable.app.notify`；Main 仅在主窗口未聚焦、系统支持通知且 `ROUNDTABLE_DISABLE_NOTIFICATIONS !== '1'` 时发出原生通知，点击通知激活主窗口 | 新增 1 个严格校验 typed 方法，无通用 invoke/send |
 
+## v1.1 任务 7B · 整场导出 Markdown 与 FTS5 全文检索（2026-12-07，总控冻结 migration 21 与契约）
+
+决策见 D183。新增纯索引 `migration 21`（零改动业务表）与两个受限 typed IPC 通道。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Database / migration 21 | 新增 FTS5 `trigram` 虚表 `messages_fts`、`artifacts_fts` 与 6 个自动同步触发器并一次性回填历史数据；流式 `streaming` 消息不写索引；`Database` 新增只读 `searchIndexedMessages` / `searchIndexedArtifacts`；`validateDatabase` 校验虚表与触发器并跳过 FTS5 阴影表哈希 | migration 1–20 原文不变；所有历史业务行零改动 |
+| Shared `schemas/run.ts` / `contracts/run.ts` | 新增 `exportRunMarkdownInputSchema`、`exportRunMarkdownResultSchema`；`RunApiContract.exportMarkdown?` 可选，Preload 始终暴露 `window.roundtable.run.exportMarkdown` | 纯追加可选方法；文件保存路径由 Main 对话框独占 |
+| Shared `schemas/search.ts` / `contracts/app.ts` / `ipc.ts` / Preload / Main | 新增 `searchQueryInputSchema`、`searchHitSchema`、`searchQueryResultSchema`、`SEARCH_MARK_OPEN/CLOSE`；注册 `'search.query'` 与 `'run.exportMarkdown'`；`RoundtableApiContract.search?` 可选，Preload 始终暴露 `window.roundtable.search.query` | 纯追加严格校验 typed 方法，高亮使用私有区定界符免 XSS |
+

@@ -7,7 +7,8 @@ import { inputError, publicError } from '../../shared/schemas/error';
 import { runEventSchema } from '../../shared/schemas/run';
 import type { RoomManagementApiContract, ProviderSettingsApiContract } from '../../shared/contracts/configuration';
 import type { RunService } from '../services/RunService';
-import type { AppApiContract, AttachmentApiContract, HostApiContract } from '../../shared/contracts/app';
+import type { AppApiContract, AttachmentApiContract, HostApiContract, SearchApiContract } from '../../shared/contracts/app';
+import type { ExportRunMarkdownInput, ExportRunMarkdownResult } from '../../shared/contracts/run';
 import type { UsageExportResult, UsageRange, UsageReport } from '../../shared/schemas/usage';
 import { ContractError } from '../../shared/contracts/errors';
 
@@ -30,6 +31,9 @@ export type ArtifactIpcService = Pick<ArtifactService, 'list' | 'getVersion' | '
 export type CodeExportIpcService = Pick<CodeExportService, 'preview' | 'write'> & {
   chooseRoot(window: BrowserWindow, input: CodeExportChooseRootInput): Promise<CodeExportChooseRootResult> };
 
+export type DiscussionExportIpcService = {
+  exportMarkdown(window: BrowserWindow, input: ExportRunMarkdownInput): Promise<ExportRunMarkdownResult>;
+};
 export type IpcDisposer = (() => void) & { drain(): Promise<void> };
 export type MemoryIpcService = {
   getSettings(): MemorySettings;
@@ -43,9 +47,9 @@ export type MemoryIpcService = {
 };
 let currentDisposer: IpcDisposer | undefined;
 
-export function registerIpc(window: BrowserWindow, services: { app?: AppApiContract; run: RunService; rooms: RoomManagementApiContract; settings: ProviderSettingsApiContract; host: HostApiContract; usage: UsageIpcService;
+export function registerIpc(window: BrowserWindow, services: { app?: AppApiContract; search?: SearchApiContract; discussionExport?: DiscussionExportIpcService; run: RunService; rooms: RoomManagementApiContract; settings: ProviderSettingsApiContract; host: HostApiContract; usage: UsageIpcService;
   artifacts?: ArtifactIpcService; codeExport?: CodeExportIpcService; attachments?: AttachmentApiContract; memory?: MemoryIpcService }): IpcDisposer {
-  const { app: appApi, run: service, rooms, settings, host, usage, artifacts, codeExport, attachments, memory } = services;
+  const { app: appApi, search, discussionExport, run: service, rooms, settings, host, usage, artifacts, codeExport, attachments, memory } = services;
   const unsupported = (): never => { throw new ContractError('unsupported'); };
   currentDisposer?.();
   let disposed = false;
@@ -67,6 +71,7 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
   };
   const handlers: { [C in IpcChannel]: (input: IpcInput<C>) => unknown } = {
     'app.notify': (input) => appApi ? appApi.notify(input) : undefined,
+    'search.query': (input) => search ? search.query(input) : unsupported(),
     'room.createDemo': (objective) => ({ roomId: service.createDemoRoom(objective) }),
     'room.getMessages': (roomId) => service.getMessages(roomId),
     'run.getSnapshot': (runId) => service.getSnapshot(runId),
@@ -74,6 +79,7 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
     'run.previewWorkflow': (input) => service.previewWorkflow(input),
     'run.start': (input) => service.start(input),
     'run.rename': (input) => service.renameRun(input),
+    'run.exportMarkdown': (input) => discussionExport ? discussionExport.exportMarkdown(window, input) : unsupported(),
     'run.pause': (runId) => service.pause(runId),
     'run.stop': (runId) => service.stop(runId),
     'run.step': (runId) => service.step(runId),
@@ -159,7 +165,7 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
         ensureSender(event);
         return response;
       })();
-      if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion' || channel === 'run.rename'
+      if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion' || channel === 'run.rename' || channel === 'run.exportMarkdown'
         || channel === 'usage.exportCsv' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke'
         || channel === 'artifact.generate' || channel === 'artifact.edit' || channel === 'artifact.export' || channel === 'codeExport.write' || channel === 'attachment.addImage'
         || channel.startsWith('memory.')) {

@@ -35,6 +35,9 @@ const api: RoundtableApiContract = {
   app: {
     notify: (input) => invoke('app.notify', input),
   },
+  search: {
+    query: (input) => invoke('search.query', input),
+  },
   room: {
     createDemo: (objective) => invoke('room.createDemo', objective),
     getMessages: (roomId) => invoke('room.getMessages', roomId),
@@ -120,6 +123,7 @@ const api: RoundtableApiContract = {
     subscribe: (runId, cursor) => invoke('run.subscribe', { runId, cursor }),
     start: (input) => invoke('run.start', input),
     rename: (input) => invoke('run.rename', input),
+    exportMarkdown: (input) => invoke('run.exportMarkdown', input),
     pause: (runId) => invoke('run.pause', runId),
     stop: (runId) => invoke('run.stop', runId),
     step: (runId) => invoke('run.step', runId),
