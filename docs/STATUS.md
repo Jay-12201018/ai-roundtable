@@ -14,6 +14,7 @@
 
 ## 当前状态（2026-12-07）
 
+- **v1.1 · 任务 7B（整场导出 Markdown 与 `⌘K` FTS5 全文检索）：merged / verified。** 契约冻结 `d474c3a`（D183，`migration 21`：SQLite FTS5 `trigram` 虚表 `messages_fts`/`artifacts_fts` 及触发器、`search.query` 与 `run.exportMarkdown` 受限 IPC）与分支 `codex/v11-7b`（`f26cb2a`）经用户批准 `--ff-only` 合入 `main`：顶栏新增克制导出菜单（可选包含思考过程/附带产物、Main 独占保存框或一键复制 Markdown），`⌘K` 支持毫秒级检索历史发言正文与产物可读内容、纯 React `<mark>` 片段高亮、跨讨论直跳 `#N` 定位或直开右侧产物工作台。合入后在 `main` 复跑 `typecheck`、`pnpm test`（157 文件 / 2375 项）与 `build` 全部退出码 0，分支已通过全量 `pnpm e2e` 65 项与 6 张双主题实操截图审查（[记录](verification/2026-12-07-v11-7b.md)）；纯本地能力不涉及付费模型调用，工作树已清理。
 - **v1.1 · 任务 7A（多档思考强度、上下文水位条与后台完成通知）：merged（第 1、2 层通过；第 3 层待后续统一 `pnpm trial` 核验）。** 契约冻结 `6e8b42d`（D182，0 SQLite migration）与分支 `codex/v11-7a`（`001a196`）经用户批准 `--ff-only` 合入 `main`：输入框新增 7 档思考强度选择器（`自动/关闭/低/中/高/极高/最高`，按 8 家国产模型协议映射且不支持模型安全降级防 400，请求详情透明展示）、本场信息新增上下文水位条（≥70% 提示一键生成摘要）、设置页新增「后台讨论完成时通知」开关并对接 `app.notify` 原生通知。合入后在 `main` 复跑 `typecheck`、`pnpm test`（153 文件 / 2366 项）与 `build` 全部退出码 0，分支已通过全量 `pnpm e2e` 64 项与 6 张双主题实操截图审查（[记录](verification/2026-12-07-v11-7a.md)），工作树已清理。
 - **v1.0.0 公开首发：released（2026-12-06）。** 经用户批准完成全历史隐私脱敏（356 条开发提交统一作者为 `Jay <309493685+Jay-12201018@users.noreply.github.com>`）、更换深松绿立体圆桌新图标、正式库副本 `v17 → v20` 升级演练 `PASS`、macOS arm64 ad-hoc 打包与 `pnpm e2e:packaged`（3/3）通过，已推送 `main` 与 `v1.0.0` 并发布 GitHub Release（[记录](verification/2026-12-06-release-v1.0.0-prep.md)）。
 
