@@ -3,7 +3,7 @@ import { workflowPreviewInputSchema, workflowPreviewSchema } from '../schemas/wo
 import { createDemoInputSchema, createDemoResultSchema, notifyInputSchema, roomMessagesSchema } from '../schemas/app';
 import { idSchema, PROTOCOL_VERSION } from '../schemas/common';
 import { apiErrorSchema } from '../schemas/error';
-import { continueMessageInputSchema, exportRunMarkdownInputSchema, exportRunMarkdownResultSchema, forkRunInputSchema, forkRunResultSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
+import { analyzeBlindBatchInputSchema, analyzeBlindBatchResultSchema, continueMessageInputSchema, exportRunMarkdownInputSchema, exportRunMarkdownResultSchema, forkRunInputSchema, forkRunResultSchema, recoveryInputSchema, renameRunInputSchema, renameRunResultSchema, retryTurnInputSchema, runCursorSchema, runSnapshotSchema, runSubscriptionSchema, startRunInputSchema } from '../schemas/run';
 import { searchQueryInputSchema, searchQueryResultSchema } from '../schemas/search';
 import { ContractError } from './errors';
 import { roomManagementContracts, providerSettingsContracts } from './configuration';
@@ -48,6 +48,7 @@ export const ipcContracts = {
   'run.rename': { input: renameRunInputSchema, output: renameRunResultSchema },
   'run.exportMarkdown': { input: exportRunMarkdownInputSchema, output: exportRunMarkdownResultSchema },
   'run.fork': { input: forkRunInputSchema, output: forkRunResultSchema },
+  'run.analyzeBlindBatch': { input: analyzeBlindBatchInputSchema, output: analyzeBlindBatchResultSchema },
   'run.pause': { input: idSchema, output: z.undefined() },
   'run.stop': { input: idSchema, output: z.undefined() },
   'run.step': { input: idSchema, output: z.undefined() },
@@ -177,6 +178,11 @@ export function parseIpcOutput<C extends IpcChannel>(channel: C, input: IpcInput
     matches = result.snapshot.runId === result.runId
       && result.snapshot.roomId === result.roomId
       && result.snapshot.forkedFrom?.runId === request.runId;
+  }
+  if (channel === 'run.analyzeBlindBatch') {
+    const result = data as IpcOutput<'run.analyzeBlindBatch'>;
+    const request = input as IpcInput<'run.analyzeBlindBatch'>;
+    matches = result.runId === request.runId && result.batch.batchId === request.batchId;
   }
   if (channel === 'search.query') {
     matches = (data as IpcOutput<'search.query'>).query === (input as IpcInput<'search.query'>).query;

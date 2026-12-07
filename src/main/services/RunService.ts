@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setImmediate as drainReadyCallbacks } from 'node:timers/promises';
 import type { RunEvent, RunSnapshot, RunSubscription, RunStatus, TurnStatus } from '../../shared/types/run';
 import { assertRunCommand, canRetryTurn, transitionRun, transitionTurn } from '../orchestrator/stateMachine';
-import type { ForkRunInput, ForkRunResult, RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
+import type { AnalyzeBlindBatchInput, AnalyzeBlindBatchResult, ForkRunInput, ForkRunResult, RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
 import type { InterruptedRunDecision } from '../../shared/types/run';
 import { ContractError, toPublicError } from '../../shared/contracts/errors';
 import { failedBeforeWriting, inputError, publicError, type ErrorCode } from '../../shared/schemas/error';
@@ -291,6 +291,11 @@ export class RunService {
     });
   }
 
+  /** D186: explicitly synthesize consensus & divergences for one completed parallel blind-answer batch (implemented in task 7E). */
+  async analyzeBlindBatch(_input: AnalyzeBlindBatchInput): Promise<AnalyzeBlindBatchResult> {
+    throw new ContractError('unsupported');
+  }
+
   private snapshotFrom(data: ReturnType<Database['readRunSnapshot']>): RunSnapshot {
       const {run,turns,messages,attempts,sequence} = data;
       const {id,roomId,status,workflowSnapshot,lastError,title,forkedFromRunId:_f1,forkedFromMessageId:_f2,forkedAtMessageNumber:_f3,...execution} = run;
@@ -311,6 +316,9 @@ export class RunService {
         workflow: this.workflowProgress(data),
         currentTurnId: turns.find((turn) => turn.status === 'running')?.id,
         activeAgentId: turns.find((turn) => turn.status === 'running')?.agentId,
+        ...(turns.filter(turn => turn.status === 'running').length > 1
+          ? { activeTurnIds: turns.filter(turn => turn.status === 'running').map(turn => turn.id) }
+          : {}),
         turns: turns.map((turn) => {
           const latest = attempts.filter(a=>a.turnId===turn.id).at(-1);
           const legacyMessages = messages.filter(m=>m.turnId===turn.id);
@@ -354,7 +362,7 @@ export class RunService {
     const readFailed = !!round && !round.scheduling && ofRound.length > 0 && !ofRound.some(request => request.status === 'completed' || request.status === 'aborted');
     const last = readFailed ? [...ofRound].reverse().find(request => request.status === 'failed' || request.status === 'invalid') : undefined;
     const readFailure = last ? scheduleReadFailure(last.status, last.outputText) : undefined;
-    if (!round) return { groupChat: { scheduleRequestIds: data.scheduleRequests.map(request => request.requestId) } };
+    if (!round) return { groupChat: { scheduleRequestIds: data.scheduleRequests.map(request => request.requestId), ...(data.blindBatches.length ? { blindBatches: data.blindBatches } : {}) } };
     const firstCompleted = ofRound.find(request => request.status === 'completed');
     const roster = (data.run.membersSnapshot ?? []).map(({ agentId, displayName }) => ({ agentId, displayName }));
     const reading = firstCompleted ? parseScheduleOutput(firstCompleted.outputText, roster) : undefined;
@@ -384,6 +392,7 @@ export class RunService {
     return {
       groupChat: {
         scheduleRequestIds: data.scheduleRequests.map(request => request.requestId),
+        ...(data.blindBatches.length ? { blindBatches: data.blindBatches } : {}),
         round: {
           roundId: round.id,
           classification: round.classification,

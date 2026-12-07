@@ -45,7 +45,9 @@ const errorFieldSchema = z.enum(['arguments', 'roomId', 'runId', 'turnId', 'mess
   // D180 discussion title.
   'title',
   // D184 document & project reference attachments.
-  'documentIds', 'projectDocumentIds', 'projectDocumentId', 'documentId', 'name']);
+  'documentIds', 'projectDocumentIds', 'projectDocumentId', 'documentId', 'name',
+  // D186 parallel blind-answer synthesis.
+  'batchId']);
 export type ErrorField = z.infer<typeof errorFieldSchema>;
 
 /** What the service said went wrong: its HTTP status and its own error code, when that looks like one. Never its words. */

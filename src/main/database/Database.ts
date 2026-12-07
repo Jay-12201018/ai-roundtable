@@ -25,7 +25,22 @@ import { migration20 } from './migrations/v20';
 import { migration21 } from './migrations/v21';
 import { migration22 } from './migrations/v22';
 import { migration23 } from './migrations/v23';
-import type { GroupChatClassification, GroupChatIntent, GroupChatLength, GroupChatRoundState, GroupChatScheduleStatus, GroupChatSpeakerSource, GroupChatSpeakerState } from '../../shared/schemas/groupChat';
+import { migration24 } from './migrations/v24';
+import {
+  blindAnalysisSchema,
+  blindBatchSchema,
+  type BlindAnalysis,
+  type BlindAnalysisStatus,
+  type BlindBatch,
+  type BlindBatchStatus,
+  type GroupChatClassification,
+  type GroupChatIntent,
+  type GroupChatLength,
+  type GroupChatRoundState,
+  type GroupChatScheduleStatus,
+  type GroupChatSpeakerSource,
+  type GroupChatSpeakerState,
+} from '../../shared/schemas/groupChat';
 import { attachmentIdsSchema, imageAttachmentSchema, type ImageAttachment } from '../../shared/schemas/attachment';
 import {
   documentAttachmentSchema,
@@ -285,6 +300,7 @@ const migrations = [
   migration21,
   migration22,
   migration23,
+  migration24,
 ];
 
 export type ModelDiscovery = { modelIds: string[]; outcome: 'listed' | 'unsupported' | 'authentication_failed' | 'failed'; checkedAt: string; listedAt: string | null };
@@ -1327,6 +1343,9 @@ export class Database {
       this.db.prepare("UPDATE group_chat_schedule_requests SET status='interrupted',updated_at=? WHERE status='generating'").run(timestamp);
       // D176: a memory organizer request open at startup was interrupted; it is never resent automatically.
       this.db.prepare("UPDATE memory_organizer_requests SET status='interrupted',updated_at=? WHERE status='generating'").run(timestamp);
+      // D186: any in-flight parallel blind batch or synthesis request open at startup is closed safely.
+      this.db.prepare("UPDATE group_chat_blind_batches SET status='aborted',updated_at=? WHERE status='running'").run(timestamp);
+      this.db.prepare("UPDATE group_chat_blind_batches SET analysis_status='failed',analysis_error=COALESCE(analysis_error,'应用退出时分析被中断'),updated_at=? WHERE analysis_status='generating'").run(timestamp);
       this.db.prepare("UPDATE messages SET status='aborted',updated_at=? WHERE status='streaming' AND run_id IS NOT NULL").run(timestamp);
       return ids.length;
     })();
@@ -1583,6 +1602,81 @@ export class Database {
     return this.db.prepare('SELECT request_id AS requestId,round_id AS roundId,status,output_text AS outputText FROM group_chat_schedule_requests WHERE run_id=? ORDER BY created_at,rowid').all(runId) as Array<{ requestId: string; roundId: string; status: GroupChatScheduleStatus; outputText: string }>;
   }
 
+  // D186: parallel blind-answer batches and consensus/divergence synthesis.
+  private parseBlindBatch(row: {
+    id: string;
+    roundId: string;
+    turnIdsJson: string;
+    status: string;
+    analysisStatus: string;
+    analysisJson: string | null;
+    analysisError: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }): BlindBatch {
+    const analysis = row.analysisJson ? blindAnalysisSchema.parse(JSON.parse(row.analysisJson)) : undefined;
+    return blindBatchSchema.parse({
+      batchId: row.id,
+      roundId: row.roundId,
+      turnIds: JSON.parse(row.turnIdsJson) as string[],
+      status: row.status,
+      analysisStatus: row.analysisStatus,
+      ...(analysis ? { analysis } : {}),
+      ...(row.analysisError ? { analysisError: row.analysisError } : {}),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    });
+  }
+
+  insertBlindBatch(input: { id: string; runId: string; roundId: string; turnIds: readonly string[] }): BlindBatch {
+    this.assertInitialized();
+    const timestamp = now();
+    if (input.turnIds.length < 2) throw new ContractError('invalid_input');
+    this.db.prepare(`INSERT INTO group_chat_blind_batches(
+      id,run_id,round_id,turn_ids_json,status,analysis_status,created_at,updated_at
+    ) VALUES(?,?,?,?,'running','idle',?,?)`).run(
+      input.id, input.runId, input.roundId, JSON.stringify([...input.turnIds]), timestamp, timestamp,
+    );
+    return this.getBlindBatch(input.id)!;
+  }
+
+  updateBlindBatchStatus(batchId: string, status: BlindBatchStatus): void {
+    this.assertInitialized();
+    idSchema.parse(batchId);
+    this.db.prepare('UPDATE group_chat_blind_batches SET status=?,updated_at=? WHERE id=?').run(status, now(), batchId);
+  }
+
+  setBlindBatchAnalysis(batchId: string, patch: { status: BlindAnalysisStatus; requestId?: string | null; analysis?: BlindAnalysis | null; error?: string | null }): BlindBatch {
+    this.assertInitialized();
+    idSchema.parse(batchId);
+    const analysisJson = patch.analysis === undefined ? undefined : patch.analysis === null ? null : JSON.stringify(blindAnalysisSchema.parse(patch.analysis));
+    const current = this.db.prepare('SELECT analysis_request_id AS requestId,analysis_json AS analysisJson,analysis_error AS analysisError FROM group_chat_blind_batches WHERE id=?').get(batchId) as { requestId: string | null; analysisJson: string | null; analysisError: string | null } | undefined;
+    if (!current) throw new ContractError('not_found');
+    const nextRequestId = patch.requestId === undefined ? current.requestId : patch.requestId;
+    const nextAnalysisJson = analysisJson === undefined ? current.analysisJson : analysisJson;
+    const nextError = patch.error === undefined ? current.analysisError : patch.error;
+    this.db.prepare('UPDATE group_chat_blind_batches SET analysis_status=?,analysis_request_id=?,analysis_json=?,analysis_error=?,updated_at=? WHERE id=?')
+      .run(patch.status, nextRequestId, nextAnalysisJson, nextError ? nextError.slice(0, 300) : null, now(), batchId);
+    return this.getBlindBatch(batchId)!;
+  }
+
+  getBlindBatch(batchId: string): BlindBatch | undefined {
+    this.assertInitialized();
+    if (!idSchema.safeParse(batchId).success) return undefined;
+    const row = this.db.prepare(`SELECT id,round_id AS roundId,turn_ids_json AS turnIdsJson,status,
+      analysis_status AS analysisStatus,analysis_json AS analysisJson,analysis_error AS analysisError,
+      created_at AS createdAt,updated_at AS updatedAt FROM group_chat_blind_batches WHERE id=?`).get(batchId) as Parameters<Database['parseBlindBatch']>[0] | undefined;
+    return row ? this.parseBlindBatch(row) : undefined;
+  }
+
+  listBlindBatches(runId: string): BlindBatch[] {
+    this.assertInitialized();
+    const rows = this.db.prepare(`SELECT id,round_id AS roundId,turn_ids_json AS turnIdsJson,status,
+      analysis_status AS analysisStatus,analysis_json AS analysisJson,analysis_error AS analysisError,
+      created_at AS createdAt,updated_at AS updatedAt FROM group_chat_blind_batches WHERE run_id=? ORDER BY created_at,rowid`).all(runId) as Array<Parameters<Database['parseBlindBatch']>[0]>;
+    return rows.map(row => this.parseBlindBatch(row));
+  }
+
   getPendingOverride(runId: string): HostActionRecord | undefined {
     this.requireRun(runId);
     const row = this.db.prepare(`${hostActionSelect} WHERE run_id=? AND kind='setOverride' AND status='pending'`).get(runId) as RawHostAction | undefined;
@@ -1741,7 +1835,7 @@ export class Database {
         versions:this.listVersions(runId),hostActions:this.listHostActions(runId),instructions:this.listInstructionRevisions(runId),
         usage:this.listRunUsage(runId),summaries:this.listSummaries(runId),continuations:this.listContinuations(runId),
         artifactRequestIds:this.db.prepare('SELECT request_id FROM artifact_requests WHERE run_id=? ORDER BY created_at,rowid').pluck().all(runId) as string[],
-        groupChatRound:this.latestGroupChatRound(runId),scheduleRequests:this.listScheduleRequests(runId)};
+        groupChatRound:this.latestGroupChatRound(runId),scheduleRequests:this.listScheduleRequests(runId),blindBatches:this.listBlindBatches(runId)};
     });
   }
 

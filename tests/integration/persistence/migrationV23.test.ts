@@ -56,7 +56,7 @@ describe('migration 23 (D185 branch forking, scenario standalone creation, catal
         await db.initialize();
         const raw = new Sqlite(path, { readonly: true });
         try {
-          expect(validateDatabase(raw).schemaVersion).toBe(23);
+          expect(validateDatabase(raw).schemaVersion).toBe(24);
         } finally {
           raw.close();
         }
@@ -125,7 +125,7 @@ describe('migration 23 (D185 branch forking, scenario standalone creation, catal
 
       const verify = new Sqlite(path, { readonly: true });
       try {
-        expect(validateDatabase(verify).schemaVersion).toBe(23);
+        expect(validateDatabase(verify).schemaVersion).toBe(24);
       } finally {
         verify.close();
       }

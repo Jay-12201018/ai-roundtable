@@ -597,3 +597,13 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `scenarios.ts`、`serviceCatalog.ts`、`schemas/configuration.ts`、`schemas/run.ts`、`schemas/persistence.ts` | 新增 `SCENARIO_PRESETS` 4 套圆桌场景预设；放宽豆包/通义千问/Kimi/MiniMax `modelPattern` 并过滤 `seedream`/`seedance`；`createStandaloneInputSchema` 增加可选 `defaultMode`/`members`；`modelReadinessSchema` 增加可选 `source: 'catalog' | 'discovered'`，`providerReadinessSchema.discovery` 增加可选 `discoveredCount`；`run.ts` 新增 `runForkOriginSchema`、`forkRunInputSchema`、`forkRunResultSchema` 及 `RunSnapshot.forkedFrom` | 全部为纯追加可选字段；旧快照与旧测试 100% 兼容 |
 | IPC / Preload / Main | 新增受限通道 `'run.fork'`（校验 `runId`/`roomId`/`forkedFrom.runId` 一致并纳入关窗排空队列）；`RunApiContract.fork?` 可选，Preload 始终暴露 `window.roundtable.run.fork`；`ProviderSettingsService.listModelReadiness` 填充 `source` 与 `discoveredCount` | 新增 1 个 typed 方法，无通用 invoke/send |
 
+## v1.1 任务 7E · 真正的并行盲答与观点分歧提炼（2026-12-07，总控冻结 migration 24 与契约）
+
+决策见 D186。新增纯增量 `migration 24`（1 张 `group_chat_blind_batches` 表，零重建旧表）与受限 typed IPC `'run.analyzeBlindBatch'`。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Database / migration 24 | 纯增量新增 `group_chat_blind_batches`（记录每轮并行盲答的 `turn_ids_json`、状态、结构化共识/分歧分析结果与 `analysis_request_id` 关联 `group_chat_schedule_requests`）；`Database` 新增 `insertBlindBatch`/`updateBlindBatchStatus`/`setBlindBatchAnalysis`/`getBlindBatch`/`listBlindBatches`，`readRunSnapshot` 带出 `blindBatches`，`markInFlightRunsInterrupted` 安全关闭中断的盲答与分析任务；`validateDatabase` 增加 `v24` 校验 | migration 1–23 原文不变；不重建 `request_usage` |
+| Shared `schemas/groupChat.ts`、`run.ts`、`host.ts`、`error.ts` | 新增 `blindBatchSchema`、`blindAnalysisSchema`、`analyzeBlindBatchInputSchema`、`analyzeBlindBatchResultSchema`；`startRunInputSchema` 与 `hostCommandSchema(interject)` 增加可选 `blindMode`；`runSnapshotSchema` 增加可选 `activeTurnIds`、`blindMode`；`groupChatStateSchema` 增加可选 `blindBatches`；`group_chat_updated` 事件增加可选 `batchId`；`ErrorField` 增加 `'batchId'` | 纯追加可选字段；未传 `blindMode` 时 100% 保留既有串行行为 |
+| IPC / Preload / Main | 新增受限通道 `'run.analyzeBlindBatch'`（校验 `runId` 与 `batchId` 一致并纳入关窗排空队列）；`RunApiContract.analyzeBlindBatch?` 可选，Preload 始终暴露 `window.roundtable.run.analyzeBlindBatch` | 新增 1 个 typed 方法，无通用 invoke/send |
+

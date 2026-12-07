@@ -11,7 +11,7 @@ import { contextPressureSchema, contextSummarySchema, summaryRequestStatusValues
 import { runContinuationSchema } from './continuation';
 import { attachmentIdsSchema, imageAttachmentsSchema } from './attachment';
 import { documentAttachmentSchema, documentAttachmentsSchema, documentIdsSchema, MAX_PROJECT_DOCUMENTS, projectDocumentIdsSchema } from './document';
-import { groupChatStateSchema, groupChatRoundStateValues } from './groupChat';
+import { blindBatchSchema, groupChatStateSchema, groupChatRoundStateValues } from './groupChat';
 import { MAX_ARTIFACT_REFERENCES } from './artifact';
 import { reasoningEffortSchema } from './provider';
 
@@ -34,6 +34,8 @@ export const startRunInputSchema = z.object({
   outputTokenLimit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   /** D182: optional host-chosen thinking intensity (`auto` by default). */
   reasoningEffort: reasoningEffortSchema.optional(),
+  /** D186: optional parallel blind-answer toggle for group-chat opinion/review rounds. */
+  blindMode: z.boolean().optional(),
 }).strict();
 export const interruptedRunDecisionSchema = z.enum(['inspect', 'resume', 'retry', 'discard']);
 export const runCursorSchema = z.object({ runId: idSchema, cursor: sequenceSchema }).strict();
@@ -93,6 +95,8 @@ export const runSnapshotSchema = z.object({
   /** D180: optional concise discussion title (auto-distilled or host-renamed). */
   title: z.string().trim().min(1).max(80).optional(),
   workflowSnapshot: workflowSnapshotSchema, currentTurnId: idSchema.optional(), activeAgentId: idSchema.optional(),
+  /** D186: all concurrently running turn IDs during a parallel blind-answer batch. */
+  activeTurnIds: z.array(idSchema).max(16).optional(),
   turns: z.array(turnSnapshotSchema), messages: z.array(messageSnapshotSchema),
   /** D147: the images attached to the goal. */
   taskAttachments: imageAttachmentsSchema.optional(),
@@ -118,6 +122,8 @@ export const runSnapshotSchema = z.object({
   groupChat: groupChatStateSchema.optional(),
   /** D182: active thinking effort persisted on this Run's snapshot (`auto` when omitted). */
   reasoningEffort: reasoningEffortSchema.optional(),
+  /** D186: whether parallel blind answering is enabled for this group-chat Run. */
+  blindMode: z.boolean().optional(),
   /** D185: branch provenance when this discussion was forked from another discussion's message. */
   forkedFrom: runForkOriginSchema.optional(),
 }).strict().superRefine((snapshot, ctx) => {
@@ -128,6 +134,8 @@ export const runSnapshotSchema = z.object({
     || new Set(snapshot.messages.map((message) => message.id)).size !== snapshot.messages.length
     || (snapshot.currentTurnId !== undefined && (!current || current.status !== 'running'))
     || (snapshot.activeAgentId !== undefined && snapshot.activeAgentId !== current?.agentId)
+    || (snapshot.activeTurnIds !== undefined && (new Set(snapshot.activeTurnIds).size !== snapshot.activeTurnIds.length
+      || snapshot.activeTurnIds.some(id => !snapshot.turns.some(turn => turn.turnId === id && turn.status === 'running'))))
     || snapshot.turns.some((turn) => turn.messageId !== undefined && !snapshot.messages.some((message) => message.id === turn.messageId))
     || new Set(snapshot.attempts?.map(a=>a.requestId)).size !== (snapshot.attempts?.length ?? 0)
     || snapshot.attempts?.some(a=>a.runId!==snapshot.runId || !snapshot.turns.some(t=>t.turnId===a.turnId) || !snapshot.messages.some(m=>m.id===a.messageId))
@@ -185,8 +193,8 @@ export const runEventSchema = z.discriminatedUnion('type', [
   // read with artifact.list; the event only tells the page to read again.
   z.object({ ...base, ...runIdentity, type: z.literal('artifact_updated'), payload: z.object({ artifactId: idSchema, versionId: idSchema,
     status: z.enum(['generating', 'completed', 'failed', 'aborted', 'adopted', 'edited', 'exported']) }).strict() }).strict(),
-  // D149: the group chat's queue changed; the event only tells the page to read again.
-  z.object({ ...base, ...runIdentity, type: z.literal('group_chat_updated'), payload: z.object({ roundId: idSchema, state: z.enum(groupChatRoundStateValues) }).strict() }).strict(),
+  // D149 / D186: the group chat's queue or blind-answer batch changed; the event tells the page to read again.
+  z.object({ ...base, ...runIdentity, type: z.literal('group_chat_updated'), payload: z.object({ roundId: idSchema, state: z.enum(groupChatRoundStateValues), batchId: idSchema.optional() }).strict() }).strict(),
   // D180: the discussion's display title changed (auto-distilled or host-renamed).
   z.object({ ...base, ...runIdentity, type: z.literal('run_title_updated'), payload: z.object({ title: z.string().trim().min(1).max(80) }).strict() }).strict(),
   z.object({ ...base, ...runIdentity, type: z.literal('snapshot_required'), payload: z.object({ reason: z.enum(['invalid_event', 'incompatible_version', 'sequence_gap']) }).strict() }).strict(),
@@ -234,6 +242,15 @@ export const forkRunResultSchema = z.object({
   roomKind: z.enum(['project', 'standalone']),
   title: z.string().trim().min(1).max(80).optional(),
   snapshot: runSnapshotSchema,
+}).strict();
+/** D186: explicitly synthesize consensus & divergences for one completed parallel blind-answer batch. */
+export const analyzeBlindBatchInputSchema = z.object({
+  runId: idSchema,
+  batchId: idSchema,
+}).strict();
+export const analyzeBlindBatchResultSchema = z.object({
+  runId: idSchema,
+  batch: blindBatchSchema,
 }).strict();
 export type RunForkOrigin = z.infer<typeof runForkOriginSchema>;
 export type RunSnapshotInput = z.input<typeof runSnapshotSchema>;

@@ -406,6 +406,13 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
       assertNoRows(db, 'SELECT 1 FROM workflow_runs WHERE forked_from_run_id = id LIMIT 1', 'Run cannot fork from itself');
       assertNoRows(db, 'SELECT 1 FROM workflow_runs WHERE forked_at_message_number IS NOT NULL AND forked_at_message_number < 1 LIMIT 1', 'Invalid fork message number');
     }
+    if (version >= 24) {
+      if (!tables.includes('group_chat_blind_batches')) throw new Error('Recovery v24 schema is incomplete');
+      for (const trigger of ['blind_batch_identity', 'blind_batch_no_delete']) {
+        if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(trigger)) throw new Error('Missing blind batch protection');
+      }
+      assertNoRows(db, `SELECT 1 FROM group_chat_blind_batches b JOIN group_chat_rounds r ON r.id=b.round_id WHERE b.run_id<>r.run_id LIMIT 1`, 'Blind batch round belongs to another run');
+    }
     hash.update(JSON.stringify(schema));
     for (const table of tables) {
       // D183: FTS5 internal shadow tables (e.g. *_config WITHOUT ROWID) are managed by SQLite; hash the virtual table itself instead.

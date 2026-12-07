@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema, sequenceSchema } from './common';
+import { idSchema, sequenceSchema, timestampSchema } from './common';
 
 /**
  * D149: 群聊. A group-chat Run is marked by its workflow snapshot; it has no plan of steps. Each host message opens a round.
@@ -73,6 +73,44 @@ export const groupChatRoundStepSchema = z.object({
 }).strict();
 export type GroupChatRoundStep = z.infer<typeof groupChatRoundStepSchema>;
 
+/** D186: parallel blind-answer batch status and structured consensus/divergence synthesis. */
+export const blindBatchStatusValues = ['running', 'completed', 'aborted'] as const;
+export const blindBatchStatusSchema = z.enum(blindBatchStatusValues);
+export type BlindBatchStatus = z.infer<typeof blindBatchStatusSchema>;
+
+export const blindAnalysisStatusValues = ['idle', 'generating', 'completed', 'failed'] as const;
+export const blindAnalysisStatusSchema = z.enum(blindAnalysisStatusValues);
+export type BlindAnalysisStatus = z.infer<typeof blindAnalysisStatusSchema>;
+
+export const blindDivergencePositionSchema = z.object({
+  speaker: z.string().trim().min(1).max(64),
+  stance: z.string().trim().min(1).max(400),
+}).strict();
+export const blindDivergenceItemSchema = z.object({
+  topic: z.string().trim().min(1).max(160),
+  positions: z.array(blindDivergencePositionSchema).min(2).max(8),
+}).strict();
+export const blindAnalysisSchema = z.object({
+  summary: z.string().trim().min(1).max(400).optional(),
+  consensus: z.array(z.string().trim().min(1).max(300)).max(8),
+  divergences: z.array(blindDivergenceItemSchema).max(8),
+  suggestedQuestion: z.string().trim().min(1).max(400).optional(),
+}).strict();
+export type BlindAnalysis = z.infer<typeof blindAnalysisSchema>;
+
+export const blindBatchSchema = z.object({
+  batchId: idSchema,
+  roundId: idSchema,
+  turnIds: z.array(idSchema).min(2).max(12),
+  status: blindBatchStatusSchema,
+  analysisStatus: blindAnalysisStatusSchema,
+  analysis: blindAnalysisSchema.optional(),
+  analysisError: z.string().max(300).optional(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+}).strict();
+export type BlindBatch = z.infer<typeof blindBatchSchema>;
+
 /** The current round as the page shows it. Main decides; this only says what it decided. */
 export const groupChatStateSchema = z.object({
   round: z.object({
@@ -97,5 +135,7 @@ export const groupChatStateSchema = z.object({
   }).strict().optional(),
   /** Every scheduling request of this Run, so each usage row of kind `schedule` names a request. */
   scheduleRequestIds: z.array(idSchema).max(100000),
+  /** D186: recorded parallel blind-answer batches of this Run, oldest first. */
+  blindBatches: z.array(blindBatchSchema).max(256).optional(),
 }).strict();
 export type GroupChatState = z.infer<typeof groupChatStateSchema>;

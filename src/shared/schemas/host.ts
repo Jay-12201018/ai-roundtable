@@ -23,7 +23,7 @@ export const hostActionStatusSchema = z.enum(['applied', 'pending', 'consumed', 
 const command = { runId: idSchema, clientRequestId: idSchema };
 /** Trusted host commands come only from the typed UI/IPC; model text is never parsed into one. */
 export const hostCommandSchema = z.discriminatedUnion('kind', [
-  z.object({ ...command, kind: z.literal('interject'), ...interjectionFields, reasoningEffort: reasoningEffortSchema.optional() }).strict().refine(interjectionHasContent, blankInterjection),
+  z.object({ ...command, kind: z.literal('interject'), ...interjectionFields, reasoningEffort: reasoningEffortSchema.optional(), blindMode: z.boolean().optional() }).strict().refine(interjectionHasContent, blankInterjection),
   z.object({ ...command, kind: z.literal('setOverride'), agentId: idSchema }).strict(),
   z.object({ ...command, kind: z.literal('cancelOverride') }).strict(),
   z.object({ ...command, kind: z.literal('setInstruction'), instructionId: idSchema.optional(), content: hostInstructionContentSchema }).strict(),

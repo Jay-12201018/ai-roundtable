@@ -12,6 +12,8 @@ export type ExportRunMarkdownInput = import('zod').infer<typeof import('../schem
 export type ExportRunMarkdownResult = import('zod').infer<typeof import('../schemas/run').exportRunMarkdownResultSchema>;
 export type ForkRunInput = import('zod').infer<typeof import('../schemas/run').forkRunInputSchema>;
 export type ForkRunResult = import('zod').infer<typeof import('../schemas/run').forkRunResultSchema>;
+export type AnalyzeBlindBatchInput = import('zod').infer<typeof import('../schemas/run').analyzeBlindBatchInputSchema>;
+export type AnalyzeBlindBatchResult = import('zod').infer<typeof import('../schemas/run').analyzeBlindBatchResultSchema>;
 
 export interface RunApiContract {
   previewWorkflow(input: import('../schemas/workflow').WorkflowPreviewInput): Promise<import('../schemas/workflow').WorkflowPreview>;
@@ -24,6 +26,8 @@ export interface RunApiContract {
   exportMarkdown?(input: ExportRunMarkdownInput): Promise<ExportRunMarkdownResult>;
   /** D185: fork a new discussion from any completed message without modifying the original history. */
   fork?(input: ForkRunInput): Promise<ForkRunResult>;
+  /** D186: explicitly synthesize consensus & divergences for one completed parallel blind-answer batch. */
+  analyzeBlindBatch?(input: AnalyzeBlindBatchInput): Promise<AnalyzeBlindBatchResult>;
   pause(runId: string): Promise<void>;
   stop(runId: string): Promise<void>;
   step(runId: string): Promise<void>;
