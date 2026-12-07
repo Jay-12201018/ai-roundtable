@@ -12,6 +12,9 @@ const messages: Record<ErrorCode, string> = {
   service_unsupported: '这个服务已不再支持，可以删除它。', model_unsupported: '这个模型已不再支持，请换一个。',
   budget_exceeded: '这是旧版本因预算限制留下的记录。',
   image_unsupported: '只支持 PNG、JPEG 和 WebP 图片。', attachment_missing: '有一张图片的文件读不出来了，这次请求没有发出。',
+  document_unsupported: '不支持这种文件格式，支持 PDF、Markdown、TXT、CSV、JSON 及常见代码文件。',
+  document_unreadable: '这份文档无法读取或不是有效的 UTF-8 / PDF 文件。',
+  document_empty: '这份文档里没有可读取的文字（扫描图片 PDF 暂不支持直接提取文字）。',
 };
 /** A fixed Chinese message per error code; never the error text itself, which could carry an echoed secret. */
 export function errorMessage(error: unknown): string {

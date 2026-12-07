@@ -17,6 +17,17 @@ import { codeExportChooseRootInputSchema, codeExportChooseRootResultSchema, code
   codeExportWriteResultSchema } from '../schemas/codeExport';
 import { continuationPreviewInputSchema, continuationPreviewSchema, continueDiscussionInputSchema, continueDiscussionResultSchema } from '../schemas/continuation';
 import { addImageInputSchema, imageAttachmentSchema } from '../schemas/attachment';
+import {
+  addDocumentInputSchema,
+  addProjectDocumentInputSchema,
+  deleteProjectDocumentInputSchema,
+  documentAttachmentSchema,
+  documentContentSchema,
+  getDocumentContentInputSchema,
+  listProjectDocumentsInputSchema,
+  projectDocumentSchema,
+  setProjectDocumentEnabledInputSchema,
+} from '../schemas/document';
 import { memoryContracts } from './memory';
 
 export function ipcResponseSchema<T extends z.ZodType>(data: T) {
@@ -68,8 +79,14 @@ export const ipcContracts = {
   'codeExport.chooseRoot': { input: codeExportChooseRootInputSchema, output: codeExportChooseRootResultSchema },
   'codeExport.preview': { input: codeExportPreviewInputSchema, output: codeExportPreviewSchema },
   'codeExport.write': { input: codeExportWriteInputSchema, output: codeExportWriteResultSchema },
-  // D147: the page hands over bytes; Main checks them and answers with what it stored. There is no read or path channel.
+  // D147 / D184: the page hands over bytes (and a display basename for documents); Main checks/parses locally. Never a path channel.
   'attachment.addImage': { input: addImageInputSchema, output: imageAttachmentSchema },
+  'attachment.addDocument': { input: addDocumentInputSchema, output: documentAttachmentSchema },
+  'attachment.getDocumentContent': { input: getDocumentContentInputSchema, output: documentContentSchema },
+  'attachment.listProjectDocuments': { input: listProjectDocumentsInputSchema, output: z.array(projectDocumentSchema) },
+  'attachment.addProjectDocument': { input: addProjectDocumentInputSchema, output: projectDocumentSchema },
+  'attachment.setProjectDocumentEnabled': { input: setProjectDocumentEnabledInputSchema, output: projectDocumentSchema },
+  'attachment.deleteProjectDocument': { input: deleteProjectDocumentInputSchema, output: z.undefined() },
   'rooms.createRoom': roomManagementContracts.createRoom,
   'rooms.updateRoom': roomManagementContracts.updateRoom,
   'rooms.getRoomConfiguration': roomManagementContracts.getRoomConfiguration,
@@ -155,6 +172,21 @@ export function parseIpcOutput<C extends IpcChannel>(channel: C, input: IpcInput
   }
   if (channel === 'search.query') {
     matches = (data as IpcOutput<'search.query'>).query === (input as IpcInput<'search.query'>).query;
+  }
+  if (channel === 'attachment.getDocumentContent') {
+    matches = (data as IpcOutput<'attachment.getDocumentContent'>).id === (input as IpcInput<'attachment.getDocumentContent'>).documentId;
+  }
+  if (channel === 'attachment.listProjectDocuments') {
+    const projectRoomId = (input as IpcInput<'attachment.listProjectDocuments'>).projectRoomId;
+    matches = (data as IpcOutput<'attachment.listProjectDocuments'>).every(item => item.projectRoomId === projectRoomId);
+  }
+  if (channel === 'attachment.addProjectDocument') {
+    matches = (data as IpcOutput<'attachment.addProjectDocument'>).projectRoomId === (input as IpcInput<'attachment.addProjectDocument'>).projectRoomId;
+  }
+  if (channel === 'attachment.setProjectDocumentEnabled') {
+    const request = input as IpcInput<'attachment.setProjectDocumentEnabled'>;
+    const result = data as IpcOutput<'attachment.setProjectDocumentEnabled'>;
+    matches = result.projectDocumentId === request.projectDocumentId && result.enabled === request.enabled;
   }
   if (channel.startsWith('artifact.')) {
     const request = input as { runId: string; versionId?: string; kind?: string; artifactId?: string };

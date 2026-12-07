@@ -27,12 +27,13 @@ import { migration18 } from '../../../src/main/database/migrations/v18';
 import { migration19 } from '../../../src/main/database/migrations/v19';
 import { migration20 } from '../../../src/main/database/migrations/v20';
 import { migration21 } from '../../../src/main/database/migrations/v21';
+import { migration22 } from '../../../src/main/database/migrations/v22';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const script = join(root, 'scripts/rehearse-upgrade.cjs');
 // The original schema is the first entry of the migration list; published migrations are never edited.
 const v1 = readFileSync(join(root, 'src/main/database/Database.ts'), 'utf8').match(/const migrations = \[\s*`([\s\S]*?)`/u)![1]!;
-const later = [migration2, migration3, migration4, migration5, migration6, migration7, migration8, migration9, migration10, migration11, migration12, migration13, migration14, migration15, migration16, migration17, migration18, migration19, migration20, migration21];
+const later = [migration2, migration3, migration4, migration5, migration6, migration7, migration8, migration9, migration10, migration11, migration12, migration13, migration14, migration15, migration16, migration17, migration18, migration19, migration20, migration21, migration22];
 
 const directories: string[] = [];
 const temp = () => { const directory = realpathSync(mkdtempSync(join(tmpdir(), 'roundtable-rehearse-test-'))); directories.push(directory); return directory; };
@@ -96,7 +97,7 @@ describe('rehearse-upgrade', () => {
     historical(input, later.length + 1);
     const { status, report } = run(input);
     expect(status).toBe(0);
-    expect(report).toMatchObject({ from: 21, to: 21, interruptedRuns: 1, backupRestoreChecked: false });
+    expect(report).toMatchObject({ from: 22, to: 22, interruptedRuns: 1, backupRestoreChecked: false });
   });
 
   it('prints no row contents', () => {

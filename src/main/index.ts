@@ -23,6 +23,7 @@ import { CodeExportService } from './export/CodeExportService';
 import { DiscussionExportService } from './export/DiscussionExportService';
 import { SearchService } from './search/SearchService';
 import { AttachmentStore } from './attachments/AttachmentStore';
+import { DocumentStore } from './attachments/DocumentStore';
 import { MemoryService } from './memory/MemoryService';
 import { MemoryOrganizer } from './memory/MemoryOrganizer';
 import { handleImageRequests, registerImageScheme } from './attachments/imageProtocol';
@@ -42,6 +43,7 @@ let codeExportService: CodeExportService | undefined;
 let discussionExportService: DiscussionExportService | undefined;
 let searchService: SearchService | undefined;
 let attachmentStore: AttachmentStore | undefined;
+let documentStore: DocumentStore | undefined;
 let memoryService: MemoryService | undefined;
 let memoryOrganizer: MemoryOrganizer | undefined;
 let shutdownRequested = false;
@@ -94,10 +96,13 @@ if (!hasLock) {
       const purged = database.purgeKeyLikeModelIds();
       if (purged) console.info(`已清除 ${purged} 处疑似 API Key 的模型 ID`);
       database.markInFlightRunsInterrupted();
-      // D147: drafts do not outlive the window, so before any page exists, what was attached but never sent goes.
+      // D147 / D184: drafts do not outlive the window, so before any page exists, what was attached but never sent goes.
       const attachments = new AttachmentStore(database, join(app.getPath('userData'), 'attachments'));
       attachments.sweep();
       attachmentStore = attachments;
+      const documents = new DocumentStore(database);
+      documents.sweep();
+      documentStore = documents;
       handleImageRequests(attachments);
       const keyService = new KeyService(database, createElectronKeyBackend());
       void keyService.getStatus();
@@ -142,8 +147,9 @@ if (!hasLock) {
 function createAppWindow(): void {
   if (shutdownRequested) return;
   try {
-    if (!runService || !roomService || !settingsService || !hostService || !usageService || !artifactService || !codeExportService || !discussionExportService || !searchService || !attachmentStore || !memoryService) throw new Error('Run service is not initialized');
+    if (!runService || !roomService || !settingsService || !hostService || !usageService || !artifactService || !codeExportService || !discussionExportService || !searchService || !attachmentStore || !documentStore || !memoryService) throw new Error('Run service is not initialized');
     const attachments = attachmentStore;
+    const documents = documentStore;
     const usage = usageService;
     const artifacts = artifactService;
     const codeExport = codeExportService;
@@ -176,7 +182,15 @@ function createAppWindow(): void {
       getProjectSettings: projectRoomId => memories.getProjectSettings(projectRoomId),
       setProjectUseGlobalMemory: (projectRoomId, useGlobalMemory) => memories.setProjectUseGlobalMemory(projectRoomId, useGlobalMemory),
       list: input => memories.list(input), create: input => memories.create(input), update: input => memories.update(input), delete: id => memories.delete(id),
-    }, attachments: { addImage: input => attachments.addImage(input) }, usage: {
+    }, attachments: {
+      addImage: input => attachments.addImage(input),
+      addDocument: input => documents.addDocument(input),
+      getDocumentContent: input => Promise.resolve(documents.getDocumentContent(input)),
+      listProjectDocuments: input => Promise.resolve(documents.listProjectDocuments(input)),
+      addProjectDocument: input => documents.addProjectDocument(input),
+      setProjectDocumentEnabled: input => Promise.resolve(documents.setProjectDocumentEnabled(input)),
+      deleteProjectDocument: input => Promise.resolve(documents.deleteProjectDocument(input)),
+    }, usage: {
       getReport: range => usage.getReport(range),
       exportCsv: (owner, range) => usage.exportCsv(async defaultName => {
         const result = await dialog.showSaveDialog(owner, { title: '导出用量明细', defaultPath: join(app.getPath('documents'), defaultName), filters: [{ name: 'CSV', extensions: ['csv'] }] });

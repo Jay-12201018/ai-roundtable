@@ -108,6 +108,12 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
     'codeExport.preview': (input) => codeExport ? codeExport.preview(input) : unsupported(),
     'codeExport.write': (input) => codeExport ? codeExport.write(input) : unsupported(),
     'attachment.addImage': (input) => attachments ? attachments.addImage(input) : unsupported(),
+    'attachment.addDocument': (input) => attachments?.addDocument ? attachments.addDocument(input) : unsupported(),
+    'attachment.getDocumentContent': (input) => attachments?.getDocumentContent ? attachments.getDocumentContent(input) : unsupported(),
+    'attachment.listProjectDocuments': (input) => attachments?.listProjectDocuments ? attachments.listProjectDocuments(input) : unsupported(),
+    'attachment.addProjectDocument': (input) => attachments?.addProjectDocument ? attachments.addProjectDocument(input) : unsupported(),
+    'attachment.setProjectDocumentEnabled': (input) => attachments?.setProjectDocumentEnabled ? attachments.setProjectDocumentEnabled(input) : unsupported(),
+    'attachment.deleteProjectDocument': (input) => attachments?.deleteProjectDocument ? attachments.deleteProjectDocument(input) : unsupported(),
     'rooms.createRoom': (input) => rooms.createRoom(input),
     'rooms.updateRoom': (input) => rooms.updateRoom(input),
     'rooms.getRoomConfiguration': (input) => rooms.getRoomConfiguration(input),
@@ -168,6 +174,7 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
       if (channel.startsWith('rooms.') || channel.startsWith('settings.') || channel === 'host.command' || channel === 'run.continueDiscussion' || channel === 'run.rename' || channel === 'run.exportMarkdown'
         || channel === 'usage.exportCsv' || channel === 'summary.generate' || channel === 'summary.confirm' || channel === 'summary.revoke'
         || channel === 'artifact.generate' || channel === 'artifact.edit' || channel === 'artifact.export' || channel === 'codeExport.write' || channel === 'attachment.addImage'
+        || channel === 'attachment.addDocument' || channel === 'attachment.addProjectDocument' || channel === 'attachment.setProjectDocumentEnabled' || channel === 'attachment.deleteProjectDocument'
         || channel.startsWith('memory.')) {
         pendingConfiguration.add(operation);
         void operation.then(() => pendingConfiguration.delete(operation), () => pendingConfiguration.delete(operation));

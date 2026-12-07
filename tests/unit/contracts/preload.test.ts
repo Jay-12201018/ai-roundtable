@@ -22,8 +22,8 @@ describe('restricted Preload contract', () => {
     expect(Object.keys(fixture.api!.app!)).toEqual(['notify']);
     expect(Object.keys(fixture.api!.search!)).toEqual(['query']);
     expect(Object.keys(fixture.api!.host)).toEqual(['command']);
-    // D147: bytes go in; nothing reads a file or takes a path.
-    expect(Object.keys(fixture.api!.attachment!)).toEqual(['addImage']);
+    // D147 / D184: bytes go in (and document text is read only by stored ID); nothing reads a local path.
+    expect(Object.keys(fixture.api!.attachment!)).toEqual(['addImage', 'addDocument', 'getDocumentContent', 'listProjectDocuments', 'addProjectDocument', 'setProjectDocumentEnabled', 'deleteProjectDocument']);
     // R13B: typed ledger and summary commands only; no file system, Key or generic invoke reaches the page.
     expect(Object.keys(fixture.api!.summary)).toEqual(['preview', 'generate', 'confirm', 'revoke']);
     expect(Object.keys(fixture.api!.usage)).toEqual(['getReport', 'exportCsv']);

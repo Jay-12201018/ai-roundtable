@@ -1,16 +1,18 @@
 import { z } from 'zod';
 import { idSchema, timestampSchema } from './common';
 import { attachmentIdsSchema } from './attachment';
+import { documentIdsSchema } from './document';
 import { reasoningEffortSchema } from './provider';
 
 // Host text is kept verbatim (no trimming); whitespace-only input is rejected.
 const hostText = (max: number) => z.string().min(1).max(max).refine(value => value.trim().length > 0, 'Host text cannot be blank');
 export const hostMessageContentSchema = hostText(20000);
 export const hostInstructionContentSchema = hostText(4000);
-/** D147: an interjection may be only images; without images it needs words, as before. */
+/** D147 / D184: an interjection may carry only images or documents; without attachments it needs words, as before. */
 const hostMessageMaxChars = 20000;
-export const interjectionFields = { content: z.string().max(hostMessageMaxChars), attachmentIds: attachmentIdsSchema.optional() };
-export const interjectionHasContent = (input: { content: string; attachmentIds?: readonly string[] }) => input.content.trim().length > 0 || (input.attachmentIds?.length ?? 0) > 0;
+export const interjectionFields = { content: z.string().max(hostMessageMaxChars), attachmentIds: attachmentIdsSchema.optional(), documentIds: documentIdsSchema.optional() };
+export const interjectionHasContent = (input: { content: string; attachmentIds?: readonly string[]; documentIds?: readonly string[] }) =>
+  input.content.trim().length > 0 || (input.attachmentIds?.length ?? 0) > 0 || (input.documentIds?.length ?? 0) > 0;
 const blankInterjection = { message: 'Host text cannot be blank', path: ['content'] };
 
 export const hostCommandKindValues = ['interject', 'setOverride', 'cancelOverride', 'setInstruction', 'clearInstruction',

@@ -23,8 +23,21 @@ import { migration18 } from './migrations/v18';
 import { migration19 } from './migrations/v19';
 import { migration20 } from './migrations/v20';
 import { migration21 } from './migrations/v21';
+import { migration22 } from './migrations/v22';
 import type { GroupChatClassification, GroupChatIntent, GroupChatLength, GroupChatRoundState, GroupChatScheduleStatus, GroupChatSpeakerSource, GroupChatSpeakerState } from '../../shared/schemas/groupChat';
 import { attachmentIdsSchema, imageAttachmentSchema, type ImageAttachment } from '../../shared/schemas/attachment';
+import {
+  documentAttachmentSchema,
+  documentContentSchema,
+  documentIdsSchema,
+  MAX_PROJECT_DOCUMENTS,
+  MAX_PROJECT_DOCUMENTS_TOTAL_CHARS,
+  projectDocumentIdsSchema,
+  projectDocumentSchema,
+  type DocumentAttachment,
+  type DocumentContent,
+  type ProjectDocument,
+} from '../../shared/schemas/document';
 import { requestUsageSchema, type RequestUsage, type UsageKind } from '../../shared/schemas/usage';
 import type { StreamChatInput as StreamChatInputRecord } from '../../shared/contracts/provider';
 import { ContractError } from '../../shared/contracts/errors';
@@ -72,6 +85,8 @@ export type MessageRecord = {
   turnId?: string;
   /** D147: what the host attached; absent when nothing was. */
   attachments?: ImageAttachment[];
+  /** D184: document & code attachments metadata on this host message; absent when none. */
+  documents?: DocumentAttachment[];
   /** D181: provider-returned reasoning text persisted for collapsible UI display; never sent in public context. */
   reasoning?: string;
 };
@@ -267,6 +282,7 @@ const migrations = [
   migration19,
   migration20,
   migration21,
+  migration22,
 ];
 
 export type ModelDiscovery = { modelIds: string[]; outcome: 'listed' | 'unsupported' | 'authentication_failed' | 'failed'; checkedAt: string; listedAt: string | null };
@@ -543,16 +559,26 @@ export class Database {
     return rows.map((row) => ({ id: row.id, roomId: row.room_id, displayName: row.display_name, roleTemplateId: row.role_template_id, displayOrder: row.display_order, systemPrompt: row.system_prompt, providerId: row.provider_id, modelId: row.model_id }));
   }
 
-  insertRun(run: Omit<Pick<RunRecord,'id'|'roomId'|'status'|'workflowSnapshot'>,'status'> & {status:string} & Partial<ExecutionMetadata>, attachmentIds: readonly string[] = [], artifactVersionIds: readonly string[] = []): void {
+  insertRun(
+    run: Omit<Pick<RunRecord,'id'|'roomId'|'status'|'workflowSnapshot'>,'status'> & {status:string} & Partial<ExecutionMetadata>,
+    attachmentIds: readonly string[] = [],
+    artifactVersionIds: readonly string[] = [],
+    documentIds: readonly string[] = [],
+    projectDocumentIds?: readonly string[],
+  ): void {
     this.assertInitialized();
     const timestamp = now();
     const value=storedRunSchema.parse({id:run.id,roomId:run.roomId,status:run.status,workflowSnapshot:run.workflowSnapshot,lastError:null,
       task:run.task??null,membersSnapshot:run.membersSnapshot??null,nextTurnIndex:run.nextTurnIndex??null,elapsedExecutionMs:run.elapsedExecutionMs??null,
       mode:run.mode??'automatic',maxTurns:run.maxTurns??12,maxDurationMs:run.maxDurationMs??300000,outputTokenLimit:run.outputTokenLimit??DEFAULT_OUTPUT_TOKEN_LIMIT,
       currentTurnId:null,currentAgentId:null,startedAt:null,finishedAt:null,createdAt:timestamp,updatedAt:timestamp});
+    const validatedDocumentIds = this.assertDocumentIds(documentIds);
+    const resolvedProjectDocumentIds = this.resolveProjectDocumentIdsForRoom(value.roomId, projectDocumentIds);
     this.db.prepare('INSERT INTO workflow_runs(id,room_id,status,mode,workflow_snapshot,max_turns,max_duration_ms,output_token_limit,created_at,updated_at,task,members_snapshot,next_turn_index,elapsed_execution_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(value.id,value.roomId,value.status,value.mode,JSON.stringify(value.workflowSnapshot),value.maxTurns,value.maxDurationMs,value.outputTokenLimit,timestamp,timestamp,value.task,value.membersSnapshot===null?null:JSON.stringify(value.membersSnapshot),value.nextTurnIndex,value.elapsedExecutionMs);
     attachmentIds.forEach((id,position)=>this.db.prepare('INSERT INTO run_task_attachments(run_id,position,sha256) VALUES(?,?,?)').run(value.id,position,id));
+    validatedDocumentIds.forEach((id,position)=>this.db.prepare('INSERT INTO run_task_documents(run_id,position,document_id) VALUES(?,?,?)').run(value.id,position,id));
+    resolvedProjectDocumentIds.forEach((id,position)=>this.db.prepare('INSERT INTO run_project_documents(run_id,position,document_id) VALUES(?,?,?)').run(value.id,position,id));
     this.insertDiscussionArtifactRefs(value.id, artifactVersionIds);
   }
 
@@ -680,6 +706,215 @@ export class Database {
       .map(row => imageAttachmentSchema.parse(row));
   }
   getTaskAttachments(runId: string): ImageAttachment[] { this.assertInitialized(); return this.attachmentsOf('run_task_attachments', 'run_id', runId); }
+
+  // D184: local document & code attachments + project reference libraries.
+  private parseDocumentMeta(row: Record<string, unknown>): DocumentAttachment {
+    return documentAttachmentSchema.parse({
+      id: row.id,
+      fileName: row.fileName,
+      kind: row.kind,
+      byteCount: row.byteCount,
+      charCount: row.charCount,
+      estimatedTokens: row.estimatedTokens,
+      ...(row.pageCount === null || row.pageCount === undefined ? {} : { pageCount: row.pageCount }),
+      truncated: row.truncated === 1 || row.truncated === true,
+    });
+  }
+  private parseDocumentContent(row: Record<string, unknown>): DocumentContent {
+    return documentContentSchema.parse({
+      ...this.parseDocumentMeta(row),
+      contentText: row.contentText,
+    });
+  }
+  private parseProjectDocument(row: Record<string, unknown>): ProjectDocument {
+    return projectDocumentSchema.parse({
+      ...this.parseDocumentMeta(row),
+      projectDocumentId: row.projectDocumentId,
+      projectRoomId: row.projectRoomId,
+      enabled: row.enabled === 1 || row.enabled === true,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    });
+  }
+
+  insertDocument(input: DocumentContent & { sha256: string }): DocumentAttachment {
+    this.assertInitialized();
+    const doc = documentContentSchema.parse({
+      id: input.id,
+      fileName: input.fileName,
+      kind: input.kind,
+      byteCount: input.byteCount,
+      charCount: input.charCount,
+      estimatedTokens: input.estimatedTokens,
+      ...(input.pageCount === undefined ? {} : { pageCount: input.pageCount }),
+      truncated: input.truncated,
+      contentText: input.contentText,
+    });
+    this.db.prepare(`INSERT INTO documents(id,sha256,file_name,doc_kind,byte_count,char_count,estimated_tokens,page_count,truncated,content_text,created_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
+      doc.id, input.sha256, doc.fileName, doc.kind, doc.byteCount, doc.charCount, doc.estimatedTokens,
+      doc.pageCount ?? null, doc.truncated ? 1 : 0, doc.contentText, now(),
+    );
+    const { contentText: _contentText, ...meta } = doc;
+    return meta;
+  }
+
+  getDocument(id: string): DocumentAttachment | undefined {
+    this.assertInitialized();
+    if (!idSchema.safeParse(id).success) return undefined;
+    const row = this.db.prepare(`SELECT id,file_name AS fileName,doc_kind AS kind,byte_count AS byteCount,char_count AS charCount,
+      estimated_tokens AS estimatedTokens,page_count AS pageCount,truncated FROM documents WHERE id=?`).get(id) as Record<string, unknown> | undefined;
+    return row ? this.parseDocumentMeta(row) : undefined;
+  }
+
+  getDocumentContent(id: string): DocumentContent | undefined {
+    this.assertInitialized();
+    if (!idSchema.safeParse(id).success) return undefined;
+    const row = this.db.prepare(`SELECT id,file_name AS fileName,doc_kind AS kind,byte_count AS byteCount,char_count AS charCount,
+      estimated_tokens AS estimatedTokens,page_count AS pageCount,truncated,content_text AS contentText FROM documents WHERE id=?`).get(id) as Record<string, unknown> | undefined;
+    return row ? this.parseDocumentContent(row) : undefined;
+  }
+
+  assertDocumentIds(ids: readonly string[] | undefined): string[] {
+    if (ids === undefined || ids.length === 0) return [];
+    if (!documentIdsSchema.safeParse(ids).success || ids.some(id => !this.getDocument(id))) {
+      throw new ContractError('invalid_input', 'documentIds');
+    }
+    return [...ids];
+  }
+
+  /**
+   * D184: resolves which project reference document IDs belong to a new Run.
+   * When `explicitIds` is omitted on a project room, all currently enabled project documents are auto-attached
+   * (up to MAX_PROJECT_DOCUMENTS & MAX_PROJECT_DOCUMENTS_TOTAL_CHARS). When provided explicitly, Main validates
+   * every ID belongs to that project room and respects total char limits.
+   */
+  resolveProjectDocumentIdsForRoom(projectRoomId: string, explicitIds?: readonly string[]): string[] {
+    this.assertInitialized();
+    const room = this.getRoomConfiguration(projectRoomId);
+    if (explicitIds === undefined) {
+      if (room?.kind !== 'project') return [];
+      const rows = this.db.prepare(`SELECT d.id,d.char_count AS charCount FROM project_documents pd JOIN documents d ON d.id=pd.document_id
+        WHERE pd.project_room_id=? AND pd.enabled=1 ORDER BY pd.created_at,pd.rowid`).all(projectRoomId) as Array<{ id: string; charCount: number }>;
+      const chosen: string[] = [];
+      let totalChars = 0;
+      for (const row of rows) {
+        if (chosen.length >= MAX_PROJECT_DOCUMENTS) break;
+        if (totalChars + row.charCount > MAX_PROJECT_DOCUMENTS_TOTAL_CHARS) continue;
+        chosen.push(row.id);
+        totalChars += row.charCount;
+      }
+      return chosen;
+    }
+    const parsed = projectDocumentIdsSchema.safeParse(explicitIds);
+    if (!parsed.success) throw new ContractError('invalid_input', 'projectDocumentIds');
+    if (parsed.data.length === 0) return [];
+    if (room?.kind !== 'project') throw new ContractError('invalid_input', 'projectDocumentIds');
+    const rows = this.db.prepare(`SELECT d.id,d.char_count AS charCount FROM project_documents pd JOIN documents d ON d.id=pd.document_id
+      WHERE pd.project_room_id=? AND d.id IN (${parsed.data.map(() => '?').join(',')})`).all(projectRoomId, ...parsed.data) as Array<{ id: string; charCount: number }>;
+    if (rows.length !== parsed.data.length) throw new ContractError('invalid_input', 'projectDocumentIds');
+    const totalChars = rows.reduce((sum, row) => sum + row.charCount, 0);
+    if (totalChars > MAX_PROJECT_DOCUMENTS_TOTAL_CHARS) throw new ContractError('invalid_input', 'projectDocumentIds');
+    return [...parsed.data];
+  }
+
+  private documentsOf(table: 'message_documents' | 'run_task_documents' | 'run_project_documents', column: 'message_id' | 'run_id', ownerId: string): DocumentAttachment[] {
+    const rows = this.db.prepare(`SELECT d.id,d.file_name AS fileName,d.doc_kind AS kind,d.byte_count AS byteCount,d.char_count AS charCount,
+      d.estimated_tokens AS estimatedTokens,d.page_count AS pageCount,d.truncated
+      FROM ${table} l JOIN documents d ON d.id=l.document_id WHERE l.${column}=? ORDER BY l.position`).all(ownerId) as Array<Record<string, unknown>>;
+    return rows.map(row => this.parseDocumentMeta(row));
+  }
+
+  private documentContentsOf(table: 'message_documents' | 'run_task_documents' | 'run_project_documents', column: 'message_id' | 'run_id', ownerId: string): DocumentContent[] {
+    const rows = this.db.prepare(`SELECT d.id,d.file_name AS fileName,d.doc_kind AS kind,d.byte_count AS byteCount,d.char_count AS charCount,
+      d.estimated_tokens AS estimatedTokens,d.page_count AS pageCount,d.truncated,d.content_text AS contentText
+      FROM ${table} l JOIN documents d ON d.id=l.document_id WHERE l.${column}=? ORDER BY l.position`).all(ownerId) as Array<Record<string, unknown>>;
+    return rows.map(row => this.parseDocumentContent(row));
+  }
+
+  getTaskDocuments(runId: string): DocumentAttachment[] { this.assertInitialized(); return this.documentsOf('run_task_documents', 'run_id', runId); }
+  getTaskDocumentContents(runId: string): DocumentContent[] { this.assertInitialized(); return this.documentContentsOf('run_task_documents', 'run_id', runId); }
+  getRunProjectDocuments(runId: string): DocumentAttachment[] { this.assertInitialized(); return this.documentsOf('run_project_documents', 'run_id', runId); }
+  getRunProjectDocumentContents(runId: string): DocumentContent[] { this.assertInitialized(); return this.documentContentsOf('run_project_documents', 'run_id', runId); }
+  getMessageDocuments(messageId: string): DocumentAttachment[] { this.assertInitialized(); return this.documentsOf('message_documents', 'message_id', messageId); }
+  getMessageDocumentContents(messageId: string): DocumentContent[] { this.assertInitialized(); return this.documentContentsOf('message_documents', 'message_id', messageId); }
+
+  listProjectDocuments(projectRoomId: string): ProjectDocument[] {
+    this.assertInitialized();
+    idSchema.parse(projectRoomId);
+    const room = this.getRoomConfiguration(projectRoomId);
+    if (!room) throw new ContractError('not_found');
+    if (room.kind !== 'project') throw new ContractError('invalid_input', 'roomId');
+    const rows = this.db.prepare(`SELECT pd.id AS projectDocumentId,pd.project_room_id AS projectRoomId,pd.enabled,pd.created_at AS createdAt,pd.updated_at AS updatedAt,
+      d.id,d.file_name AS fileName,d.doc_kind AS kind,d.byte_count AS byteCount,d.char_count AS charCount,
+      d.estimated_tokens AS estimatedTokens,d.page_count AS pageCount,d.truncated
+      FROM project_documents pd JOIN documents d ON d.id=pd.document_id
+      WHERE pd.project_room_id=? ORDER BY pd.created_at,pd.rowid`).all(projectRoomId) as Array<Record<string, unknown>>;
+    return rows.map(row => this.parseProjectDocument(row));
+  }
+
+  findProjectDocumentBySha256(projectRoomId: string, sha256: string): ProjectDocument | undefined {
+    this.assertInitialized();
+    const row = this.db.prepare(`SELECT pd.id AS projectDocumentId,pd.project_room_id AS projectRoomId,pd.enabled,pd.created_at AS createdAt,pd.updated_at AS updatedAt,
+      d.id,d.file_name AS fileName,d.doc_kind AS kind,d.byte_count AS byteCount,d.char_count AS charCount,
+      d.estimated_tokens AS estimatedTokens,d.page_count AS pageCount,d.truncated
+      FROM project_documents pd JOIN documents d ON d.id=pd.document_id
+      WHERE pd.project_room_id=? AND d.sha256=? LIMIT 1`).get(projectRoomId, sha256) as Record<string, unknown> | undefined;
+    return row ? this.parseProjectDocument(row) : undefined;
+  }
+
+  addProjectDocument(projectRoomId: string, documentId: string): ProjectDocument {
+    this.assertInitialized();
+    idSchema.parse(projectRoomId);
+    idSchema.parse(documentId);
+    return this.transaction(() => {
+      const room = this.getRoomConfiguration(projectRoomId);
+      if (!room) throw new ContractError('not_found');
+      if (room.kind !== 'project') throw new ContractError('invalid_input', 'roomId');
+      const doc = this.getDocument(documentId);
+      if (!doc) throw new ContractError('not_found');
+      const existing = this.listProjectDocuments(projectRoomId);
+      if (existing.length >= MAX_PROJECT_DOCUMENTS) throw new ContractError('invalid_input', 'projectDocumentIds');
+      const totalChars = existing.reduce((sum, item) => sum + item.charCount, 0);
+      if (totalChars + doc.charCount > MAX_PROJECT_DOCUMENTS_TOTAL_CHARS) throw new ContractError('invalid_input', 'projectDocumentIds');
+      const projectDocumentId = randomUUID();
+      const timestamp = now();
+      this.db.prepare('INSERT INTO project_documents(id,project_room_id,document_id,enabled,created_at,updated_at) VALUES(?,?,?,1,?,?)')
+        .run(projectDocumentId, projectRoomId, documentId, timestamp, timestamp);
+      return projectDocumentSchema.parse({ ...doc, projectDocumentId, projectRoomId, enabled: true, createdAt: timestamp, updatedAt: timestamp });
+    });
+  }
+
+  setProjectDocumentEnabled(projectDocumentId: string, enabled: boolean): ProjectDocument {
+    this.assertInitialized();
+    idSchema.parse(projectDocumentId);
+    const timestamp = now();
+    const changed = this.db.prepare('UPDATE project_documents SET enabled=?,updated_at=? WHERE id=?').run(enabled ? 1 : 0, timestamp, projectDocumentId);
+    if (changed.changes !== 1) throw new ContractError('not_found');
+    const row = this.db.prepare(`SELECT pd.id AS projectDocumentId,pd.project_room_id AS projectRoomId,pd.enabled,pd.created_at AS createdAt,pd.updated_at AS updatedAt,
+      d.id,d.file_name AS fileName,d.doc_kind AS kind,d.byte_count AS byteCount,d.char_count AS charCount,
+      d.estimated_tokens AS estimatedTokens,d.page_count AS pageCount,d.truncated
+      FROM project_documents pd JOIN documents d ON d.id=pd.document_id WHERE pd.id=?`).get(projectDocumentId) as Record<string, unknown> | undefined;
+    if (!row) throw new ContractError('not_found');
+    return this.parseProjectDocument(row);
+  }
+
+  deleteProjectDocument(projectDocumentId: string): void {
+    this.assertInitialized();
+    idSchema.parse(projectDocumentId);
+    const changed = this.db.prepare('DELETE FROM project_documents WHERE id=?').run(projectDocumentId);
+    if (changed.changes !== 1) throw new ContractError('not_found');
+  }
+
+  sweepUnusedDocuments(): number {
+    this.assertInitialized();
+    const result = this.db.prepare(`DELETE FROM documents
+      WHERE id NOT IN (SELECT document_id FROM message_documents)
+        AND id NOT IN (SELECT document_id FROM run_task_documents)
+        AND id NOT IN (SELECT document_id FROM project_documents)
+        AND id NOT IN (SELECT document_id FROM run_project_documents)`).run();
+    return result.changes;
+  }
 
   /** D133: open one real request's usage row, in the transaction that records the request. */
   openUsage(input: { requestId: string; runId: string; agentId: string; providerId: string; modelId: string; kind: UsageKind }): void {
@@ -1158,6 +1393,7 @@ export class Database {
       if (!slot) this.db.prepare('INSERT INTO message_slots(slot_id,run_id,turn_id,active_message_id,updated_at) VALUES(?,?,?,?,?)').run(slotId, message.runId, message.turnId ?? null, message.id, timestamp);
       else if (version.activate !== false) this.db.prepare('UPDATE message_slots SET active_message_id=?,updated_at=? WHERE slot_id=?').run(message.id, timestamp, slotId);
       message.attachments?.forEach((attachment, position) => this.db.prepare('INSERT INTO message_attachments(message_id,position,sha256) VALUES(?,?,?)').run(message.id, position, attachment.id));
+      message.documents?.forEach((doc, position) => this.db.prepare('INSERT INTO message_documents(message_id,position,document_id) VALUES(?,?,?)').run(message.id, position, doc.id));
     }).immediate();
   }
 
@@ -1395,7 +1631,8 @@ export class Database {
     const row = this.db.prepare('SELECT id, room_id, run_id, turn_id, sender_type, sender_name, content, reasoning_text, status FROM messages WHERE id = ?').get(id) as RawMessage | undefined;
     if (!row) return undefined;
     const attachments = this.attachmentsOf('message_attachments', 'message_id', id);
-    return { id: row.id, roomId: row.room_id, runId: row.run_id, turnId: row.turn_id ?? undefined, senderType: row.sender_type, senderName: row.sender_name, content: row.content, status: row.status, ...(attachments.length ? { attachments } : {}), ...(row.reasoning_text ? { reasoning: row.reasoning_text } : {}) };
+    const documents = this.getMessageDocuments(id);
+    return { id: row.id, roomId: row.room_id, runId: row.run_id, turnId: row.turn_id ?? undefined, senderType: row.sender_type, senderName: row.sender_name, content: row.content, status: row.status, ...(attachments.length ? { attachments } : {}), ...(documents.length ? { documents } : {}), ...(row.reasoning_text ? { reasoning: row.reasoning_text } : {}) };
   }
 
   listMessages(roomId: string): MessageRecord[] {
@@ -1470,10 +1707,12 @@ export class Database {
       if (!run) throw new Error('Run not found');
       const ids = this.db.prepare('SELECT id FROM messages WHERE run_id=? ORDER BY sort_key').pluck().all(runId) as string[];
       const taskAttachments=this.getTaskAttachments(runId);
+      const taskDocuments=this.getTaskDocuments(runId);
+      const projectDocuments=this.getRunProjectDocuments(runId);
       // D168: the 项目说明 as it reads now, so a change reaches the next request of a discussion that is still going.
       const room=this.getRoomConfiguration(run.roomId);
       const projectBrief=room?.kind==='project'?room.brief.trim():'';
-      return {run,...(projectBrief?{projectBrief}:{}),turns:this.listTurns(runId),messages:ids.map(id=>this.getMessage(id)!),...(taskAttachments.length?{taskAttachments}:{}),attempts:this.listAttempts(runId),sequence:this.getRunEventSequence(runId),
+      return {run,...(projectBrief?{projectBrief}:{}),turns:this.listTurns(runId),messages:ids.map(id=>this.getMessage(id)!),...(taskAttachments.length?{taskAttachments}:{}),...(taskDocuments.length?{taskDocuments}:{}),...(projectDocuments.length?{projectDocuments}:{}),attempts:this.listAttempts(runId),sequence:this.getRunEventSequence(runId),
         versions:this.listVersions(runId),hostActions:this.listHostActions(runId),instructions:this.listInstructionRevisions(runId),
         usage:this.listRunUsage(runId),summaries:this.listSummaries(runId),continuations:this.listContinuations(runId),
         artifactRequestIds:this.db.prepare('SELECT request_id FROM artifact_requests WHERE run_id=? ORDER BY created_at,rowid').pluck().all(runId) as string[],

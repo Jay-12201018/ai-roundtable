@@ -11,6 +11,9 @@ import { apiErrorSchema, upstreamText, type ApiError, type ErrorCode } from '../
 // Start refusals the host can act on get their own reason; anything else keeps the generic message.
 const startFailures: Partial<Record<string, string>> = {
   image_unsupported: '启动失败：只支持 PNG、JPEG 和 WebP 图片。',
+  document_unsupported: '启动失败：不支持这种文档格式。',
+  document_unreadable: '启动失败：附带的文档无法读取。',
+  document_empty: '启动失败：附带的文档里没有可读取的文字。',
   service_unsupported: '有成员用的服务已不再支持，请给 TA 换一个模型。', model_unsupported: '有成员用的模型已不再支持，请给 TA 换一个模型。',
   forbidden: '启动失败：服务商拒绝了这次访问，请到“设置 › 模型服务”检查。',
   unsupported: '启动失败：有成员的模型现在不能发送请求，请检查成员的模型。',

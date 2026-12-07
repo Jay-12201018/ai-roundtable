@@ -377,6 +377,27 @@ export function validateDatabase(db: Sqlite.Database): DatabaseValidation {
         if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(trigger)) throw new Error('Missing full-text search index trigger');
       }
     }
+    if (version >= 22) {
+      for (const table of ['documents', 'run_task_documents', 'message_documents', 'project_documents', 'run_project_documents']) {
+        if (!tables.includes(table)) throw new Error('Recovery v22 schema is incomplete');
+      }
+      for (const trigger of [
+        'document_immutable',
+        'run_task_document_immutable',
+        'run_task_document_no_delete',
+        'message_document_immutable',
+        'message_document_no_delete',
+        'project_documents_project_only_insert',
+        'project_documents_project_only_update',
+        'run_project_documents_project_only_insert',
+        'run_project_document_immutable',
+        'run_project_document_no_delete',
+      ]) {
+        if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name=?").get(trigger)) throw new Error('Missing document attachment protection');
+      }
+      assertNoRows(db, `SELECT 1 FROM project_documents pd JOIN rooms r ON r.id=pd.project_room_id WHERE r.kind<>'project' LIMIT 1`, 'Project document belongs to a non-project room');
+      assertNoRows(db, `SELECT 1 FROM run_project_documents rpd JOIN workflow_runs w ON w.id=rpd.run_id JOIN rooms r ON r.id=w.room_id WHERE r.kind<>'project' LIMIT 1`, 'Run project document belongs to a non-project run');
+    }
     hash.update(JSON.stringify(schema));
     for (const table of tables) {
       // D183: FTS5 internal shadow tables (e.g. *_config WITHOUT ROWID) are managed by SQLite; hash the virtual table itself instead.

@@ -9,6 +9,17 @@ import type { ArtifactCommandResult, ArtifactEditInput, ArtifactExportInput, Art
 import type { CodeExportChooseRootInput, CodeExportChooseRootResult, CodeExportPreview, CodeExportPreviewInput, CodeExportWriteInput, CodeExportWriteResult } from '../schemas/codeExport';
 import type { UsageExportResult, UsageRange, UsageReport } from '../schemas/usage';
 import type { AddImageInput, ImageAttachment } from '../schemas/attachment';
+import type {
+  AddDocumentInput,
+  AddProjectDocumentInput,
+  DeleteProjectDocumentInput,
+  DocumentAttachment,
+  DocumentContent,
+  GetDocumentContentInput,
+  ListProjectDocumentsInput,
+  ProjectDocument,
+  SetProjectDocumentEnabledInput,
+} from '../schemas/document';
 import type { MemoryApiContract } from './memory';
 import type { SearchQueryInput, SearchQueryResult } from '../schemas/search';
 
@@ -28,9 +39,16 @@ export interface UsageApiContract {
   getReport(range?: UsageRange): Promise<UsageReport>;
   exportCsv(range?: UsageRange): Promise<UsageExportResult>;
 }
-/** D147: images the host attaches. Main checks the bytes, stores them and says what it stored. */
+/** D147 / D184: images & local document/code files the host attaches. Main validates bytes locally and never takes a path. */
 export interface AttachmentApiContract {
   addImage(input: AddImageInput): Promise<ImageAttachment>;
+  /** Optional for test fixtures built before D184; Preload always provides every method below. */
+  addDocument?(input: AddDocumentInput): Promise<DocumentAttachment>;
+  getDocumentContent?(input: GetDocumentContentInput): Promise<DocumentContent>;
+  listProjectDocuments?(input: ListProjectDocumentsInput): Promise<ProjectDocument[]>;
+  addProjectDocument?(input: AddProjectDocumentInput): Promise<ProjectDocument>;
+  setProjectDocumentEnabled?(input: SetProjectDocumentEnabledInput): Promise<ProjectDocument>;
+  deleteProjectDocument?(input: DeleteProjectDocumentInput): Promise<void>;
 }
 /** R13B conversation summaries: generation is always an explicit host request (D107). */
 export interface SummaryApiContract {

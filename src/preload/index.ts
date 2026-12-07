@@ -68,6 +68,12 @@ const api: RoundtableApiContract = {
   },
   attachment: {
     addImage: (input) => invoke('attachment.addImage', input),
+    addDocument: (input) => invoke('attachment.addDocument', input),
+    getDocumentContent: (input) => invoke('attachment.getDocumentContent', input),
+    listProjectDocuments: (input) => invoke('attachment.listProjectDocuments', input),
+    addProjectDocument: (input) => invoke('attachment.addProjectDocument', input),
+    setProjectDocumentEnabled: (input) => invoke('attachment.setProjectDocumentEnabled', input),
+    deleteProjectDocument: (input) => invoke('attachment.deleteProjectDocument', input),
   },
   usage: {
     getReport: (range) => invoke('usage.getReport', range ?? {}),

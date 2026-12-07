@@ -576,3 +576,14 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `schemas/run.ts` / `contracts/run.ts` | 新增 `exportRunMarkdownInputSchema`、`exportRunMarkdownResultSchema`；`RunApiContract.exportMarkdown?` 可选，Preload 始终暴露 `window.roundtable.run.exportMarkdown` | 纯追加可选方法；文件保存路径由 Main 对话框独占 |
 | Shared `schemas/search.ts` / `contracts/app.ts` / `ipc.ts` / Preload / Main | 新增 `searchQueryInputSchema`、`searchHitSchema`、`searchQueryResultSchema`、`SEARCH_MARK_OPEN/CLOSE`；注册 `'search.query'` 与 `'run.exportMarkdown'`；`RoundtableApiContract.search?` 可选，Preload 始终暴露 `window.roundtable.search.query` | 纯追加严格校验 typed 方法，高亮使用私有区定界符免 XSS |
 
+## v1.1 任务 7C · 本地文档/代码文件附件与项目参考文档（2026-12-07，总控冻结 migration 22 与契约）
+
+决策见 D184。新增纯增量 `migration 22`（5 张表 + 触发器，零改动既有表）、引入 MIT 协议纯 JS PDF 提取库 `unpdf`，并在既有 `attachment` 命名空间下扩展 6 个受限 typed IPC。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Dependency `package.json` | 新增 MIT 纯 JS 依赖 `unpdf`（0 额外原生依赖），仅供 Main 本地解析 `.pdf` 正文 | 零原生 ABI 影响，无外部网络请求 |
+| Database / migration 22 | 纯增量新增 `documents`（不可变）、`run_task_documents`、`message_documents`、`project_documents`（仅限 `kind='project'`）与 `run_project_documents`（只追加，保存每场讨论实际带入的项目参考文档快照）；`Database` 补齐全部读写、校验与 `sweepUnusedDocuments`；`validateDatabase` 增加 `v22` 表与触发器完整性校验 | migration 1–21 原文不变；历史记录零改动 |
+| Shared `schemas/document.ts`、`error.ts`、`run.ts`、`host.ts` | 新增 `DocumentAttachment`、`DocumentContent`、`ProjectDocument` 与全部输入 Schema、纯辅助函数（`sanitizeDocumentName`/`estimateDocumentTokens`/`classifyDocumentKind`/`isPdfSignature`）；`error.ts` 增加 `document_unsupported`/`document_unreadable`/`document_empty` 及相关字段名；`startRunInputSchema` 增加可选 `documentIds` / `projectDocumentIds`，`interjectionFields` 增加可选 `documentIds`，`RunSnapshot` 增加可选 `taskDocuments` / `projectDocuments`，`MessageSnapshot` 增加可选 `documents` | 纯追加可选字段；旧快照不含正文零膨胀，所有历史测试 100% 兼容 |
+| IPC / Preload / Main | `AttachmentApiContract` 扩展可选方法 `addDocument`、`getDocumentContent`、`listProjectDocuments`、`addProjectDocument`、`setProjectDocumentEnabled`、`deleteProjectDocument`；注册对应 6 个受限通道并在 `parseIpcOutput` 核验 ID/项目归属一致性；Preload 始终暴露，Renderer 仅传字节与文件名不传路径；`DocumentStore` 骨架已接入 `src/main/index.ts` 启动清理与 IPC 接线 | 严守无路径暴露红线；既有仅实现 `addImage` 的测试夹具 100% 兼容 |
+

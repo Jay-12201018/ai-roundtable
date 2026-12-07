@@ -10,6 +10,7 @@ import { requestUsageSchema } from './usage';
 import { contextPressureSchema, contextSummarySchema, summaryRequestStatusValues } from './summary';
 import { runContinuationSchema } from './continuation';
 import { attachmentIdsSchema, imageAttachmentsSchema } from './attachment';
+import { documentAttachmentSchema, documentAttachmentsSchema, documentIdsSchema, MAX_PROJECT_DOCUMENTS, projectDocumentIdsSchema } from './document';
 import { groupChatStateSchema, groupChatRoundStateValues } from './groupChat';
 import { MAX_ARTIFACT_REFERENCES } from './artifact';
 import { reasoningEffortSchema } from './provider';
@@ -20,7 +21,11 @@ import { reasoningEffortSchema } from './provider';
  */
 export const DEFAULT_OUTPUT_TOKEN_LIMIT = 8192;
 export const startRunInputSchema = z.object({
-  roomId: idSchema, task: z.string().trim().min(1), attachmentIds: attachmentIdsSchema.optional(), workflowSnapshot: workflowSnapshotSchema.optional(), workflowConfig: workflowConfigSchema.optional(), workflowPreviewId: idSchema.optional(),
+  roomId: idSchema, task: z.string().trim().min(1), attachmentIds: attachmentIdsSchema.optional(),
+  /** D184: local documents attached to the opening task, and optional explicit subset of project reference documents. */
+  documentIds: documentIdsSchema.optional(),
+  projectDocumentIds: projectDocumentIdsSchema.optional(),
+  workflowSnapshot: workflowSnapshotSchema.optional(), workflowConfig: workflowConfigSchema.optional(), workflowPreviewId: idSchema.optional(),
   /** D173: Main validates these effective project artifact versions against the new Run's project. */
   artifactVersionIds: z.array(idSchema).max(MAX_ARTIFACT_REFERENCES).optional().superRefine((ids, ctx) => { if (ids && new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: '成果不能重复选择' }); }),
   mode: z.enum(['automatic', 'step']).optional(),
@@ -65,6 +70,8 @@ export const messageSnapshotSchema = z.object({
   id: idSchema, senderName: z.string().trim().min(1), content: z.string(), status: z.enum(messageStatusValues),
   /** D147: what the host attached. Agents never have any. */
   attachments: imageAttachmentsSchema.optional(),
+  /** D184: document & code attachments on this host message (metadata only). */
+  documents: documentAttachmentsSchema.optional(),
   /** D181: provider-returned reasoning text persisted for collapsible display; never sent in public context. */
   reasoning: z.string().optional(),
 }).strict();
@@ -76,6 +83,9 @@ export const runSnapshotSchema = z.object({
   turns: z.array(turnSnapshotSchema), messages: z.array(messageSnapshotSchema),
   /** D147: the images attached to the goal. */
   taskAttachments: imageAttachmentsSchema.optional(),
+  /** D184: documents attached to the opening task, and project reference documents bound to this Run. */
+  taskDocuments: documentAttachmentsSchema.optional(),
+  projectDocuments: z.array(documentAttachmentSchema).max(MAX_PROJECT_DOCUMENTS).optional(),
   startedAt: timestampSchema.optional(), updatedAt: timestampSchema,
   workflow: workflowProgressSchema.optional(), execution: executionMetadataSchema.optional(), attempts: z.array(attemptSnapshotSchema).optional(),
   versions: z.array(messageVersionSchema).optional(), host: hostStateSchema.optional(),

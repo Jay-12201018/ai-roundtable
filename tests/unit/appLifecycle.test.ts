@@ -51,6 +51,7 @@ const fixture = vi.hoisted(() => {
 
 vi.mock('electron', () => ({ app: fixture.app, dialog: fixture.dialog, BrowserWindow: fixture.Window, shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false }, protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() } }));
 vi.mock('../../src/main/attachments/AttachmentStore', () => ({ AttachmentStore: vi.fn(function () { return { sweep: vi.fn(), read: vi.fn(), addImage: vi.fn() }; }) }));
+vi.mock('../../src/main/attachments/DocumentStore', () => ({ DocumentStore: vi.fn(function () { return { sweep: vi.fn(), addDocument: vi.fn(), getDocumentContent: vi.fn(), listProjectDocuments: vi.fn(), addProjectDocument: vi.fn(), setProjectDocumentEnabled: vi.fn(), deleteProjectDocument: vi.fn() }; }) }));
 vi.mock('../../src/main/database/Database', () => ({ Database: vi.fn(function () { return fixture.database; }) }));
 vi.mock('../../src/main/security/electronSafeStorage', () => ({ createElectronKeyBackend: vi.fn() }));
 vi.mock('../../src/main/security/KeyService', () => ({ KeyService: vi.fn(function () { return fixture.keys; }) }));
