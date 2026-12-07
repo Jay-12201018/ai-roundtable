@@ -460,11 +460,13 @@ describe('D186 parallel blind turns & divergence synthesis', () => {
     expect(okRes.batch.analysis?.consensus).toEqual(['账号底层应抽象统一身份标识']);
     expect(okRes.batch.analysis?.divergences[0]?.positions).toHaveLength(3);
 
-    // Verify schedule usage row & input messages contain quoted blind replies without fastReply
+    // Verify schedule usage row & input messages contain quoted blind replies with fastReply enabled to avoid hidden thinking truncation
     const synthReq = env.synthesisRequests().at(-1)!;
     expect(JSON.stringify(synthReq.messages)).toContain('林舟的独立答案');
     expect(JSON.stringify(synthReq.messages)).toContain('阿哲的独立答案');
-    expect((synthReq as Record<string, unknown>).thinking).toBeUndefined();
+    expect(synthReq.thinking).toEqual({ type: 'disabled' });
+    expect(synthReq.max_tokens).toBeGreaterThanOrEqual(2048);
+    expect(synthReq.max_tokens).toBeLessThanOrEqual(4096);
 
     const snap = env.service.getSnapshot(run.runId);
     expect(snap.usage?.filter(u => u.kind === 'schedule').length).toBeGreaterThanOrEqual(2);

@@ -499,7 +499,7 @@ export class RunService {
     const inputCount = countModelTokens(messages, target.modelId, budget.counter);
     if (inputCount === undefined) return { refused: true, errorMessage: '无法估算输入长度，请更换可用模型重试' };
     const memberMax = Math.min(run.outputTokenLimit, budget.maxOutputTokens ?? run.outputTokenLimit);
-    const availableOutput = Math.min(1600, memberMax, budget.contextWindowTokens - inputCount);
+    const availableOutput = Math.min(4096, memberMax, budget.contextWindowTokens - inputCount);
     if (availableOutput < 256) {
       return { refused: false, errorMessage: '本轮盲答内容过长超出模型上下文，暂无法一次提炼' };
     }
@@ -510,6 +510,7 @@ export class RunService {
       modelId: target.modelId,
       outputTokenLimit: availableOutput,
       agentRole: 'group-chat-blind-synthesis',
+      fastReply: true,
       messages,
     });
     try {
