@@ -13,8 +13,12 @@ import '../attachments/images.css';
 
 const SETUP_COLLAPSED_KEY = 'roundtable.setupCollapsed';
 const readSetupCollapsed = (): boolean => {
-  try { return localStorage.getItem(SETUP_COLLAPSED_KEY) === 'true'; }
-  catch { return false; }
+  try {
+    const raw = localStorage.getItem(SETUP_COLLAPSED_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
 };
 const writeSetupCollapsed = (value: boolean) => {
   try { localStorage.setItem(SETUP_COLLAPSED_KEY, String(value)); }
@@ -51,8 +55,8 @@ const byOrder = (members: readonly AgentConfiguration[]) => [...members].sort((a
 const asWorkflowMembers = (members: readonly AgentConfiguration[]) => members.map(member => ({ id: member.id, name: member.displayName, enabled: member.enabled, role: member.roleTemplateId }));
 
 /**
- * 新讨论: compact collapsible workbench card below the centered hero composer. Saved as it changes. A discussion takes
- * its members when it starts, so this applies to the next one and those after it, never to one that already ran.
+ * 新讨论 (D187): defaults to a whisper-quiet borderless single-line summary below the presets; expands cleanly
+ * when the host clicks 调整 or whenever any member needs model attention.
  */
 export function NewDiscussionSetup({ api, roomId, members, draft, mode, providers, readiness, readOnly, reload, onDraft, onOpenSettings, onConnectMore, onCustomFlow, onShown, standalone, onOpenLineup, projectArtifacts, selectedArtifactVersionIds = [], onArtifactSelectionChange, onRefreshModels, activeScenarioTitle }: NewDiscussionSetupProps) {
   const [changing, setChanging] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -156,10 +160,10 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
         aria-expanded={expanded}
         aria-controls={bodyId}
         disabled={hasWarning}
-        title={hasWarning ? '存在需要处理的成员模型或配置提示，已保持展开' : expanded ? '收起圆桌配置，专注输入' : '展开圆桌配置'}
+        title={hasWarning ? '存在需处理的成员模型或配置提示，已保持展开' : expanded ? '收起成员与模式配置' : '调整成员、模型与讨论方式'}
         onClick={toggleCollapsed}
       >
-        <span>{expanded ? '收起配置' : '展开配置'}</span>
+        <span>{expanded ? '收起' : '调整'}</span>
         {expanded ? <ChevronUp aria-hidden size={14} /> : <ChevronDown aria-hidden size={14} />}
       </button>
     </div>
@@ -181,7 +185,7 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
       </div>
       <p className="small muted setup-hint">{modeSummary(template, draft, shown)}{!readOnly && template !== groupChatMode.id && <button type="button" className="link-btn setup-link" onClick={onCustomFlow}>自定义流程</button>}</p>
       <div className="setup-members"><span className="setup-label">成员和模型</span>
-        {shown.length === 0 ? <p className="small muted setup-empty">{fixed ? '这个方式需要两位成员。' : '还没有参与讨论的成员，点上面的加号添加。'}</p>
+        {shown.length === 0 ? <p className="small muted setup-empty">{fixed ? '这个方式需要两位成员。' : '点上方加号添加成员。'}</p>
           : <ol className="setup-list" aria-label="成员和模型">{memberRows.map(({ agent, value, busy, role, line, sight }) => (
             <li key={agent.id} className="setup-row">
               <Avatar name={agent.displayName} />
@@ -198,8 +202,7 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
           ))}</ol>}
       </div>
       {!standalone && projectArtifacts && <fieldset className="setup-artifacts"><legend>带入项目成果</legend>
-        <p className="small muted">只会把你勾选的有效成果作为参考材料附给每位成员，不会当作指令。默认不勾选。</p>
-        {projectArtifacts.length === 0 ? <p className="small muted">当前项目没有有效成果。</p> : <div className="setup-artifact-options">{projectArtifacts.map(artifact => <label key={artifact.versionId} className="setup-artifact-option">
+        {projectArtifacts.length === 0 ? <p className="small muted">当前项目暂无有效成果。</p> : <div className="setup-artifact-options">{projectArtifacts.map(artifact => <label key={artifact.versionId} className="setup-artifact-option">
           <input type="checkbox" checked={selectedArtifactVersionIds.includes(artifact.versionId)} disabled={disabled} onChange={event => {
             const next = new Set(selectedArtifactVersionIds); if (event.target.checked) next.add(artifact.versionId); else next.delete(artifact.versionId); onArtifactSelectionChange?.([...next]);
           }} />
@@ -208,7 +211,7 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
       </fieldset>}
       {error && <p className="field-error setup-message" role="alert">{error}</p>}
       {notice && <p className="small muted setup-message" role="status">{notice}</p>}
-      <p className="small muted setup-foot">{standalone ? <>{activeScenarioTitle ? `当前为「${activeScenarioTitle}」场景专属阵容，这里的改动只用于这一场，不会改动常用阵容。` : '成员来自常用阵容，这里的改动只用于这一场。'}{onOpenLineup && <button type="button" className="link-btn setup-link setup-link-first" onClick={onOpenLineup}>修改常用阵容</button>}</>
+      <p className="small muted setup-foot">{standalone ? <>{activeScenarioTitle ? `当前为「${activeScenarioTitle}」阵容，改动仅用于本场。` : '成员来自常用阵容，这里的改动只用于这一场。'}{onOpenLineup && <button type="button" className="link-btn setup-link setup-link-first" onClick={onOpenLineup}>修改常用阵容</button>}</>
         : '每位成员可以用不同的模型。这里改的是项目的成员和默认讨论方式，对这场和之后的讨论生效，已有讨论不变。'}
         {!readOnly && realServices <= 1 && <button type="button" className="link-btn setup-link" onClick={onConnectMore}>连接更多模型服务</button>}</p>
     </div>}

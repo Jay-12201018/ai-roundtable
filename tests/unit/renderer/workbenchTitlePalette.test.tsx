@@ -439,12 +439,12 @@ describe('App global shortcuts & inline rename synchronization', () => {
       fireEvent.keyDown(window, { key: '\\', code: 'Backslash', ctrlKey: true });
       await waitFor(() => expect(document.querySelector('.app-side')).not.toBeNull());
 
-      // ⌘. toggles right-hand 本场信息 panel.
-      expect(document.querySelector('.app-context')).not.toBeNull();
-      fireEvent.keyDown(window, { key: '.', code: 'Period', metaKey: true });
-      await waitFor(() => expect(document.querySelector('.app-context')).toBeNull());
+      // ⌘. toggles right-hand 本场信息 panel (defaults to collapsed under D187).
+      expect(document.querySelector('.app-context')).toBeNull();
       fireEvent.keyDown(window, { key: '.', code: 'Period', metaKey: true });
       await waitFor(() => expect(document.querySelector('.app-context')).not.toBeNull());
+      fireEvent.keyDown(window, { key: '.', code: 'Period', metaKey: true });
+      await waitFor(() => expect(document.querySelector('.app-context')).toBeNull());
 
       // ⌘K toggles command palette; opening New Room dialog blocks ⌘K and ⌘N.
       fireEvent.keyDown(window, { key: 'k', metaKey: true });

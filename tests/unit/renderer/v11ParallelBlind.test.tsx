@@ -285,8 +285,8 @@ describe('D186 Renderer parallel blind turns & divergence matrix UI', () => {
     const namesInTimeline = [...container.querySelectorAll('.thread-item article.msg:not(.is-host) .msg-name')].map(el => el.textContent);
     expect(namesInTimeline).toEqual(['林舟', '阿哲', '小雨']);
 
-    // Click 提炼共识与分歧 triggers callback
-    fireEvent.click(screen.getByRole('button', { name: '提炼共识与分歧' }));
+    // Click 提炼分歧 triggers callback
+    fireEvent.click(screen.getByRole('button', { name: '提炼分歧' }));
     expect(onAnalyze).toHaveBeenCalledWith('batch-1');
 
     // Rerender with completed analysis matrix
@@ -315,8 +315,8 @@ describe('D186 Renderer parallel blind turns & divergence matrix UI', () => {
     expect(within(matrix).getByText('手机号验证码优先，首屏转化率高')).toBeTruthy();
     expect(within(matrix).getByText('邮箱密码优先，零短信边际成本')).toBeTruthy();
 
-    // Clicking 基于以上分歧发起交叉质疑 prefills composer WITHOUT calling host.command
-    fireEvent.click(screen.getByRole('button', { name: '基于以上分歧发起交叉质疑' }));
+    // Clicking 基于分歧交叉质疑 prefills composer WITHOUT calling host.command
+    fireEvent.click(screen.getByRole('button', { name: '基于分歧交叉质疑' }));
     const box = screen.getByRole('textbox', { name: '发消息' }) as HTMLTextAreaElement;
     expect(box.value).toBe('请 @林舟 @阿哲 互相质询冷启动短信成本与注册流失率。');
     expect(api.command).not.toHaveBeenCalled();

@@ -14,10 +14,10 @@
 .memory-actions { display: flex; flex: none; gap: 2px; }
 .memory-actions .btn { color: var(--text-2); }
 .memory-empty { display: flex; align-items: center; gap: 8px; padding: 16px; color: var(--text-2); font-size: 13px; }
-.memory-empty svg { color: var(--accent); flex: none; }
+.memory-empty svg { color: var(--text-3); flex: none; }
 .memory-editor { min-height: 120px; resize: vertical; }
 .memory-delete-preview { margin: 0; padding: 12px; border-radius: var(--r-sm); background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.memory-usage { margin: 8px 0 14px; font-size: 13px; line-height: 20px; }
+.memory-usage { margin: 0 0 12px; font-size: 12px; line-height: 18px; color: var(--text-3); }
 .memory-usage-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .memory-usage-toggle:hover { color: var(--text); }
 .memory-usage-hint { color: var(--text-3); margin-left: 2px; text-decoration: none; }

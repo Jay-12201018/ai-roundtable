@@ -135,7 +135,7 @@ export function App() {
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => remembered('roundtable.sidebarCollapsed', false));
-  const [panelPinned, setPanelPinned] = useState(() => remembered('roundtable.panelOpen', true));
+  const [panelPinned, setPanelPinned] = useState(() => remembered('roundtable.panelOpen', false));
   const [panelDrawer, setPanelDrawer] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>('progress');
   // D099: a remembered per-viewer preference; the Run's own mode stays authoritative in Main.
@@ -1053,7 +1053,7 @@ export function App() {
   const renderTaskComposer = (centered = false) => <TaskComposer centered={centered} draft={draft} setDraft={value => session.store.getState().setDraft(value)}
     canStart={startEnabled && modeReady && !otherLive && !startChecking && !room?.archivedAt && outputTokenLimit !== undefined && blockedMembers.length === 0}
     starting={pending?.command === 'start' || startChecking} onStart={() => void startRun()} notices={<>{syncNotices}{taskNotices}</>}
-    placeholder={snapshot ? standalone ? '用同一批成员再开一场，写下目标和约束…' : '在这个项目里开始新的讨论，写下目标和约束…' : activeScenarioPreset?.promptPlaceholder}
+    placeholder={snapshot ? standalone ? '用同一批成员再开一场…' : '在这个项目里开始新讨论…' : activeScenarioPreset?.promptPlaceholder}
     focusNonce={centered ? taskFocusNonce : 0}
     chat={!snapshot && chatting ? { members: speakersOf(undefined, roomMembers ?? []).map(member => ({ agentId: member.id, name: member.displayName })) } : undefined}
     images={taskImages} documents={taskDocuments} attachmentApi={api.attachment} onPreviewDocument={setPreviewDoc}
@@ -1136,7 +1136,6 @@ export function App() {
       <div className="empty-head">
         <h2>{chatting ? '想和大家聊点什么？' : '这场讨论要解决什么？'}</h2>
         <p className="empty-sub">
-          {heroSpeakers.length > 0 && <span className="avatar-stack empty-sub-avatars" aria-hidden>{heroSpeakers.slice(0, 5).map(member => <Avatar key={member.id} name={member.displayName} size="sm" />)}</span>}
           <span>{heroSub}</span>
         </p>
       </div>

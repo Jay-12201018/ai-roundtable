@@ -59,6 +59,9 @@ test('项目成果展示与带入：默认不勾选，勾选后逐行作为参�
 
   await page.getByRole('button', { name: '成果项目', exact: true }).click();
   await page.locator('.room-page .page-head').getByRole('button', { name: '新讨论' }).click();
+  await page.locator('.setup').waitFor({ state: 'visible' });
+  const toggle = page.getByRole('button', { name: '调整', exact: true });
+  if (await toggle.isVisible()) await toggle.click();
   const selection = page.getByRole('group', { name: '带入项目成果' });
   await expect(selection.getByRole('checkbox')).toBeChecked({ checked: false });
   await selection.getByRole('checkbox').check();

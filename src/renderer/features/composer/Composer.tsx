@@ -23,8 +23,6 @@ import type { ImageSupport } from '../../../shared/serviceCatalog';
 import { ReasoningEffortPicker, catalogServiceForMember, type ReasoningEffortTarget } from './ReasoningEffortPicker';
 import './composer.css';
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent);
-const modifier = isMac ? '⌘' : 'Ctrl';
 /**
  * Which box the dock shows: live Runs, stopped ones Main can still direct and finished ones (D111: continued in
  * place) get the host box; only a new discussion (no Run selected) gets the goal box. A new discussion is always the
@@ -106,7 +104,7 @@ export type TaskSettings = {
 };
 
 /** 未开始: a multi-line goal, the discussion settings as chips, and 开始讨论 in the slot 暂停 will take (D098). */
-export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint, label = '讨论目标', placeholder, images, documents, imageNotes = [], projectDocs, onPreviewDocument, attachmentApi, chat, centered = false, focusNonce = 0 }: {
+export function TaskComposer({ draft, setDraft, canStart, starting, onStart, settings, notices, hint: _hint, label = '讨论目标', placeholder, images, documents, imageNotes = [], projectDocs, onPreviewDocument, attachmentApi, chat, centered = false, focusNonce = 0 }: {
   draft: string; setDraft: (value: string) => void; canStart: boolean; starting: boolean; onStart: () => void; settings: TaskSettings;
   notices?: ReactNode; hint?: ReactNode; label?: string; placeholder?: string;
   /** D147: images going with the goal, and who will not see them. */
@@ -170,7 +168,7 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
           <label className="field"><span>单次发言上限</span>
             <span className="inline-field"><input className="input" style={{ width: 110 }} aria-label="单次输出上限（token）" inputMode="numeric" value={settings.outputLimitText}
               aria-invalid={!settings.outputLimitValid} aria-describedby="output-limit-help" onChange={event => settings.setOutputLimitText(event.target.value)} /><span className="muted small">tokens</span></span>
-            {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员每次最多写这么长（8192 约 6,000 汉字），模型的思考也算在内。写到上限会保留并标注，可以续写。超过某位成员模型的最大输出时，按那个模型的上限发送；最大输出可以在“设置 › 模型服务”里改。</span>
+            {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员单次最多输出 tokens（模型的思考也算在内），超限时可续写。</span>
               : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
           </label>
         </div>}
@@ -178,7 +176,7 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
           {images && <ImageTray draft={images} notes={<>{!draft.trim() && hasImageItems && !hasDocItems && <p className="image-note muted" role="note">{chat ? '第一条消息要写一句文字，图片作为补充。' : '讨论目标要写一句文字，图片作为补充。'}</p>}<AudienceNotes notes={imageNotes} /></>} />}
           {documents && <DocumentTray draft={documents} api={attachmentApi} onPreview={onPreviewDocument} notes={!draft.trim() && hasDocItems ? <p className="image-note muted" role="note">{chat ? (hasImageItems ? '第一条消息要写一句文字，附件作为补充。' : '第一条消息要写一句文字，文档作为补充。') : (hasImageItems ? '讨论目标要写一句文字，附件作为补充。' : '讨论目标要写一句文字，文档作为补充。')}</p> : undefined} />}
           <div className="composer-text">
-            <textarea ref={area} aria-label={chat ? '第一条消息' : label} value={draft} rows={2} placeholder={placeholder ?? (chat ? '和大家说点什么，比如“集合开会！”。输入 @ 可以点名一位或几位' : '这场讨论要解决什么？写下目标和约束，例如范围、时间、要交付什么…')}
+            <textarea ref={area} aria-label={chat ? '第一条消息' : label} value={draft} rows={2} placeholder={placeholder ?? (chat ? '向圆桌提问，输入 @ 点名…' : '写下讨论目标与约束…')}
               onChange={event => { setDraft(event.target.value); if (chat) mentions.sync(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
               onCompositionStart={() => { composing.current = true; mentions.setComposing(true); }} onCompositionEnd={event => { composing.current = false; mentions.setComposing(false); if (chat) mentions.sync(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length); }}
               onKeyDown={event => {
@@ -215,7 +213,6 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
         </div>
       </div>
       {projectDocs}
-      <div className="dock-hint">{hint ?? <>{chat ? <><span><span className="kbd">Enter</span> 发送</span><span aria-hidden>·</span><span><span className="kbd">Shift</span> <span className="kbd">Enter</span> 换行</span></> : <span><span className="kbd">{modifier}</span> <span className="kbd">Enter</span> 开始</span>}<span aria-hidden>·</span><span>调用模型的费用由服务商收取，这里不估算</span></>}</div>
     </div>
   </div>;
 }
@@ -266,8 +263,8 @@ function MentionMenu({ id, options, query, active, onPick, onHover, continuing, 
       onMouseDown={event => event.preventDefault()} onMouseEnter={() => onHover(index)} onClick={() => { if (option.available) onPick(option); }}>
       <Avatar name={option.name} size="sm" /><span className="grow">{option.name}<small>{option.reason}</small></span>{option.reason.startsWith('已点名') && <Check aria-hidden size={14} />}
     </button>)}
-    <p className="pop-foot">{chat ? '被 @ 的成员一定会回应，可以 @ 几位，各说各的事。只 @ 一位时，一般就 TA 回答。' : continuing ? '带 @ 时只有这位成员回应你这段话；不带 @ 时，所有成员按顺序各回应一次。'
-      : '被点名的成员插入一轮发言，之后回到原计划，原计划的成员不会被跳过；@ 按计划的下一位只发插话，不多插一轮。按讨论方式进行时，只能点名当前阶段的成员。'}</p>
+    <p className="pop-foot">{chat ? '被 @ 的成员一定会回应，可同时点名多位。' : continuing ? '带 @ 仅该成员回应；不带 @ 则全员依次回应。'
+      : '被点名成员插入一轮发言，不跳过原计划。'}</p>
   </div>;
 }
 
@@ -591,16 +588,9 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
     if (event.key !== 'Enter' || event.shiftKey || isComposing(event, composing.current)) return;
     event.preventDefault(); void send();
   };
-  const placeholder = chat ? '说点什么。输入 @ 可以点名一位或几位；有人正在说时发送，会打断 TA' : continuing ? '在这场讨论里继续：写下你的问题或要求，所有成员按顺序各回应一次；输入 @ 只让一位成员回应…'
-    : ['error', 'cancelled', 'interrupted'].includes(status) ? '插话会在讨论继续后被成员看到；要讨论新问题，点「新讨论」'
-    : '插话，所有成员从下一回合起可见；输入 @ 点名下一位…';
-  const hint = chat ? <><span><span className="kbd">Enter</span> 发送</span><span aria-hidden>·</span><span><span className="kbd">Shift</span> <span className="kbd">Enter</span> 换行</span><span aria-hidden>·</span><span>发新消息会打断正在说的人，已说的保留</span></>
-    : status === 'paused' ? <><span><span className="kbd">Enter</span> 发送插话</span><span aria-hidden>·</span><span>下一步：只让下一位说一次</span><span aria-hidden>·</span><span>继续：恢复自动轮流</span></>
-    : status === 'pausing' ? <span>当前回合说完后会停下</span>
-    : status === 'cancelling' ? <span>等待当前请求中止，已生成的文字会保留</span>
-    : status === 'running' ? <><span>暂停会等{controls?.speaker ?? '当前成员'}说完再停</span><span aria-hidden>·</span><span>停止会立即中止当前发言</span></>
-    : continuing ? <><span><span className="kbd">Enter</span> 发送并继续讨论</span><span aria-hidden>·</span><span><span className="kbd">Shift</span> <span className="kbd">Enter</span> 换行</span><span aria-hidden>·</span><span>讨论新问题，点「新讨论」</span></>
-    : <><span><span className="kbd">Enter</span> 发送</span><span aria-hidden>·</span><span><span className="kbd">Shift</span> <span className="kbd">Enter</span> 换行</span></>;
+  const placeholder = chat ? '继续提问，或输入 @ 点名…' : continuing ? '继续提问（所有成员按顺序各回应一次，输入 @ 只让一位回应）…'
+    : ['error', 'cancelled', 'interrupted'].includes(status) ? '写下插话（讨论继续后生效）…'
+    : '插话，或输入 @ 点名下一位…';
   return <div className="dock">
     <div className="dock-inner" ref={dockRef}>
       {notices}
@@ -646,7 +636,7 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
           {controls ? (chat ? <ChatControls controls={controls} /> : <LiveControls controls={controls} />) : <div className="controls">{settledSlot}</div>}
         </div>
       </div>
-      <div className="dock-hint">{hint}</div>
+      {!chat && status === 'paused' && <div className="dock-hint"><span>下一步：只让下一位说一次</span><span aria-hidden>·</span><span>继续：恢复自动轮流</span></div>}
     </div>
   </div>;
 }

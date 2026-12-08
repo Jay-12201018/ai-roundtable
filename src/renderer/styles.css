@@ -2,23 +2,22 @@
 @import './theme/base.css';
 
 /*
- * R16 batch 1: the discussion screen is rebuilt on the tokens. The pages redesigned in batch 2 (rooms, workflow,
- * usage, settings) keep their markup and read the same tokens through the names they already use.
+ * Legacy alias bridge so every screen shares the same warm-ivory / warm-charcoal tokens.
  */
 :root {
   --canvas: var(--bg); --panel: var(--surface); --subtle: var(--surface-2); --secondary: var(--text-2); --border: var(--line);
-  --control: var(--line-strong); --selection: var(--accent-soft); --error: var(--danger); --warning: var(--warn);
+  --control: var(--hairline); --selection: var(--surface-2); --error: var(--danger); --warning: var(--warn);
 }
 .legacy button:not(.btn):not(.icon-btn):not(.link-btn):not(.link-button), .legacy select {
-  border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--text); background: var(--surface); padding: 7px 12px; min-height: 36px;
+  border: 1px solid var(--hairline); border-radius: var(--r-sm); color: var(--text); background: var(--surface); padding: 7px 12px; min-height: 34px;
 }
-.legacy button:not(.btn):not(.icon-btn):not(.link-btn):not(.link-button):hover:enabled { background: var(--surface-2); }
-.legacy button:not(.btn):not(.icon-btn):not(.link-btn):not(.link-button):disabled { color: var(--text-3); background: var(--surface-2); border-style: dashed; }
+.legacy button:not(.btn):not(.icon-btn):not(.link-btn):not(.link-button):hover:enabled { background: var(--surface-2); border-color: var(--hairline-hover); }
+.legacy button:not(.btn):not(.icon-btn):not(.link-btn):not(.link-button):disabled { color: var(--text-3); background: var(--surface-2); border-color: var(--line); }
 .legacy .error { color: var(--danger); }
 .legacy .rooms-feature { --rooms-canvas: var(--bg); --rooms-panel: var(--surface); --rooms-subtle: var(--surface-2); --rooms-text: var(--text); --rooms-secondary: var(--text-2); --rooms-border: var(--line);
-  --rooms-control: var(--line-strong); --rooms-accent: var(--accent); --rooms-on-accent: var(--on-accent); --rooms-selection: var(--accent-soft); --rooms-error: var(--danger); --rooms-success: var(--success); --rooms-warning: var(--warn); color-scheme: inherit; min-height: 100%; }
+  --rooms-control: var(--hairline); --rooms-accent: var(--accent); --rooms-on-accent: var(--on-accent); --rooms-selection: var(--surface-2); --rooms-error: var(--danger); --rooms-success: var(--success); --rooms-warning: var(--warn); color-scheme: inherit; min-height: 100%; }
 .legacy .settings-feature { --settings-canvas: var(--bg); --settings-panel: var(--surface); --settings-subtle: var(--surface-2); --settings-text: var(--text); --settings-secondary: var(--text-2); --settings-border: var(--line);
-  --settings-control: var(--line-strong); --settings-accent: var(--accent); --settings-on-accent: var(--on-accent); --settings-selection: var(--accent-soft); --settings-error: var(--danger); --settings-warning: var(--warn); color-scheme: inherit; min-height: auto; }
-.legacy .workflows-feature, .legacy .workflows-feature[data-theme] { --wf-panel: var(--surface); --wf-subtle: var(--surface-2); --wf-text: var(--text); --wf-muted: var(--text-2); --wf-border: var(--line-strong);
+  --settings-control: var(--hairline); --settings-accent: var(--accent); --settings-on-accent: var(--on-accent); --settings-selection: var(--surface-2); --settings-error: var(--danger); --settings-warning: var(--warn); color-scheme: inherit; min-height: auto; }
+.legacy .workflows-feature, .legacy .workflows-feature[data-theme] { --wf-panel: var(--surface); --wf-subtle: var(--surface-2); --wf-text: var(--text); --wf-muted: var(--text-2); --wf-border: var(--hairline);
   --wf-accent: var(--accent); --wf-on-accent: var(--on-accent); --wf-error: var(--danger); color-scheme: inherit; margin-top: 24px; border-radius: var(--r-md); }
 .legacy .usage-page { color: var(--text); }

@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FAKE_KEY, expect, root, statusHas, test, type RunningApp } from './support/app';
+import { FAKE_KEY, expect, expandSetup, root, statusHas, test, type RunningApp } from './support/app';
 import { memberOf, textIn } from './support/fixture';
 
 // D167–D170 in the real build, on an isolated profile, with the loopback service: 独立讨论 and the 常用阵容, projects with their
@@ -68,12 +68,13 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
   // Nothing was open, so the app opens on a new discussion: no project to make, three members ready on the default model.
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
   await expect(page.getByRole('status', { name: '运行状态' })).toContainText('独立讨论');
+  await expandSetup(page);
   await expect(page.locator('.setup-list .setup-who b')).toHaveText(['林舟', '阿哲', '小雨']);
   await expect(page.locator('.setup-model')).toHaveCount(3);
   for (const select of await page.locator('.setup-model').all()) await expect(select.locator('option:checked')).toContainText('DeepSeek Flash');
   await expect(page.getByText('成员来自常用阵容，这里的改动只用于这一场。')).toBeVisible();
-  await expect(page.getByText('不属于任何项目的讨论会列在这里。点上面的「新讨论」开始一场。')).toBeVisible();
-  await expect(page.getByText('还没有项目。几场讨论要共用成员和背景时，点「+」建一个。')).toBeVisible();
+  await expect(page.getByText('暂无讨论')).toBeVisible();
+  await expect(page.getByText('暂无项目')).toBeVisible();
   expect(harness.sql("SELECT kind, COUNT(*) AS n FROM rooms GROUP BY kind ORDER BY kind")[0]).toEqual([{ kind: 'lineup', n: 1 }, { kind: 'standalone', n: 1 }]);
   await capture(running, 'landing-new-discussion', '打开应用就是一场新讨论：不用先建项目，成员是常用阵容的三位，模型已经选好；侧栏三栏是新讨论、项目、最近讨论。');
 
@@ -181,6 +182,7 @@ test('常用阵容 is changed in 设置; new discussions get it and earlier ones
   await capture(running, 'settings-lineup-edited', '改名并加了一位成员之后的常用阵容。');
 
   await page.locator('.sidebar .sb-new').click();
+  await expandSetup(page);
   await expect(page.locator('.setup-list .setup-who b')).toHaveText(['老林', '阿哲', '小雨', '老陆']);
   await capture(running, 'new-discussion-new-lineup', '再点“新讨论”：成员就是刚改过的常用阵容。');
   // The discussion from before the change keeps the members it had, in its own record and in the sidebar.
@@ -231,6 +233,7 @@ test('项目: its 项目说明 goes with every member\'s reply, its default mode
 
   await page.locator('.room-page .page-head').getByRole('button', { name: '新讨论' }).click();
   await expect(page.getByRole('heading', { name: '这场讨论要解决什么？' })).toBeVisible();
+  await expandSetup(page);
   await expect(page.locator('.setup-seg [aria-pressed="true"]')).toHaveText('自由讨论');
   await expect(page.getByRole('status', { name: '运行状态' })).toContainText('校园跑腿');
   await expect(page.getByText('这里改的是项目的成员和默认讨论方式')).toBeVisible();

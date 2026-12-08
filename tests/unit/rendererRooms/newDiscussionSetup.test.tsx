@@ -31,6 +31,7 @@ function Room({ initial, initialDraft, initialMode = 'free-chat', fail, spy, pro
     projectArtifacts={projectArtifacts} onArtifactSelectionChange={onArtifactSelectionChange} />;
 }
 function show(props: Partial<Parameters<typeof Room>[0]> = {}) {
+  localStorage.setItem('roundtable.setupCollapsed', 'false');
   const spy = { update: vi.fn(), create: vi.fn() };
   render(<Room initial={starters()} spy={spy} {...props} />);
   return spy;

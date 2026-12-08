@@ -318,6 +318,9 @@ describe('任务 6B：右侧并排产物工作台与原地依据定位', () => {
     render(<App />);
 
     await screen.findByText('林舟先确认核心下单路径。');
+    // D187: right-hand 本场信息 defaults to collapsed on wide screens; pin it open first.
+    expect(document.querySelector('.run-panel')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '本场信息' }));
     expect(document.querySelector('.run-panel')).not.toBeNull();
 
     // Open artifacts tab and open PRD -> renders side pane and temporarily yields 本场信息.

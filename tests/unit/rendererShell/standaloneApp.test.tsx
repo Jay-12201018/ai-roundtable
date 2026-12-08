@@ -32,6 +32,7 @@ describe('独立讨论 in the app (D167)', () => {
   it('opens on a new discussion with the lineup, on the default model, without asking for a project', async () => {
     const f = apis(); render(<App />);
     await screen.findByRole('heading', { name: '想和大家聊点什么？' });
+    fireEvent.click(await screen.findByRole('button', { name: '调整' }));
     await screen.findByRole('list', { name: '成员和模型' });
     expect(f.rooms.createStandalone).toHaveBeenCalledTimes(1);
     expect(f.rooms.createStandalone).toHaveBeenCalledWith({ fallbackModel: { providerId: 'ds', modelId: 'deepseek-flash' } });
@@ -73,6 +74,7 @@ describe('独立讨论 in the app (D167)', () => {
     fireEvent.click(screen.getByRole('button', { name: '跑腿项目' }));
     fireEvent.click(await screen.findByRole('button', { name: '在「跑腿项目」里开新讨论' }));
     await waitFor(() => expect(status()).toContain('跑腿项目'));
+    fireEvent.click(await screen.findByRole('button', { name: '调整' }));
     expect(document.body.textContent).toContain('这里改的是项目的成员和默认讨论方式');
     expect(document.body.textContent).not.toContain('成员来自常用阵容');
     expect(f.rooms.createStandalone).toHaveBeenCalledTimes(1);

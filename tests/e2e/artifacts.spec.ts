@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { artifactOf, memberOf } from './support/fixture';
-import { expect, generateArtifact, newDiscussion, openArtifacts, seedDeepSeekRoom, statusHas, test, type RunningApp } from './support/app';
+import { expect, expandSetup, generateArtifact, newDiscussion, openArtifacts, seedDeepSeekRoom, statusHas, test, type RunningApp } from './support/app';
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 const validPrd = json({
@@ -81,6 +81,7 @@ test('the demo members can produce a valid artifact without any network', async 
   const running = await harness.launch();
   const { page } = running;
   await page.getByRole('button', { name: '开始试玩' }).click();
+  await expandSetup(page);
   await page.getByRole('button', { name: '自由讨论' }).click();
   await page.getByRole('button', { name: '开始讨论' }).click();
   await statusHas(page, '已完成');

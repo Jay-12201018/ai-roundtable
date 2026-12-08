@@ -88,7 +88,7 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
         onRefreshModels={api.refreshModels ? async providerId => { await api.refreshModels!({ providerId, force: true }); changed(); } : undefined} />}
       {section === 'memory' && (memory ? <GlobalMemoryPanel api={memory} /> : <p role="alert" className="field-error">记忆服务暂时不可用。</p>)}
       {section === 'appearance' && <>
-        <div className="page-head"><div className="grow"><h1>外观</h1><p>默认跟随系统，切换后立即生效，并记在这台电脑上。</p></div></div>
+        <div className="page-head"><div className="grow"><h1>外观</h1><p>切换界面主题与桌面提醒。</p></div></div>
         <div className="choice-grid theme-choices" role="group" aria-label="外观">{(['system', 'light', 'dark'] as Theme[]).map(value => {
           const Icon = themeIcons[value];
           return <Choice key={value} selected={theme === value} onSelect={() => setTheme(value)} title={themeLabels[value]} icon={<Icon aria-hidden size={18} />} />;
@@ -107,11 +107,11 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
         </section>
       </>}
       {section === 'privacy' && <>
-        <div className="page-head"><div className="grow"><h1>数据与隐私</h1><p>AI 圆桌没有自己的服务器，也不收集使用数据。</p></div></div>
-        <section className="card"><div className="card-row"><span className="grow"><b>讨论记录</b><small>项目、成员、讨论和用量都保存在这台电脑上的本地数据库里，不会上传。</small></span></div>
-          <div className="card-row"><span className="grow"><b>API Key</b><small>存进系统钥匙串（没有可靠的安全存储时只留在这次运行的内存里）；不会出现在讨论记录、日志和导出文件里，页面上也不会再显示。</small></span></div>
-          <div className="card-row"><span className="grow"><b>发给谁</b><small>只有讨论时，才把这场讨论的目标、发言和设定发给成员所用的服务；每把 Key 只会发往你确认过的地址，地址或 Key 一变就要重新确认。</small></span></div>
-          <div className="card-row"><span className="grow"><b>演示成员</b><small>演示（Mock）不联网，回复是预先写好的示例。</small></span></div></section>
+        <div className="page-head"><div className="grow"><h1>数据与隐私</h1><p>本地优先，不收集使用数据。</p></div></div>
+        <section className="card"><div className="card-row"><span className="grow"><b>讨论记录</b><small>项目、成员、讨论与用量仅保存在本机数据库，不会上传。</small></span></div>
+          <div className="card-row"><span className="grow"><b>API Key</b><small>存放于系统钥匙串（不可用时仅留会话内存），不进入讨论记录、日志与导出文件。</small></span></div>
+          <div className="card-row"><span className="grow"><b>模型请求</b><small>仅在讨论时向对应服务发送上下文；Key 仅发往确认过的官方地址。</small></span></div>
+          <div className="card-row"><span className="grow"><b>演示成员</b><small>演示（Mock）不联网，回复为内置示例。</small></span></div></section>
       </>}
     </div></div>
     {wizard && <ConnectWizard api={api} providers={providers} rekey={wizard.rekey} onClose={() => { setWizard(undefined); changed(); }}

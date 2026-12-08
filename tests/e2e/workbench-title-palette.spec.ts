@@ -157,11 +157,11 @@ test('任务 6C：自动提炼精炼标题、顶栏原地重命名、⌘K 全局
   await page.keyboard.press('Meta+\\');
   await expect(page.locator('.app-side')).toBeVisible();
 
-  await expect(page.locator('.run-panel')).toBeVisible();
-  await page.keyboard.press('Meta+.');
   await expect(page.locator('.run-panel')).toHaveCount(0);
   await page.keyboard.press('Meta+.');
   await expect(page.locator('.run-panel')).toBeVisible();
+  await page.keyboard.press('Meta+.');
+  await expect(page.locator('.run-panel')).toHaveCount(0);
 
   // Switch to dark theme via ⌘K command palette.
   await page.keyboard.press('Meta+k');

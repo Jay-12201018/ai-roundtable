@@ -101,8 +101,8 @@ describe('the sidebar: 新讨论, 项目, 最近讨论 (D167)', () => {
 
   it('says what each empty list is for, and when one could not be read', () => {
     show({ rooms: [], archived: [], recent: [], archivedRecent: [], runs: [], roomId: undefined });
-    expect(screen.getByText('还没有项目。几场讨论要共用成员和背景时，点「+」建一个。')).toBeTruthy();
-    expect(screen.getByText('不属于任何项目的讨论会列在这里。点上面的「新讨论」开始一场。')).toBeTruthy();
+    expect(screen.getByText('暂无项目')).toBeTruthy();
+    expect(screen.getByText('暂无讨论')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^已归档/u })).toBeNull();
     cleanup();
     const on = show({ recent: undefined, recentFailed: true });

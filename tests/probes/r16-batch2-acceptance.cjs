@@ -47,7 +47,7 @@ async function main() {
     // ── G · first use ──────────────────────────────────────────────────────────
     await has('让几位 AI 围坐一桌，替你把问题讨论透');
     const welcome = await text();
-    for (const piece of ['连接模型服务', '先试玩演示', '回复是预先写好的示例，不代表真实模型的水平', '写下目标，开始讨论', '所有数据只保存在这台电脑上', '还没有项目。几场讨论要共用成员和背景时，点「+」建一个。', '不属于任何项目的讨论会列在这里。', '未连接模型',
+    for (const piece of ['连接模型服务', '先试玩演示', '回复是预先写好的示例，不代表真实模型的水平', '写下目标，开始讨论', '所有数据只保存在这台电脑上', '暂无项目', '暂无讨论', '未连接模型',
       '支持国内主流大模型：DeepSeek、豆包、通义千问、Kimi、智谱 GLM、百度文心、腾讯混元、MiniMax。'])
       check(welcome.includes(piece), 'Welcome says: ' + piece);
     check(!/价格|审核/u.test(welcome), 'The welcome page says nothing about prices');
@@ -63,6 +63,7 @@ async function main() {
     await click('开始试玩');
     await has('想和大家聊点什么？');
     // This probe is about the stricter ways; the group chat has its own (tests/e2e/group-chat.spec.ts).
+    if (await js(`Boolean(document.querySelector('.setup.is-collapsed'))`)) await click('调整');
     await click('自由讨论');
     await has('这场讨论要解决什么？');
     const demoProvider = (await providers()).find(provider => provider.kind === 'mock');

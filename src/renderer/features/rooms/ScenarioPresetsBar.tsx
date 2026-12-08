@@ -1,6 +1,13 @@
-import { RotateCcw } from 'lucide-react';
+import { Code2, FilePenLine, RotateCcw, Scale, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { SCENARIO_PRESETS, findScenarioPreset, type ScenarioPreset } from '../../../shared/scenarios';
 import { cx } from '../../components/ui';
+
+const PRESET_ICONS: Record<ScenarioPreset['id'], LucideIcon> = {
+  'tech-review': Code2,
+  'business-debate': Scale,
+  'prd-polish': FilePenLine,
+  'red-blue': ShieldAlert,
+};
 
 export type ScenarioPresetsBarProps = {
   activePresetId?: ScenarioPreset['id'];
@@ -15,9 +22,8 @@ export type ScenarioPresetsBarProps = {
 };
 
 /**
- * D185: four restrained roundtable scenario presets below the centered new-discussion composer.
- * Standalone switches the discussion's own roster & mode without touching the global lineup;
- * project discussions apply only the recommended mode & placeholder while preserving project members.
+ * D185 / D187: Claude-style single-row compact scenario pills centered below the hero composer.
+ * Detailed subtitles live in native hover `title` tooltips to keep the landing canvas calm and uncluttered.
  */
 export function ScenarioPresetsBar({
   activePresetId,
@@ -35,39 +41,39 @@ export function ScenarioPresetsBar({
 
   return (
     <section className="scenario-wrap" aria-label="圆桌场景预设">
-      <div className="scenario-head">
-        <span className="scenario-label">场景预设</span>
+      <div className="scenario-row">
+        <div className="scenario-grid" role="group" aria-label="一键选择讨论场景">
+          {SCENARIO_PRESETS.map(preset => {
+            const selected = activePresetId === preset.id;
+            const Icon = PRESET_ICONS[preset.id];
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={cx('scenario-card', selected && 'is-selected')}
+                aria-pressed={selected}
+                disabled={locked}
+                title={`${preset.title}：${preset.subtitle}`}
+                onClick={() => onSelect(preset)}
+              >
+                <Icon aria-hidden size={14} strokeWidth={1.7} />
+                <span className="scenario-card-title">{preset.title}</span>
+              </button>
+            );
+          })}
+        </div>
         {standalone && activePreset && onRestoreLineup && (
           <button
             type="button"
             className="scenario-restore"
             disabled={locked}
             onClick={onRestoreLineup}
-            title="恢复为你设置里的常用阵容与默认群聊模式（保留输入框里的内容）"
+            title="恢复常用阵容与默认群聊模式（保留输入内容）"
           >
-            <RotateCcw aria-hidden size={12} />
+            <RotateCcw aria-hidden size={12} strokeWidth={1.8} />
             <span>恢复常用阵容</span>
           </button>
         )}
-      </div>
-      <div className="scenario-grid" role="group" aria-label="一键选择讨论场景">
-        {SCENARIO_PRESETS.map(preset => {
-          const selected = activePresetId === preset.id;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              className={cx('scenario-card', selected && 'is-selected')}
-              aria-pressed={selected}
-              disabled={locked}
-              title={`${preset.title}：${preset.subtitle}`}
-              onClick={() => onSelect(preset)}
-            >
-              <span className="scenario-card-title">{preset.title}</span>
-              <span className="scenario-card-sub">{preset.subtitle}</span>
-            </button>
-          );
-        })}
       </div>
       {error && (
         <p className="scenario-feedback field-error" role="alert">
@@ -97,11 +103,6 @@ export function ScenarioPresetsBar({
               恢复默认提示
             </button>
           )}
-        </p>
-      )}
-      {!error && activePreset && standalone && (
-        <p className="scenario-feedback small muted" role="status">
-          <span>已切换为「{activePreset.title}」专属阵容与推荐方式，不改动你的常用阵容</span>
         </p>
       )}
     </section>

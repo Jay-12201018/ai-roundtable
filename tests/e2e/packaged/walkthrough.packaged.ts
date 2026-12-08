@@ -133,6 +133,9 @@ test('first launch, one demo discussion, quit and reopen in the installed form',
 
   await page.getByRole('button', { name: '开始试玩' }).click();
   await expect(page.getByText('想和大家聊点什么？')).toBeVisible();
+  await page.locator('.setup').waitFor({ state: 'visible' });
+  const setupToggle = page.getByRole('button', { name: '调整', exact: true });
+  if (await setupToggle.isVisible()) await setupToggle.click();
   await page.getByRole('button', { name: '自由讨论' }).click();
   await expect(page.getByText('这场讨论要解决什么？')).toBeVisible();
   const goal = page.getByRole('textbox', { name: '讨论目标' });

@@ -217,7 +217,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
     '林舟、阿哲、小雨 正在并行盲答（彼此不可见）',
   );
   await expect(page.locator('.topbar')).toContainText('林舟、阿哲、小雨 正在并行盲答（彼此不可见）');
-  await expect(page.locator('.blind-group')).toContainText('背靠背并行盲答中');
+  await expect(page.locator('.blind-group')).toContainText('并行盲答中');
   await expect(page.locator('.blind-group .thread-item article.msg:not(.is-host)')).toHaveCount(3);
 
   // Release concurrent streams so all 3 complete.
@@ -228,7 +228,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   // Compare view is active by default at >=1024px, preserving exact DOM turn order.
   const blindGroup = page.locator('.blind-group');
   await expect(blindGroup).toHaveClass(/is-compare/);
-  await expect(blindGroup).toContainText(/背靠背并行盲答.*3 位成员独立完成（0 锚定）/u);
+  await expect(blindGroup).toContainText(/并行盲答.*3 位独立作答/u);
   const compareNames = await page
     .locator('.blind-group .thread-item article.msg:not(.is-host) .msg-name')
     .allInnerTexts();
@@ -242,7 +242,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
 
   // Switch back to light theme and trigger Consensus/Divergence synthesis.
   await setThemeViaPalette(page, 'light');
-  await page.getByRole('button', { name: '提炼共识与分歧' }).click();
+  await page.getByRole('button', { name: '提炼分歧' }).click();
 
   const matrix = page.getByRole('region', { name: '共识与分歧提炼' });
   await expect(matrix).toBeVisible({ timeout: 20_000 });
@@ -271,7 +271,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   await setThemeViaPalette(page, 'dark');
 
   const reqCountBeforePrefill = fixture.requests.length;
-  await page.getByRole('button', { name: '基于以上分歧发起交叉质疑' }).click();
+  await page.getByRole('button', { name: '基于分歧交叉质疑' }).click();
   await page.waitForTimeout(150);
   expect(fixture.requests.length).toBe(reqCountBeforePrefill);
 
@@ -302,7 +302,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   await page2.getByRole('list', { name: '最近讨论' }).locator('.sb-item').first().click();
 
   await expect(page2.locator('.blind-group')).toBeVisible();
-  await expect(page2.locator('.blind-group')).toContainText(/背靠背并行盲答.*3 位成员独立完成（0 锚定）/u);
+  await expect(page2.locator('.blind-group')).toContainText(/并行盲答.*3 位独立作答/u);
   await expect(page2.getByRole('region', { name: '共识与分歧提炼' })).toContainText('首版默认主登录方式');
 
   // Turn off Parallel Blind toggle -> "依次轮流", verify strict 1-by-1 serial execution.

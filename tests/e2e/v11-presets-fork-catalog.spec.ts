@@ -101,7 +101,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
 
     // Ensure setup card is expanded so roster change is clearly visible in screenshots.
     await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
-    const expandBtn = page.getByRole('button', { name: '展开配置' });
+    const expandBtn = page.getByRole('button', { name: '调整' });
     if (await expandBtn.isVisible()) await expandBtn.click();
     await expect(page.getByRole('list', { name: '成员和模型' })).toBeVisible();
 
@@ -247,7 +247,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await page.locator('.sidebar .sb-new').click();
     await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
-    const expandAgain = page.getByRole('button', { name: '展开配置' });
+    const expandAgain = page.getByRole('button', { name: '调整' });
     if (await expandAgain.isVisible()) await expandAgain.click();
     await page.getByRole('button', { name: '编辑「林舟」' }).click();
 

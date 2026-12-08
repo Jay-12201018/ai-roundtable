@@ -98,14 +98,14 @@ describe('任务 6A：新讨论页输入框中心化与紧凑可折叠配置卡'
     render(<App />);
 
     const heading = await screen.findByRole('heading', { name: '想和大家聊点什么？' });
-    await screen.findByRole('list', { name: '成员和模型' });
+    await screen.findByRole('button', { name: '调整' });
 
     // 1. Empty right-hand panel and toggle are hidden before any Run snapshot exists.
     expect(screen.queryByRole('button', { name: '本场信息' })).toBeNull();
     expect(document.querySelector('.run-panel')).toBeNull();
     expect(document.querySelector('.app-context')).toBeNull();
 
-    // 2. Only one centered TaskComposer is rendered inside .empty-room, above .setup.
+    // 2. Only one centered TaskComposer is rendered inside .empty-room, above collapsed .setup.
     const docks = document.querySelectorAll('.dock');
     expect(docks).toHaveLength(1);
     const dock = docks[0]!;
@@ -113,6 +113,7 @@ describe('任务 6A：新讨论页输入框中心化与紧凑可折叠配置卡'
     expect(dock.closest('.discussion-empty.is-new .empty-room')).not.toBeNull();
 
     const setup = document.querySelector('.setup')!;
+    expect(setup.classList.contains('is-collapsed')).toBe(true);
     expect(heading.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(dock.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -187,13 +188,9 @@ describe('任务 6A：新讨论页输入框中心化与紧凑可折叠配置卡'
     };
 
     const { unmount } = render(<NewDiscussionSetup {...setupProps} />);
-    const toggle = screen.getByRole('button', { name: '收起配置' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelector('.setup')!.classList.contains('is-collapsed')).toBe(false);
-    expect(screen.getByRole('list', { name: '成员和模型' })).toBeTruthy();
-
-    fireEvent.click(toggle);
-    expect(localStorage.getItem('roundtable.setupCollapsed')).toBe('true');
+    // D187: defaults to collapsed single-line summary until expanded.
+    const expand = screen.getByRole('button', { name: '调整' });
+    expect(expand.getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('.setup')!.classList.contains('is-collapsed')).toBe(true);
     expect(screen.queryByRole('list', { name: '成员和模型' })).toBeNull();
     const summary = document.querySelector('.setup-summary')!;
@@ -201,16 +198,22 @@ describe('任务 6A：新讨论页输入框中心化与紧凑可折叠配置卡'
     expect(summary.textContent).toContain('3 位成员');
     expect(summary.textContent).toContain('已带入 2 项成果');
 
-    unmount();
-    render(<NewDiscussionSetup {...setupProps} />);
-    const expand = screen.getByRole('button', { name: '展开配置' });
-    expect(expand.getAttribute('aria-expanded')).toBe('false');
-    expect(document.querySelector('.setup')!.classList.contains('is-collapsed')).toBe(true);
-
     fireEvent.click(expand);
     expect(localStorage.getItem('roundtable.setupCollapsed')).toBe('false');
-    expect(screen.getByRole('button', { name: '收起配置' }).getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('.setup')!.classList.contains('is-collapsed')).toBe(false);
+    expect(screen.getByRole('button', { name: '收起' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('list', { name: '成员和模型' })).toBeTruthy();
+
+    unmount();
+    render(<NewDiscussionSetup {...setupProps} />);
+    const collapse = screen.getByRole('button', { name: '收起' });
+    expect(collapse.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('.setup')!.classList.contains('is-collapsed')).toBe(false);
+
+    fireEvent.click(collapse);
+    expect(localStorage.getItem('roundtable.setupCollapsed')).toBe('true');
+    expect(screen.getByRole('button', { name: '调整' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('list', { name: '成员和模型' })).toBeNull();
   });
 
   it('auto-expands NewDiscussionSetup when any member has a model warning or inline save error even if setupCollapsed is true', async () => {
@@ -236,7 +239,7 @@ describe('任务 6A：新讨论页输入框中心化与紧凑可折叠配置卡'
       />,
     );
 
-    const toggle = screen.getByRole('button', { name: '收起配置' }) as HTMLButtonElement;
+    const toggle = screen.getByRole('button', { name: '收起' }) as HTMLButtonElement;
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(toggle.disabled).toBe(true);
     expect(document.querySelector('.setup')!.classList.contains('is-collapsed')).toBe(false);
@@ -259,13 +262,13 @@ describe('任务 6A：新讨论页输入框中心化与紧凑可折叠配置卡'
         onCustomFlow={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: '展开配置' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: '调整' }).getAttribute('aria-expanded')).toBe('false');
     // Expanding manually and triggering a save failure sets inline error, which also blocks collapsing.
-    fireEvent.click(screen.getByRole('button', { name: '展开配置' }));
+    fireEvent.click(screen.getByRole('button', { name: '调整' }));
     const select = screen.getByLabelText('林舟 的模型') as HTMLSelectElement;
     fireEvent.change(select, { target: { value: '' } });
     await screen.findByRole('alert');
-    expect((screen.getByRole('button', { name: '收起配置' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '收起' }) as HTMLButtonElement).disabled).toBe(true);
     unmount();
 
     // When App renders with a blocked member and setupCollapsed=true, the setup card stays forced open and notice points below.
@@ -279,7 +282,7 @@ describe('任务 6A：新讨论页输入框中心化与紧凑可折叠配置卡'
     await screen.findByText(/还不能开始：林舟的模型要先处理/u);
     expect(document.body.textContent).toContain('原因写在下方成员那一行');
     expect(screen.getByRole('list', { name: '成员和模型' })).toBeTruthy();
-    await waitFor(() => expect((screen.getByRole('button', { name: '收起配置' }) as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect((screen.getByRole('button', { name: '收起' }) as HTMLButtonElement).disabled).toBe(true));
   });
 
   it('places recentTasks pills between centered TaskComposer and NewDiscussionSetup and shows project subtitle', async () => {

@@ -150,11 +150,11 @@ function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow, o
       )}
     </section>
     {onSummarize && <section className="ctx-sec"><h3>讨论摘要</h3>
-      <p className="small muted">{used ? `之后的发言正在用摘要代替第 1–${used.lastNumber} 条原文。讨论再变长时，可以在此基础上续写摘要。`
-        : `讨论变长、快放不进上下文时，可以把较早的发言整理成摘要。${demoOnly ? '演示成员写的是预先准备的示例' : '生成会发送一次真实请求'}；不会自动生成。`}</p>
+      <p className="small muted">{used ? `已用摘要替代第 1–${used.lastNumber} 条原文，可在此基础上续写。`
+        : `讨论较长时可手动整理摘要（${demoOnly ? '演示成员仅生成示例' : '发送 1 次请求，不自动触发'}）。`}</p>
       <div className="inline-fields"><Button size="sm" disabled={!writable || numbered < 2} onClick={onSummarize}>生成讨论摘要</Button>
         {onChooseSummary && <button type="button" className="link-btn small" disabled={!writable || numbered < 2} onClick={onChooseSummary}>选择范围和成员…</button>}</div>
-      {!writable && <p className="small muted">暂停运行或等当前请求结束后可以生成摘要。</p>}
+      {!writable && <p className="small muted">暂停或等当前请求结束后可生成。</p>}
     </section>}
     {internalPreview && <DocumentPreviewModal document={internalPreview} onClose={() => setInternalPreview(undefined)} />}
   </>;
@@ -179,20 +179,20 @@ function MembersTab({ snapshot, commands, providers }: { snapshot: RunSnapshot; 
   const scheduled = scheduledNext(snapshot);
   const disabled = !commands.available || commands.pending !== undefined;
   return <section className="ctx-sec"><h3>本场成员</h3>
-    <p className="small ctx-lead">{chat ? '在下方输入框里 @ 谁，谁就回应，可以 @ 几位。' : nextText ? `下一位：${nextText.name}（${nextText.source}）${nextText.then ? ` · ${nextText.then}` : ''}`
-      : canContinueRun(snapshot) ? '讨论已结束。可以在下方输入框里继续：所有成员各回应一次，或用 @ 只让一位回应。' : '下一位：暂无（运行未在进行，或计划的回合已用完）'}</p>
+    <p className="small ctx-lead">{chat ? '在输入框中 @ 成员即可点名回应。' : nextText ? `下一位：${nextText.name}（${nextText.source}）${nextText.then ? ` · ${nextText.then}` : ''}`
+      : canContinueRun(snapshot) ? '讨论已结束。可以在下方输入框里继续（全员依次回应，或 @ 指定成员）。' : '下一位：暂无'}</p>
     {members.map(member => {
       const state = speakingIds.has(member.agentId) ? (chat ? '正在输入' : '正在发言') : override?.agentId === member.agentId ? '已点名' : next?.agentId === member.agentId ? '下一位' : undefined;
       return <div key={member.agentId} className="member-row"><Avatar name={member.displayName} />
         <div className="info"><b>{member.displayName}</b><small>角色：{member.roleTemplateId || '未记录'} · {modelLabel(member, providers)}</small></div>
         {state && <Pill tone={state === '正在发言' || state === '正在输入' ? 'live' : 'neutral'}>{state}</Pill>}
-        {directable && candidates.has(member.agentId) && override?.agentId !== member.agentId && scheduled !== member.agentId && <Button size="sm" variant="quiet" disabled={disabled} aria-label={`点名 ${member.displayName}`}
+        {directable && candidates.has(member.agentId) && override?.agentId !== member.agentId && scheduled !== member.agentId && <Button size="sm" variant="quiet" disabled={disabled} aria-label={`点名 ${member.displayName}`} title="下一回合插入一轮，不跳过原计划"
           onClick={() => void commands.send('override', { kind: 'setOverride', agentId: member.agentId }, `已点名${member.displayName}，将在下一回合发言。`)}>点名</Button>}
       </div>;
     })}
     {override && directable && <Button size="sm" disabled={disabled} onClick={() => void commands.send('cancelOverride', { kind: 'cancelOverride' }, '已取消点名，恢复按计划发言。')}>取消点名</Button>}
-    {directable && <p className="small muted">点名是在下一回合插入一轮：不占用计划的回合{snapshot.workflow ? '和步骤' : ''}，之后回到原计划，原计划的成员不会被跳过。按计划的下一位不用点名，直接在下方插话即可。{snapshot.workflow ? '按讨论方式进行时只能点名当前阶段的成员。' : ''}</p>}
-    <p className="small muted">成员名单在讨论开始时固定；之后再改成员，只影响之后的讨论。{chat ? '' : '也可以在下方输入框里输入 @ 点名。'}</p>
+    {directable && <p className="small muted">按计划的下一位不用点名，直接在下方插话即可。</p>}
+    <p className="small muted">开始后名单固定，后续改动仅影响新讨论。</p>
   </section>;
 }
 
@@ -228,10 +228,9 @@ function InstructionsTab({ snapshot, commands }: { snapshot: RunSnapshot; comman
     </div>)}
     {cleared.length > 0 && <p className="small muted">已清除 {cleared.length} 条指令；历史版本保留在主持人记录中。</p>}
     <form className="instr-new" onSubmit={event => { event.preventDefault(); void add(); }}>
-      <HostTextArea className="textarea" aria-label="新增持续指令" rows={2} value={instruction} placeholder="例如：所有金额精确到元，并标出依据" disabled={!writable} onChange={event => setInstruction(event.target.value)} onSubmit={() => void add()} />
+      <HostTextArea className="textarea" aria-label="新增持续指令" rows={2} value={instruction} placeholder="例如：金额精确到元并标出依据" disabled={!writable} onChange={event => setInstruction(event.target.value)} onSubmit={() => void add()} />
       <Button size="sm" type="submit" disabled={disabled || !writable || !instruction.trim()}>添加持续指令</Button>
     </form>
-    <p className="small muted">运行中也可以在输入框写好一段话，点「设为持续指令」。</p>
   </section>;
 }
 
@@ -249,13 +248,13 @@ export function RunPanel({ snapshot, commands, providers, tab, onTab, onClose, o
     <Tabs idPrefix="ctx" label="本场信息" value={tab} onChange={onTab} tabs={[{ id: 'progress', label: '进度' }, { id: 'members', label: '成员', count: members },
       { id: 'instructions', label: '指令', count: instructions }, { id: 'artifacts', label: '产物', count: artifactCount }]} />
     <div className="ctx-body" id={`ctx-panel-${tab}`} role="tabpanel" aria-labelledby={`ctx-tab-${tab}`}>
-      {!snapshot ? <p className="small muted">开始讨论后，这里会显示这场讨论的用量、讨论方式的进度、成员状态和持续指令。</p>
+      {!snapshot ? <p className="small muted">开始讨论后显示用量、进度、成员与指令。</p>
         : tab === 'progress' ? <ProgressTab snapshot={snapshot} onSummarize={onSummarize} onChooseSummary={onChooseSummary} onOpenWorkflow={onOpenWorkflow} onPreviewDocument={onPreviewDocument} />
         : tab === 'members' ? <MembersTab snapshot={snapshot} commands={commands} providers={providers} />
         : tab === 'instructions' ? <InstructionsTab snapshot={snapshot} commands={commands} />
-        : artifacts ?? <p className="small muted">这个版本的应用没有产物功能。</p>}
+        : artifacts ?? <p className="small muted">暂无产物功能。</p>}
     </div>
-    <details className="dev-details"><summary>运行详情（排查问题时用）</summary>
+    <details className="dev-details"><summary>运行详情</summary>
       <dl><dt>运行 ID</dt><dd>{snapshot?.runId ?? '—'}</dd><dt>事件序列</dt><dd>{snapshot?.sequence ?? 0}</dd>
         <dt>回合</dt><dd>{snapshot?.turns.length ?? 0}{snapshot?.execution ? ` / ${snapshot.execution.maxTurns}` : ''}</dd>
         <dt>思考强度</dt><dd>{reasoningEffortShortLabel(snapshot?.reasoningEffort ?? 'auto')}</dd>

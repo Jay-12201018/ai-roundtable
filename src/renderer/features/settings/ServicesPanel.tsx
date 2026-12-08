@@ -101,7 +101,7 @@ export function ServicesPanel({ api, providers, loadState, readiness, onChanged,
   }
 
   return <>
-    <div className="page-head"><div className="grow"><h1>模型服务</h1><p>成员用哪个服务、哪个模型，在项目或新讨论页里为每位成员选。这里管理连接和 Key。</p></div>
+    <div className="page-head"><div className="grow"><h1>模型服务</h1><p>管理模型服务连接与 API Key。</p></div>
       <div className="actions">
         {api.refreshModels && realProviders.length > 0 && (
           <Button
@@ -252,7 +252,7 @@ function ServiceCard({ api, summary, readiness, expanded, onToggle, onChanged, o
           </div>;
         };
         return <div className="svc-models">
-          <p className="small muted svc-pad">默认模型只影响之后新建的成员，已有成员的选择不变。每位成员的模型在项目或新讨论页里单独选。{preset?.models.some(model => model.multimodal) ? multimodalText : ''}</p>
+          <p className="small muted svc-pad">默认模型只影响之后新建的成员。{preset?.models.some(model => model.multimodal) ? multimodalText : ''}</p>
           <div className="model-row svc-discovery"><Button size="sm" disabled={busy || !keySaved || !config.enabled} title={keySaved ? '向服务商查一次模型列表，不生成内容' : '先填写 Key'} onClick={refreshList}>刷新模型列表</Button>
             <span className="small muted" role="status">{discoveryText(readiness?.discovery)}</span></div>
           {catalogModels.length > 0 && (

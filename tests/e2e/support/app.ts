@@ -194,11 +194,19 @@ export async function generateArtifact(page: Page, row: 0 | 1 | 2 | 3) {
   return page.locator('.artifact-reader');
 }
 
+/** Expands the new-discussion setup summary bar (collapsed by default since D187) when needed. */
+export async function expandSetup(page: Page) {
+  await page.locator('.setup').waitFor({ state: 'visible' });
+  const toggle = page.getByRole('button', { name: '调整', exact: true });
+  if (await toggle.isVisible()) await toggle.click();
+}
+
 /** Opens a new discussion in a sidebar room and writes the goal with the IME. Does not start it. */
 export async function newDiscussion(running: RunningApp, roomName: string, goal: string) {
   const { page } = running;
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
   await page.locator('.room-page').getByRole('button', { name: '新讨论' }).click();
+  await expandSetup(page);
   await page.getByRole('button', { name: '自由讨论' }).click();
   const box = page.getByRole('textbox', { name: '讨论目标' });
   await box.click();

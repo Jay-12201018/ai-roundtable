@@ -255,6 +255,7 @@ test('a host attaches images three ways, members with the right model see them, 
   await capture(running, 'interject-words', '中文插话加一张拖入的图：缩略图在上，文字气泡在下。');
 
   // The summary says plainly what it does with images, before anything is sent.
+  if (!(await page.locator('.run-panel').isVisible())) await page.getByRole('button', { name: '本场信息' }).click();
   await page.getByRole('button', { name: '选择范围和成员…' }).click();
   await expect(page.locator('dialog[open]').getByRole('note')).toContainText('摘要只依据文字');
   await capture(running, 'summary-note', '生成摘要前写明：图片不进摘要，被代替的插话里的图片不再发送，目标里的图片照常发送。');

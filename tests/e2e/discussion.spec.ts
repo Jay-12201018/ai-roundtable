@@ -1,4 +1,4 @@
-import { expect, memberTexts, statusHas, statusLine, test, threadItems, projectRuns } from './support/app';
+import { expect, expandSetup, memberTexts, statusHas, statusLine, test, threadItems, projectRuns } from './support/app';
 
 // SPEC: three Mock Agents finish a discussion in one room, shown live and stored in SQLite. First use, real clicks.
 test('three Mock members finish one discussion in one room, shown live and stored in SQLite', async ({ harness }) => {
@@ -6,6 +6,7 @@ test('three Mock members finish one discussion in one room, shown live and store
   const { page } = running;
   await page.getByRole('button', { name: '开始试玩' }).click();
   await expect(page.getByText('想和大家聊点什么？')).toBeVisible();
+  await expandSetup(page);
   await page.getByRole('button', { name: '自由讨论' }).click();
   await expect(page.getByText('这场讨论要解决什么？')).toBeVisible();
 
@@ -32,6 +33,7 @@ test('three Mock members finish one discussion in one room, shown live and store
   expect(shown[2]).toContain('Mock 定稿');
   await expect(page.locator('.msg-name')).toHaveText(['林舟', '阿哲', '小雨']);
   // What the side panel says about requests is true for demo members.
+  if (!(await page.locator('.run-panel').isVisible())) await page.getByRole('button', { name: '本场信息' }).click();
   await expect(page.locator('.run-panel')).toContainText('演示成员不联网');
   await expect(page.locator('.run-panel')).not.toContainText('DeepSeek');
   await expect(page.locator('.run-panel')).not.toContainText('真实请求');
@@ -54,6 +56,7 @@ test('three Mock members finish one discussion in one room, shown live and store
 test('a discussion survives a normal quit and reads the same after reopening', async ({ harness }) => {
   let running = await harness.launch();
   await running.page.getByRole('button', { name: '开始试玩' }).click();
+  await expandSetup(running.page);
   await running.page.getByRole('button', { name: '自由讨论' }).click();
   await running.page.getByRole('button', { name: '开始讨论' }).click();
   await statusHas(running.page, '已完成');

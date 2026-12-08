@@ -1,8 +1,8 @@
-/* R14 structured artifacts: the panel list and the reader. Colors come from the theme tokens only. */
+/* R14 structured artifacts: the panel list and the reader. Hairline strokes, restrained tones. */
 .art-blocked { color: var(--text-2); background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 10px; }
 .art-entry { display: grid; gap: 4px; width: 100%; margin-top: 8px; padding: 8px 10px; text-align: left; font: inherit; color: var(--text);
-  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; }
-.art-entry:hover { border-color: var(--line-strong); }
+  background: var(--surface-2); border: 1px solid var(--hairline); border-radius: var(--r-sm); cursor: pointer; transition: border-color .12s ease, background-color .12s ease; }
+.art-entry:hover { border-color: var(--hairline-hover); background: var(--surface); }
 .art-entry:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .art-entry-title { font-weight: 600; overflow-wrap: anywhere; }
 .art-entry-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -32,7 +32,7 @@ dialog.modal.artifact-reader { width: min(880px, calc(100vw - 32px)); height: mi
 .art-save { position: relative; display: inline-flex; }
 .artifact-pane .art-save, .artifact-pane .art-write-btn { margin-left: auto; }
 .art-save-menu { position: absolute; right: 0; bottom: calc(100% + 6px); display: grid; gap: 6px; padding: 8px; min-width: 190px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); z-index: 2; }
+  background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); z-index: 2; }
 
 .art-empty { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); }
 .art-empty p { margin: 0; overflow-wrap: anywhere; }
@@ -47,10 +47,10 @@ dialog.modal.artifact-reader { width: min(880px, calc(100vw - 32px)); height: mi
 .art-list li, .art-checks li { margin: 3px 0; line-height: 24px; overflow-wrap: anywhere; }
 .art-checks { list-style: none; padding-left: 0; }
 .art-checks li { position: relative; padding-left: 22px; }
-.art-checks li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 11px; height: 11px; border: 1.5px solid var(--line-strong); border-radius: 3px; }
+.art-checks li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 11px; height: 11px; border: 1.5px solid var(--hairline-hover); border-radius: 3px; }
 .art-points li { margin: 0 0 8px; line-height: 24px; overflow-wrap: anywhere; }
 .art-points li > span:first-child { margin-right: 6px; }
-.art-card { padding: 12px 14px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.art-card { padding: 12px 14px; margin: 0 0 10px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface); }
 .art-card > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-bottom: 6px; }
 .art-card > header b { font-weight: 600; overflow-wrap: anywhere; }
 .art-card .md { font-size: 14px; line-height: 23px; }
@@ -61,16 +61,16 @@ dialog.modal.artifact-reader { width: min(880px, calc(100vw - 32px)); height: mi
 .art-facts dt { color: var(--text-2); }
 .art-facts dd { margin: 0; overflow-wrap: anywhere; }
 .art-actions { list-style: none; margin: 0; padding: 0; }
-.art-status.is-done { color: var(--success); background: var(--accent-soft); border-color: transparent; }
+.art-status.is-done { color: var(--success); background: var(--surface-2); border-color: transparent; }
 .art-status.is-doing { color: var(--info); background: var(--info-soft); border-color: transparent; }
 .art-status.is-blocked { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
 .art-unknown { display: inline-block; padding: 0 6px; border-radius: var(--r-xs); color: var(--warn); background: var(--warn-soft); font-size: 12px; line-height: 18px; }
 .art-sources { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; }
 .art-sources > .muted { margin-right: 2px; }
-.art-source { display: inline-flex; align-items: center; padding: 0 6px; border-radius: var(--r-xs); border: 1px solid var(--line); background: var(--surface-2);
+.art-source { display: inline-flex; align-items: center; padding: 0 6px; border-radius: var(--r-xs); border: 1px solid var(--hairline); background: var(--surface-2);
   color: var(--text-2); font: inherit; font-size: 12px; line-height: 18px; }
 button.art-source { cursor: pointer; }
-button.art-source:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+button.art-source:hover { color: var(--text); border-color: var(--hairline-hover); background: var(--surface-3); }
 .art-safe { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--info-soft); color: var(--text); font-size: 13px; line-height: 20px; }
 .art-safe svg { flex: none; margin-top: 2px; color: var(--info); }
 .art-file { margin: 0 0 16px; min-width: 0; }
@@ -100,7 +100,7 @@ button.art-source:hover { color: var(--accent); border-color: var(--accent); bac
 
 /* Going back to a cited message: a brief, quiet mark. */
 .thread-item.is-revealed > * { animation: art-reveal 2.4s ease-out; border-radius: var(--r-md); }
-@keyframes art-reveal { 0%, 40% { box-shadow: 0 0 0 3px var(--accent-soft); background: var(--accent-soft); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@keyframes art-reveal { 0%, 40% { box-shadow: 0 0 0 3px var(--surface-3); background: var(--surface-2); } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { .thread-item.is-revealed > * { animation: none; outline: 2px solid var(--accent); outline-offset: 4px; } }
 
 @media (max-width: 860px) {

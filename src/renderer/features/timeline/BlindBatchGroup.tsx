@@ -35,7 +35,7 @@ type Props = {
   onPrefillChallenge?: (promptText: string) => void;
 };
 
-/** D186: wraps one parallel blind-answer batch with Compare/Timeline view toggle and consensus/divergence synthesis. */
+/** D186 / D187: borderless parallel blind-answer group with Compare/Timeline switch and clean single-layer synthesis. */
 export function BlindBatchGroup({
   batch,
   slots,
@@ -81,20 +81,19 @@ export function BlindBatchGroup({
           {batch.status === 'running' ? (
             <>
               <span className="blind-dot" aria-hidden />
-              <b>背靠背并行盲答中</b>
-              <span className="blind-meta">{batch.turnIds.length} 位成员独立思考（彼此不可见）</span>
+              <b>并行盲答中</b>
+              <span className="blind-meta">· {batch.turnIds.length} 位独立作答</span>
             </>
           ) : batch.status === 'aborted' ? (
             <>
               <Square aria-hidden size={12} />
-              <b>背靠背并行盲答 · 已中止</b>
-              <span className="blind-meta">已保留生成内容</span>
+              <b>并行盲答 · 已中止</b>
             </>
           ) : (
             <>
               <EyeOff aria-hidden size={14} />
-              <b>背靠背并行盲答</b>
-              <span className="blind-meta">{batch.turnIds.length} 位成员独立完成（0 锚定）</span>
+              <b>并行盲答</b>
+              <span className="blind-meta">· {batch.turnIds.length} 位独立作答</span>
             </>
           )}
         </div>
@@ -154,7 +153,7 @@ export function BlindBatchGroup({
                 <div className="blind-analysis-title">
                   <Sparkles aria-hidden size={15} />
                   <b>共识与分歧提炼</b>
-                  <span className="blind-analysis-badge">基于 {completedCount} 份独立盲答</span>
+                  <span className="blind-analysis-badge">· {completedCount} 份盲答</span>
                 </div>
                 <Button
                   size="sm"
@@ -175,7 +174,7 @@ export function BlindBatchGroup({
               <div className="blind-analysis-sections">
                 <div className="blind-consensus">
                   <div className="blind-subhead">
-                    <Check aria-hidden size={14} />
+                    <Check aria-hidden size={13} />
                     <span>共识点</span>
                   </div>
                   {batch.analysis.consensus.length > 0 ? (
@@ -188,7 +187,7 @@ export function BlindBatchGroup({
                       ))}
                     </ul>
                   ) : (
-                    <p className="small muted blind-empty-note">暂未提炼出明确重叠的共识点。</p>
+                    <p className="small muted blind-empty-note">暂未提炼出明确共识点。</p>
                   )}
                 </div>
 
@@ -216,24 +215,24 @@ export function BlindBatchGroup({
                       ))}
                     </div>
                   ) : (
-                    <p className="small muted blind-empty-note">各成员核心判断方向基本一致，暂无明显分歧。</p>
+                    <p className="small muted blind-empty-note">各成员判断方向基本一致，暂无明显分歧。</p>
                   )}
                 </div>
               </div>
 
-              <div className="blind-analysis-foot">
-                {onPrefillChallenge && (
+              {onPrefillChallenge && (
+                <div className="blind-analysis-foot">
                   <Button
                     size="sm"
                     variant="primary"
                     icon={MessageSquarePlus}
+                    title="仅填入下方输入框，确认后再发送"
                     onClick={() => onPrefillChallenge(suggestedChallenge)}
                   >
-                    基于以上分歧发起交叉质疑
+                    基于分歧交叉质疑
                   </Button>
-                )}
-                <span className="blind-hint-note">仅填入下方输入框，需确认后发送</span>
-              </div>
+                </div>
+              )}
             </section>
           ) : (
             <div className="blind-actions-wrap">
@@ -247,7 +246,7 @@ export function BlindBatchGroup({
                 {isGenerating ? (
                   <div className="blind-generating" role="status">
                     <span className="blind-dot" aria-hidden />
-                    <span>正在提炼本轮共识与分歧…</span>
+                    <span>正在提炼共识与分歧…</span>
                   </div>
                 ) : (
                   <Button
@@ -257,7 +256,7 @@ export function BlindBatchGroup({
                     title="发送 1 次轻量请求提炼本轮共识与分歧，计入用量"
                     onClick={() => onAnalyzeBlindBatch?.(batch.batchId)}
                   >
-                    {batch.analysisStatus === 'failed' ? '重新提炼' : '提炼共识与分歧'}
+                    {batch.analysisStatus === 'failed' ? '重新提炼' : '提炼分歧'}
                   </Button>
                 )}
                 {onPrefillChallenge && (
@@ -265,14 +264,11 @@ export function BlindBatchGroup({
                     size="sm"
                     variant="quiet"
                     icon={MessageSquarePlus}
-                    title="将交叉质疑指令填入下方输入框（不自动发送付费请求）"
+                    title="仅填入下方输入框，确认后再发送"
                     onClick={() => onPrefillChallenge(defaultChallenge)}
                   >
-                    发起交叉质疑
+                    交叉质疑
                   </Button>
-                )}
-                {!isGenerating && (
-                  <span className="blind-hint-note">发送 1 次轻量请求提炼本轮共识与分歧，计入用量</span>
                 )}
               </div>
             </div>

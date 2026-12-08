@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { artifactOf, memberOf } from './support/fixture';
-import { FAKE_KEY, expect, generateArtifact, memberTexts, newDiscussion, openArtifacts, root, seedDeepSeekRoom, statusHas, test, threadItems, type RunningApp, starterProject, projectRuns } from './support/app';
+import { FAKE_KEY, expect, expandSetup, generateArtifact, memberTexts, newDiscussion, openArtifacts, root, seedDeepSeekRoom, statusHas, test, threadItems, type RunningApp, starterProject, projectRuns } from './support/app';
 
 // D134/D143: one discussion across several catalog services, connected through the real wizard, each member on its own
 // model. With ROUNDTABLE_E2E_SCREENS set it also keeps the screenshots named in
@@ -123,6 +123,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   await capture(running, 'wizard-choose', '选服务：八家国内服务，DeepSeek 排第一并标推荐；另有不联网的演示。没有自定义。');
   await connect(running, /^DeepSeek/u, { form: 'wizard-key', test: 'wizard-tested' });
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
+  await expandSetup(page);
   await page.getByRole('button', { name: '自由讨论' }).click();
   await expect(page.getByRole('heading', { name: '这场讨论要解决什么？' })).toBeVisible();
   await expect(page.getByText('3 位成员', { exact: false }).first()).toBeVisible();
@@ -386,6 +387,7 @@ test('D143 the host picks the model: every model of a service is offered, nothin
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 
   // The three members made for this service use what was picked, and the page says so.
+  await expandSetup(page);
   for (const name of ['林舟', '阿哲', '小雨']) await expect(page.getByRole('combobox', { name: `${name} 的模型` }).locator('option:checked')).toContainText('Qwen3.8 Flash');
   await capture(running, 'picked-discussion', '第一场讨论：三位成员的模型下拉框都显示 Qwen3.8 Flash，就在目标上方。');
   const roomName = (await starterProject(running)).name;
@@ -454,7 +456,8 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   const roomName = (await starterProject(running)).name;
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
   await page.locator('.room-page').getByRole('button', { name: '新讨论' }).click();
-  // Opens with three; everything is on the page without a click. These checks are for free discussion, one click away.
+  // D187: setup bar starts collapsed; expand to inspect modes and members.
+  await expandSetup(page);
   await expect(mode('群聊')).toHaveAttribute('aria-pressed', 'true');
   await mode('自由讨论').click();
   await expect(mode('自由讨论')).toHaveAttribute('aria-pressed', 'true');
@@ -822,6 +825,7 @@ test('D143 a service\'s own list adds its new model: only its own, picked by the
     expect(request.headers.authorization).toBe(`Bearer ${FAKE_KEY}`);
   }
 
+  await expandSetup(page);
   await expect(page.getByRole('combobox', { name: '林舟 的模型' }).locator('option:checked')).toHaveText('deepseek-v9');
   const roomName = (await starterProject(running)).name;
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();

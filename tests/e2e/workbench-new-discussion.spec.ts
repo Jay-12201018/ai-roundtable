@@ -54,28 +54,25 @@ test('任务 6A：新讨论页输入框中心化、空右侧栏收起与配置�
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
-  await expect(page.locator('.setup-list .setup-row')).toHaveCount(3);
 
   // 1. Right-hand empty 本场信息 panel & toggle are hidden on new discussion.
   await expect(page.locator('.run-panel')).toHaveCount(0);
   await expect(page.locator('.app-context')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '本场信息' })).toHaveCount(0);
 
-  // 2. Centered TaskComposer is inside .empty-room and visually above the setup card.
+  // 2. Centered TaskComposer is inside .empty-room and visually above the default-collapsed setup bar (D187).
   await expect(page.locator('.dock.is-centered')).toBeVisible();
   await expect(page.locator('.dock')).toHaveCount(1);
+  await expect(page.locator('.setup.is-collapsed')).toBeVisible();
+  await expect(page.getByRole('button', { name: '调整' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.setup-list')).toHaveCount(0);
   const composerBox = await page.locator('.dock.is-centered .composer').boundingBox();
-  const setupBox = await page.locator('.setup').boundingBox();
+  const collapsedBox = await page.locator('.setup.is-collapsed').boundingBox();
   expect(composerBox).not.toBeNull();
-  expect(setupBox).not.toBeNull();
-  expect(composerBox!.y + composerBox!.height).toBeLessThan(setupBox!.y);
-
-  // Fits on a single 1280×800 screen without horizontal or vertical clipping.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(await page.evaluate(() => {
-    const area = document.querySelector('.discussion-empty')!;
-    return area.scrollHeight <= area.clientHeight + 1;
-  })).toBe(true);
+  expect(collapsedBox).not.toBeNull();
+  expect(collapsedBox!.height).toBeLessThanOrEqual(48);
+  expect(composerBox!.y + composerBox!.height).toBeLessThan(collapsedBox!.y);
+  await capturePair(running, '02-new-discussion-collapsed');
 
   // Popovers open cleanly downwards in centered mode without clipping at the top edge.
   await page.getByRole('button', { name: '更多设置' }).click();
@@ -94,30 +91,42 @@ test('任务 6A：新讨论页输入框中心化、空右侧栏收起与配置�
   await page.keyboard.press('Escape');
   await page.getByRole('textbox', { name: '第一条消息' }).fill('');
 
-  await capturePair(running, '01-new-discussion-centered');
+  // 3. Expand setup card on demand and remember preference across reload.
+  await page.getByRole('button', { name: '调整', exact: true }).click();
+  await expect(page.locator('.setup.is-collapsed')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '收起', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.setup-list .setup-row')).toHaveCount(3);
+  const expandedComposerBox = await page.locator('.dock.is-centered .composer').boundingBox();
+  const setupBox = await page.locator('.setup').boundingBox();
+  expect(expandedComposerBox).not.toBeNull();
+  expect(setupBox).not.toBeNull();
+  expect(expandedComposerBox!.y + expandedComposerBox!.height).toBeLessThan(setupBox!.y);
 
-  // 3. Collapse setup card into a sleek one-line summary capsule and remember across reload.
-  await page.getByRole('button', { name: '收起配置' }).click();
-  await expect(page.locator('.setup.is-collapsed')).toBeVisible();
-  await expect(page.getByRole('button', { name: '展开配置' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('.setup-list')).toHaveCount(0);
-  const collapsedBox = await page.locator('.setup.is-collapsed').boundingBox();
-  expect(collapsedBox).not.toBeNull();
-  expect(collapsedBox!.height).toBeLessThanOrEqual(48);
-  expect(collapsedBox!.y).toBeGreaterThan(composerBox!.y + composerBox!.height);
-  await capturePair(running, '02-new-discussion-collapsed');
+  // Fits on a single 1280×800 screen without horizontal or vertical clipping.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => {
+    const area = document.querySelector('.discussion-empty')!;
+    return area.scrollHeight <= area.clientHeight + 1;
+  })).toBe(true);
+  await capturePair(running, '01-new-discussion-centered');
 
   await page.reload();
   await page.waitForSelector('.app-shell');
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
+  await expect(page.locator('.setup.is-collapsed')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '收起', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('roundtable.setupCollapsed'))).toBe('false');
+
+  // Collapse again and verify persistence.
+  await page.getByRole('button', { name: '收起', exact: true }).click();
   await expect(page.locator('.setup.is-collapsed')).toBeVisible();
-  await expect(page.getByRole('button', { name: '展开配置' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: '调整', exact: true })).toHaveAttribute('aria-expanded', 'false');
   expect(await page.evaluate(() => localStorage.getItem('roundtable.setupCollapsed'))).toBe('true');
 
-  // 4. Expand setup card back and verify 800×600 narrow viewport adaptation.
-  await page.getByRole('button', { name: '展开配置' }).click();
+  // 4. Expand setup card back and verify 1024×768 and 800×600 narrow viewport adaptation.
+  await page.getByRole('button', { name: '调整', exact: true }).click();
   await expect(page.locator('.setup.is-collapsed')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '收起配置' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: '收起', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.setup-list .setup-row')).toHaveCount(3);
 
   await setSize(running, 1024, 768);
@@ -137,7 +146,7 @@ test('任务 6A：新讨论页输入框中心化、空右侧栏收起与配置�
   expect(narrowComposer!.y + narrowComposer!.height).toBeLessThanOrEqual(600);
   await capturePair(running, '03-new-discussion-narrow');
 
-  // 5. Restore 1280×800 and start discussion: right-hand panel capability returns.
+  // 5. Restore 1280×800 and start discussion: right-hand panel capability returns (collapsed by default in D187, opens on click).
   await setSize(running, 1280, 800);
   const box = page.getByRole('textbox', { name: '第一条消息' });
   await box.click();
@@ -146,6 +155,8 @@ test('任务 6A：新讨论页输入框中心化、空右侧栏收起与配置�
 
   await expect(page.getByText('林舟：我们先确认试点范围。')).toBeVisible();
   await expect(page.getByRole('button', { name: '本场信息', exact: true })).toBeVisible();
+  await expect(page.locator('.run-panel')).toHaveCount(0);
+  await page.getByRole('button', { name: '本场信息', exact: true }).click();
   await expect(page.locator('.run-panel')).toBeVisible();
   await expect(page.locator('.dock.is-centered')).toHaveCount(0);
   await expect(page.locator('.dock')).toBeVisible();

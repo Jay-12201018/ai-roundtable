@@ -233,6 +233,7 @@ describe('任务 7D：一键场景预设、消息分叉与目录保鲜', () => {
     render(<App />);
 
     await screen.findByRole('heading', { name: '想和大家聊点什么？' });
+    fireEvent.click(await screen.findByRole('button', { name: '调整' }));
     await screen.findByRole('list', { name: '成员和模型' });
 
     const presetsGroup = screen.getByRole('group', { name: '一键选择讨论场景' });

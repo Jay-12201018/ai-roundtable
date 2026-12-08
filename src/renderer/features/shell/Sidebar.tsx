@@ -133,7 +133,7 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
       {open && onNewInRoom && <IconButton size="sm" className="sb-row-act is-shown" icon={Plus} label={`在「${room.name}」里开新讨论`} disabled={!ready} onClick={() => onNewInRoom(room.id)} />}
       {open && <ul className="sb-runs" aria-label={`${room.name} 的讨论`}>
         {runsFailed && <li className="sb-empty small" role="alert">讨论记录没有读完。<button type="button" className="link-btn" onClick={onRetry}>重试</button></li>}
-        {runs.length === 0 && !runsFailed && <li className="sb-empty small">这个项目还没有讨论，点右边的「+」开第一场。</li>}
+        {runs.length === 0 && !runsFailed && <li className="sb-empty small">暂无讨论</li>}
         {shown.map(runItem)}
         {runs.length > RUNS_SHOWN && <li><button type="button" className="sb-more" onClick={() => setShowAll(value => !value)}>{showAll ? '收起' : `显示全部 ${runs.length} 场`}</button></li>}
       </ul>}
@@ -158,7 +158,7 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   return <nav className="sidebar" aria-label="应用导航">
     <div className="sb-top">{onHome ? <button type="button" className="brand brand-home" onClick={onHome} title="回到首页（新讨论或欢迎页）">{<Logo />}AI 圆桌</button> : <div className="brand"><Logo />AI 圆桌</div>}
       {onClose ? <IconButton icon={X} label="关闭导航" onClick={onClose} data-autofocus /> : onCollapse && <IconButton icon={PanelLeftClose} label="收起导航" title={`收起导航（${modPrefix}\\）`} onClick={onCollapse} />}</div>
-    <Button className="sb-new" icon={Plus} disabled={!ready} aria-current={composing && page === 'discussion' ? 'page' : undefined} title={`直接开一场讨论，不用先建项目；成员是常用阵容，开始前可以换（${modPrefix}N）`} onClick={onNewDiscussion}>新讨论</Button>
+    <Button variant="quiet" className="sb-new" icon={Plus} disabled={!ready} aria-current={composing && page === 'discussion' ? 'page' : undefined} title={`直接开一场讨论，不用先建项目（${modPrefix}N）`} onClick={onNewDiscussion}>新讨论</Button>
     {onOpenPalette && <button type="button" className="sb-search" onClick={onOpenPalette} title={`搜索讨论、项目或命令（${modK}）`}>
       <Search aria-hidden size={15} />
       <span className="sb-search-label">搜索或命令</span>
@@ -167,13 +167,13 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
     <div className="sb-scroll">
       <div className="sb-label"><span id="sb-projects">项目</span><IconButton size="sm" icon={Plus} label="新建项目" disabled={!ready} onClick={onNewRoom} /></div>
       {failed && <p className="sb-empty" role="alert">项目列表没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}
-      {rooms && rooms.length === 0 && <p className="sb-empty">{emptyText ?? '还没有项目。几场讨论要共用成员和背景时，点「+」建一个。'}</p>}
+      {rooms && rooms.length === 0 && <p className="sb-empty">{emptyText ?? '暂无项目'}</p>}
       {!rooms && !failed && <p className="sb-empty" role="status">正在读取项目…</p>}
       <ul className="sb-rooms" aria-labelledby="sb-projects">{rooms?.map(roomItem)}</ul>
 
       <div className="sb-label sb-label-next"><span id="sb-recent">最近讨论</span></div>
       {recentFailed && <p className="sb-empty" role="alert">最近讨论没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}
-      {recent && recent.length === 0 && !recentFailed && <p className="sb-empty">不属于任何项目的讨论会列在这里。点上面的「新讨论」开始一场。</p>}
+      {recent && recent.length === 0 && !recentFailed && <p className="sb-empty">暂无讨论</p>}
       <ul className="sb-rooms sb-recents" aria-labelledby="sb-recent">{recentShown.map(recentItem)}</ul>
       {(recent?.length ?? 0) > RECENT_SHOWN && <button type="button" className="sb-more" onClick={() => setShowAllRecent(value => !value)}>{showAllRecent ? '收起' : `显示全部 ${recent!.length} 场`}</button>}
 

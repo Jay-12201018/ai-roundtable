@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, root, seedDeepSeekRoom, statusHas, test, type RunningApp, projectRuns } from './support/app';
+import { expect, expandSetup, root, seedDeepSeekRoom, statusHas, test, type RunningApp, projectRuns } from './support/app';
 import { memberOf, textIn } from './support/fixture';
 
 // D149–D153, in the real build on an isolated profile, with the loopback service. A fixture proves the flow, not how the chat feels.
@@ -43,6 +43,7 @@ const waiting = (running: RunningApp) => statusHas(running.page, '等你说话')
 test('群聊 is the default; the four stricter ways are one click away and still work', async ({ harness }) => {
   const running = await harness.launch(); const { page } = running;
   await open(running);
+  await expandSetup(page);
   await expect(page.locator('.setup-seg [aria-pressed="true"]')).toHaveText('群聊');
   await expect(page.locator('.setup-strict')).toContainText('更严格的流程');
   await expect(page.getByRole('button', { name: '自定义流程' })).toHaveCount(0);
@@ -269,6 +270,7 @@ test('twelve replies to one message is where it stops, it says so, and the next 
   // A reload opens on a new 独立讨论 (D171); this chat is the project's, with its eight members.
   await page.locator('.sidebar .sb-item', { hasText: '群聊房间' }).first().click();
   await page.locator('.room-page').getByRole('button', { name: '新讨论' }).click();
+  await expandSetup(page);
   await expect(page.locator('.setup-list .setup-row')).toHaveCount(8);
   fixture.chunks = 1; fixture.chunkMs = 1;
   const everyone = [...names.map(([name]) => name), ...others];

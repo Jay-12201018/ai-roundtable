@@ -139,9 +139,9 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
 
   const body = <>
     {lineup ? <div className="page-head"><div className="grow"><h1>常用阵容</h1>
-      <p>点侧栏的「新讨论」时，默认是这几位成员。每场讨论开始前都可以再换人，换了只影响那一场；项目有自己的成员，不用这套阵容。</p></div></div>
+      <p>独立讨论默认使用这套成员，换了只影响那一场；项目有自己的成员，不用这套阵容。</p></div></div>
       : <div className="page-head"><div className="grow"><h1>{room.name}{archivedRoom && <> <Pill>已归档</Pill></>}</h1>
-      <p>{room.objective.trim() ? <>默认目标：{room.objective}。新讨论会预填这个目标，可以改。</> : '项目里的讨论共用下面的项目说明、成员和默认讨论方式。'}</p></div>
+      <p>{room.objective.trim() ? <>默认目标：{room.objective}</> : '共用项目说明、成员与默认讨论方式。'}</p></div>
       <div className="actions">{!archivedRoom && <Button icon={Pencil} disabled={busy} onClick={() => setEditingRoom(true)}>编辑</Button>}
         {archivedRoom ? <Button variant="primary" icon={ArchiveRestore} disabled={busy} onClick={() => void act(() => api.archiveRoom({ id: room.id, archived: false }), '已恢复这个项目。')}>恢复项目</Button>
           : <Button variant="primary" icon={Plus} disabled={busy} onClick={onNewDiscussion}>新讨论</Button>}</div></div>}
@@ -164,7 +164,7 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
     {!lineup && memory && <ProjectMemorySection api={memory} projectRoomId={room.id} readOnly={archivedRoom} />}
 
     {!lineup && <section className="section project-artifacts" aria-labelledby="project-artifacts"><h2 id="project-artifacts"><span className="grow">项目成果</span></h2>
-      <p className="lead">这里汇总这个项目各场讨论产生的有效成果。新讨论默认不带入，开始前可按需勾选。</p>
+      <p className="lead">汇总本项目各场讨论的有效成果，新讨论可按需勾选带入。</p>
       {projectArtifactsLoading && !projectArtifacts && <p role="status" className="muted small">正在读取项目成果…</p>}
       {projectArtifactsFailed && <p role="alert" className="field-error small">项目成果没有读出来。<button type="button" className="link-btn" onClick={() => onReloadProjectArtifacts?.()}>重试</button></p>}
       {projectArtifacts && projectArtifacts.length === 0 && <p className="muted small">这个项目还没有有效成果。</p>}
@@ -177,8 +177,7 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
 
     <section className="section" aria-labelledby="room-members"><h2 id="room-members"><span className="grow">成员</span>
       {!archivedRoom && <Button size="sm" icon={Plus} disabled={busy || !agents} onClick={() => { setError(''); setEditor('new'); }}>添加成员</Button>}</h2>
-      <p className="lead">{lineup ? '拖动或用方向键调整顺序。改动只影响之后新开的讨论，已有讨论不变。'
-        : <>{!mode || mode.value === 'group-chat' ? '群聊里谁接话由程序判断；用严格流程时按这个顺序发言。' : '按顺序轮流发言（选了讨论方式时按流程分配）。'}拖动或用方向键调整顺序。改动只影响之后开始的讨论。</>}</p>
+      <p className="lead">拖动或按方向键调整发言顺序，改动仅影响新讨论。</p>
       {loadFailed && <p role="alert" className="field-error">成员没有读出来。<button type="button" className="link-btn" onClick={() => void load()}>重试</button></p>}
       {!agents && !loadFailed && <p role="status" className="muted">正在读取成员…</p>}
       {agents && active.length === 0 && <div className="card"><div className="card-row"><span className="grow"><b>还没有成员</b><small>{lineup ? '阵容是空的：新讨论开始前要先在新讨论页添加成员。' : '添加几位成员，选好模型，就能开始讨论。'}</small></span></div></div>}
@@ -222,7 +221,7 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
       </div></section>}
 
     {!lineup && <section className="section" aria-labelledby="room-runs"><h2 id="room-runs"><span className="grow">讨论</span></h2>
-      {runs.length === 0 ? <p className="muted small">这个项目还没有讨论。点右上角的「新讨论」开始第一场。</p>
+      {runs.length === 0 ? <p className="muted small">暂无讨论。</p>
         : <ul className="card run-list">{runs.map(run => {
           const runTitle = run.title?.trim() || run.task?.trim() || '旧任务（目标未记录）';
           const rawTask = run.task?.trim();
