@@ -42,8 +42,9 @@ export function createMainWindow(): BrowserWindow {
     height: 900,
     minWidth: 800,
     minHeight: 600,
-    // R16 canvas (--bg) before the renderer paints, light or dark with the system, so opening never flashes navy.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1F1E1C' : '#F7F6F2',
+    // D187/D188 canvas (--bg) before the renderer paints, plus native macOS frameless inset titlebar.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#21211F' : '#FAF9F6',
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 15 } } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
