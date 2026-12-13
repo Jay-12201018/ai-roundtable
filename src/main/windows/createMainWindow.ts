@@ -36,15 +36,24 @@ export function createMainWindow(): BrowserWindow {
     trusted.hash = '';
   } catch { throw new Error('开发页面地址无效，请检查 ELECTRON_RENDERER_URL 配置。'); }
 
+  const isMac = process.platform === 'darwin';
   const window = new BrowserWindow({
     show: false,
     width: 1440,
     height: 900,
     minWidth: 800,
     minHeight: 600,
-    // D187/D188 canvas (--bg) before the renderer paints, plus native macOS frameless inset titlebar.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#21211F' : '#FAF9F6',
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 15 } } : {}),
+    // D189: native macOS under-window vibrancy + hiddenInset chrome (transparent backing lets vibrancy layer show through);
+    // non-macOS falls back to pure-white / deep-obsidian canvas (--bg).
+    backgroundColor: isMac ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#111113' : '#F4F4F5'),
+    ...(isMac
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 16, y: 15 },
+          vibrancy: 'under-window' as const,
+          visualEffectState: 'followWindow' as const,
+        }
+      : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,

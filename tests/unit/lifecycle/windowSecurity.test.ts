@@ -64,14 +64,18 @@ describe('window navigation security', () => {
     expect(fixture.windows[0].options.webPreferences).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true });
   });
 
-  it('paints the D187 canvas colour before the renderer loads and uses native macOS hiddenInset chrome when on darwin', () => {
+  it('configures D189 native macOS vibrancy and hiddenInset chrome on darwin, or pure neutral canvas elsewhere', () => {
     fixture.nativeTheme.shouldUseDarkColors = false; createMainWindow();
     fixture.nativeTheme.shouldUseDarkColors = true; createMainWindow();
     fixture.nativeTheme.shouldUseDarkColors = false;
-    expect(fixture.windows.slice(-2).map(window => window.options.backgroundColor)).toEqual(['#FAF9F6', '#21211F']);
     if (process.platform === 'darwin') {
+      expect(fixture.windows.slice(-2).map(window => window.options.backgroundColor)).toEqual(['#00000000', '#00000000']);
       expect(fixture.windows.at(-1)?.options.titleBarStyle).toBe('hiddenInset');
       expect(fixture.windows.at(-1)?.options.trafficLightPosition).toEqual({ x: 16, y: 15 });
+      expect(fixture.windows.at(-1)?.options.vibrancy).toBe('under-window');
+      expect(fixture.windows.at(-1)?.options.visualEffectState).toBe('followWindow');
+    } else {
+      expect(fixture.windows.slice(-2).map(window => window.options.backgroundColor)).toEqual(['#F4F4F5', '#111113']);
     }
   });
 
