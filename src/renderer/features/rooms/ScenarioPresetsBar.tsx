@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { Code2, FilePenLine, RotateCcw, Scale, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { SCENARIO_PRESETS, findScenarioPreset, type ScenarioPreset } from '../../../shared/scenarios';
 import { Tooltip, cx } from '../../components/ui';
@@ -22,8 +23,7 @@ export type ScenarioPresetsBarProps = {
 };
 
 /**
- * D185 / D187: Claude-style single-row compact scenario pills centered below the hero composer.
- * Detailed subtitles live in native hover `title` tooltips to keep the landing canvas calm and uncluttered.
+ * D185 / D189: Borderless soft-mist scenario pills with pointer-tracking spotlight glow.
  */
 export function ScenarioPresetsBar({
   activePresetId,
@@ -39,6 +39,12 @@ export function ScenarioPresetsBar({
   const activePreset = activePresetId ? findScenarioPreset(activePresetId) : undefined;
   const locked = busy || disabled;
 
+  const trackSpotlight = (event: MouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
+  };
+
   return (
     <section className="scenario-wrap" aria-label="圆桌场景预设">
       <div className="scenario-row">
@@ -47,18 +53,22 @@ export function ScenarioPresetsBar({
             const selected = activePresetId === preset.id;
             const Icon = PRESET_ICONS[preset.id];
             return (
-              <Tooltip key={preset.id} content={preset.subtitle} side="bottom">
-                <button
-                  type="button"
-                  className={cx('scenario-card', selected && 'is-selected')}
-                  aria-pressed={selected}
-                  disabled={locked}
-                  onClick={() => onSelect(preset)}
-                >
-                  <Icon aria-hidden size={14} strokeWidth={1.7} />
+              <button
+                key={preset.id}
+                type="button"
+                className={cx('scenario-card', selected && 'is-selected')}
+                aria-pressed={selected}
+                title={preset.subtitle}
+                disabled={locked}
+                onMouseMove={trackSpotlight}
+                onClick={() => onSelect(preset)}
+              >
+                <span className="scenario-card-head">
+                  <Icon aria-hidden size={14} strokeWidth={1.75} />
                   <span className="scenario-card-title">{preset.title}</span>
-                </button>
-              </Tooltip>
+                </span>
+                <span className="scenario-card-sub">{preset.subtitle}</span>
+              </button>
             );
           })}
         </div>

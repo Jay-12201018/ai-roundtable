@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { LayoutGroup } from 'motion/react';
 import { ChevronDown, ChevronUp, CircleAlert, Image, ImageOff, Minus, Pencil, Plus } from 'lucide-react';
 import type { AgentConfiguration, AgentInput, CreateAgentInput, ProviderReadiness, ProviderSummary, RoomManagementApiContract } from '../../../shared/contracts/configuration';
-import { Avatar, CollapseMotion, IconButton, SlidingPill, SpringPresence, Tag, Tooltip, cx } from '../../components/ui';
+import { CollapseMotion, IconButton, MemberOrb, SlidingPill, SpringPresence, Tag, Tooltip, cx } from '../../components/ui';
 import { MAX_PARTICIPANTS, MIN_PARTICIPANTS, groupChatMode, isFixedPair, modeSummary, nextDraft, participantsFor, speakersOf, speakingOrder, templateLabel, templates, type DiscussionMode, type WorkflowDraft } from '../workflows/model';
 import { readRoomCount, writeRoomCount } from '../workflows/storage';
 import { MemberDialog, ModelOptions, modelChoice, modelOptions, modelValue } from './MemberDialog';
@@ -50,16 +50,18 @@ export type NewDiscussionSetupProps = {
   onRefreshModels?: (providerId: string) => Promise<void>;
   /** D185: active scenario preset title when this standalone session was seeded from a scenario preset. */
   activeScenarioTitle?: string;
+  /** D189: incremented when a Hero Roundtable orb is clicked to expand setup smoothly. */
+  expandRequestNonce?: number;
 };
 
 const byOrder = (members: readonly AgentConfiguration[]) => [...members].sort((a, b) => a.displayOrder - b.displayOrder);
 const asWorkflowMembers = (members: readonly AgentConfiguration[]) => members.map(member => ({ id: member.id, name: member.displayName, enabled: member.enabled, role: member.roleTemplateId }));
 
 /**
- * 新讨论 (D187): defaults to a whisper-quiet borderless single-line summary below the presets; expands cleanly
- * when the host clicks 调整 or whenever any member needs model attention.
+ * 新讨论 (D187 / D189): defaults to a whisper-quiet borderless single-line summary below the presets; expands cleanly
+ * when the host clicks 调整 or clicks a hero orb, or whenever any member needs model attention.
  */
-export function NewDiscussionSetup({ api, roomId, members, draft, mode, providers, readiness, readOnly, reload, onDraft, onOpenSettings, onConnectMore, onCustomFlow, onShown, standalone, onOpenLineup, projectArtifacts, selectedArtifactVersionIds = [], onArtifactSelectionChange, onRefreshModels, activeScenarioTitle }: NewDiscussionSetupProps) {
+export function NewDiscussionSetup({ api, roomId, members, draft, mode, providers, readiness, readOnly, reload, onDraft, onOpenSettings, onConnectMore, onCustomFlow, onShown, standalone, onOpenLineup, projectArtifacts, selectedArtifactVersionIds = [], onArtifactSelectionChange, onRefreshModels, activeScenarioTitle, expandRequestNonce = 0 }: NewDiscussionSetupProps) {
   const [changing, setChanging] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState<Record<string, Partial<AgentInput>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -68,6 +70,11 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
   const bodyId = useId();
   useEffect(() => { onShown?.(); setError(''); setNotice(''); }, [roomId]);
   useEffect(() => { if (editor) onShown?.(); }, [Boolean(editor)]);
+  useEffect(() => {
+    if (!expandRequestNonce) return;
+    setCollapsed(false);
+    writeSetupCollapsed(false);
+  }, [expandRequestNonce]);
 
   const ordered = byOrder(members);
   const template: DiscussionMode = draft?.template ?? mode;
@@ -138,8 +145,8 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
     <div className="setup-head">
       <div className="setup-summary">
         {memberRows.length > 0 && (
-          <span className="avatar-stack setup-avatars" aria-hidden>
-            {memberRows.slice(0, 5).map(({ agent }) => <Avatar key={agent.id} name={agent.displayName} size="sm" />)}
+          <span className="member-orb-stack setup-avatars" aria-hidden>
+            {memberRows.slice(0, 5).map(({ agent }, index) => <MemberOrb key={agent.id} name={agent.displayName} size="sm" index={index} />)}
           </span>
         )}
         <span className="setup-summary-text">
@@ -207,7 +214,7 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
             {shown.length === 0 ? <p className="small muted setup-empty">{fixed ? '这个方式需要两位成员。' : '点上方加号添加成员。'}</p>
               : <ol className="setup-list" aria-label="成员和模型">{memberRows.map(({ agent, value, busy, role, line, sight }) => (
                 <li key={agent.id} className="setup-row">
-                  <Avatar name={agent.displayName} />
+                  <MemberOrb name={agent.displayName} size="md" />
                   <div className="setup-who"><b>{agent.displayName}</b>{role && <> <Tag>{role}</Tag></>}
                     {sight && <small className="setup-vision">{sight === 'no' ? <ImageOff aria-hidden size={12} /> : <Image aria-hidden size={12} />}{imageSupportLabels[sight]}</small>}</div>
                   <select className="select input setup-model" aria-label={`${agent.displayName} 的模型`} value={value} disabled={busy || disabled}

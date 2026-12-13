@@ -127,6 +127,8 @@ export function ReasoningEffortPicker({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressHoverUntilRef = useRef(0);
   const menuId = useId();
 
   const close = useCallback((restoreFocus = false) => {
@@ -140,12 +142,18 @@ export function ReasoningEffortPicker({
   useDismiss(open, dismissClose, [rootRef]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      lastPointerRef.current = null;
+      return;
+    }
+    suppressHoverUntilRef.current = Date.now() + 240;
     const selected = Math.max(0, REASONING_EFFORT_OPTIONS.findIndex(option => option.value === value));
     setActiveIndex(selected);
-    requestAnimationFrame(() => {
-      optionRefs.current[selected]?.focus();
+    optionRefs.current[selected]?.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() => {
+      optionRefs.current[selected]?.focus({ preventScroll: true });
     });
+    return () => cancelAnimationFrame(frame);
   }, [open, value]);
 
   const commit = (next: ReasoningEffort) => {
@@ -235,7 +243,7 @@ export function ReasoningEffortPicker({
       </Tooltip>
       <SpringPresence>
         {open && (
-          <PopoverMotion id={menuId} className="popover effort-pop" role="listbox" aria-label="思考强度">
+          <PopoverMotion id={menuId} className="popover effort-pop" role="listbox" aria-label="思考强度" tabIndex={-1}>
             <h4>思考强度</h4>
             <div className="effort-list">
               {REASONING_EFFORT_OPTIONS.map((option, index) => {
@@ -250,7 +258,12 @@ export function ReasoningEffortPicker({
                     aria-selected={selected}
                     tabIndex={active ? 0 : -1}
                     className={cx('effort-item', active && 'is-active', selected && 'is-selected')}
-                    onMouseEnter={() => setActiveIndex(index)}
+                    onMouseMove={event => {
+                      const prev = lastPointerRef.current;
+                      const moved = prev ? (prev.x !== event.clientX || prev.y !== event.clientY) : Date.now() >= suppressHoverUntilRef.current;
+                      lastPointerRef.current = { x: event.clientX, y: event.clientY };
+                      if (moved && index !== activeIndex) setActiveIndex(index);
+                    }}
                     onClick={() => commit(option.value)}
                   >
                     <span className="effort-item-main">

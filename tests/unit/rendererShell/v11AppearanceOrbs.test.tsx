@@ -1,0 +1,253 @@
+import { useState } from 'react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemberOrb, memberOrbTone } from '../../../src/renderer/components/ui/MemberOrb';
+import { SettingsPage } from '../../../src/renderer/features/settings';
+import { RoundtableSeats, Topbar } from '../../../src/renderer/features/shell/Topbar';
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_SURFACE,
+  DEFAULT_THEME,
+  accentPresets,
+  applyInitialAppearance,
+  readStoredAccent,
+  readStoredSurface,
+  readStoredTheme,
+  surfacePresets,
+  useAccentTheme,
+  useSurfaceTheme,
+  useTheme,
+  type Theme,
+} from '../../../src/renderer/theme/useTheme';
+import type { ProviderConfiguration, ProviderReadiness, ProviderSettingsApiContract, ProviderSummary } from '../../../src/shared/contracts/configuration';
+
+const at = '2026-12-01T00:00:00.000Z';
+const mockConfig: ProviderConfiguration = {
+  id: 'mk',
+  name: '演示（Mock）',
+  kind: 'mock',
+  baseUrl: null,
+  enabled: true,
+  isDefault: true,
+  defaultModelId: 'mock',
+  customModels: [],
+  keyReference: null,
+  createdAt: at,
+  updatedAt: at,
+};
+const mockSummary: ProviderSummary = {
+  id: mockConfig.id,
+  name: mockConfig.name,
+  kind: mockConfig.kind,
+  enabled: true,
+  isDefault: true,
+  defaultModelId: 'mock',
+  customModels: [],
+  configurationValid: true,
+  hasStoredKey: false,
+};
+
+function makeSettingsApi(): ProviderSettingsApiContract {
+  const readiness: ProviderReadiness[] = [
+    {
+      providerId: 'mk',
+      keyState: 'none',
+      supported: true,
+      baseUrl: null,
+      models: [{ modelId: 'mock', contextWindowTokens: 128000, maxOutputTokens: 8192, usable: true, blockedBy: null }],
+    },
+  ];
+  return {
+    listProviderSummaries: vi.fn(async () => [mockSummary]),
+    getProviderConfiguration: vi.fn(async () => structuredClone(mockConfig)),
+    getProviderKeyState: vi.fn(),
+    getKeyStorageStatus: vi.fn(async () => ({ mode: 'secure', backend: 'test', persistent: true, message: '密钥将使用系统安全存储持久化。' } as const)),
+    createProvider: vi.fn(),
+    updateProvider: vi.fn(),
+    deleteProvider: vi.fn(),
+    setKey: vi.fn(),
+    deleteKey: vi.fn(),
+    testConnection: vi.fn(),
+    listModelReadiness: vi.fn(async () => readiness),
+  };
+}
+
+function resetAppearanceDom() {
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.accent;
+  delete document.documentElement.dataset.surface;
+  delete document.documentElement.dataset.platform;
+}
+
+describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
+  beforeEach(() => {
+    resetAppearanceDom();
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetAppearanceDom();
+  });
+
+  it('defaults to pure neutral light + terracotta + pure and persists custom accent/surface selections', () => {
+    expect(DEFAULT_THEME).toBe('light');
+    expect(DEFAULT_ACCENT).toBe('terracotta');
+    expect(DEFAULT_SURFACE).toBe('pure');
+    expect(readStoredTheme()).toBe('light');
+    expect(readStoredAccent()).toBe('terracotta');
+    expect(readStoredSurface()).toBe('pure');
+
+    applyInitialAppearance();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset.accent).toBe('terracotta');
+    expect(document.documentElement.dataset.surface).toBe('pure');
+
+    const themeHook = renderHook(() => useTheme());
+    const accentHook = renderHook(() => useAccentTheme());
+    const surfaceHook = renderHook(() => useSurfaceTheme());
+
+    expect(themeHook.result.current[0]).toBe('light');
+    expect(accentHook.result.current[0]).toBe('terracotta');
+    expect(surfaceHook.result.current[0]).toBe('pure');
+
+    act(() => {
+      themeHook.result.current[1]('dark');
+      accentHook.result.current[1]('indigo');
+      surfaceHook.result.current[1]('cool');
+    });
+
+    expect(localStorage.getItem('roundtable.theme')).toBe('dark');
+    expect(localStorage.getItem('roundtable.accent')).toBe('indigo');
+    expect(localStorage.getItem('roundtable.surface')).toBe('cool');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.dataset.accent).toBe('indigo');
+    expect(document.documentElement.dataset.surface).toBe('cool');
+
+    localStorage.setItem('roundtable.theme', 'invalid-value');
+    localStorage.setItem('roundtable.accent', 'invalid-accent');
+    localStorage.setItem('roundtable.surface', 'invalid-surface');
+    expect(readStoredTheme()).toBe('light');
+    expect(readStoredAccent()).toBe('terracotta');
+    expect(readStoredSurface()).toBe('pure');
+  });
+
+  it('renders SettingsPage appearance customizer, updates all presets live, and resets to defaults', async () => {
+    const api = makeSettingsApi();
+    function Wrapper() {
+      const [theme, setTheme] = useState<Theme>('light');
+      const [accent, setAccent] = useAccentTheme();
+      const [surface, setSurface] = useSurfaceTheme();
+      return (
+        <SettingsPage
+          api={api}
+          providers={[mockSummary]}
+          providerLoadState="ready"
+          onProvidersChanged={() => {}}
+          theme={theme}
+          setTheme={setTheme}
+          accent={accent}
+          setAccent={setAccent}
+          surface={surface}
+          setSurface={setSurface}
+          section="appearance"
+          onSection={() => {}}
+        />
+      );
+    }
+
+    render(<Wrapper />);
+    await waitFor(() => expect(api.listModelReadiness).toHaveBeenCalled());
+
+    expect(screen.getByText('当前为默认纯白配色')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '恢复默认' })).toBeNull();
+    expect(screen.getByRole('region', { name: '实时预览' })).toBeTruthy();
+
+    const accentGroup = screen.getByRole('group', { name: '强调色' });
+    expect(accentPresets).toHaveLength(6);
+    for (const preset of accentPresets) {
+      fireEvent.click(within(accentGroup).getByRole('button', { name: preset.label }));
+      expect(document.documentElement.dataset.accent).toBe(preset.id);
+      expect(localStorage.getItem('roundtable.accent')).toBe(preset.id);
+    }
+
+    const surfaceGroup = screen.getByRole('region', { name: '界面底色设置' });
+    expect(surfacePresets).toHaveLength(3);
+    for (const preset of surfacePresets) {
+      fireEvent.click(within(surfaceGroup).getByRole('button', { name: preset.label }));
+      expect(document.documentElement.dataset.surface).toBe(preset.id);
+      expect(localStorage.getItem('roundtable.surface')).toBe(preset.id);
+    }
+
+    fireEvent.click(within(accentGroup).getByRole('button', { name: '靛蓝' }));
+    fireEvent.click(within(surfaceGroup).getByRole('button', { name: '冷灰' }));
+    fireEvent.click(within(screen.getByRole('group', { name: '外观' })).getByRole('button', { name: '深色' }));
+
+    const resetBtn = screen.getByRole('button', { name: '恢复默认' });
+    fireEvent.click(resetBtn);
+
+    expect(document.documentElement.dataset.accent).toBe('terracotta');
+    expect(document.documentElement.dataset.surface).toBe('pure');
+    expect(localStorage.getItem('roundtable.accent')).toBe('terracotta');
+    expect(localStorage.getItem('roundtable.surface')).toBe('pure');
+    expect(screen.getByText('当前为默认纯白配色')).toBeTruthy();
+  });
+
+  it('renders MemberOrb tones, sizes, interactive class, and speaking aura states cleanly', () => {
+    expect(memberOrbTone('林舟')).toBe('mist-blue');
+    expect(memberOrbTone('阿哲')).toBe('moss-green');
+    expect(memberOrbTone('小雨')).toBe('violet');
+    expect(memberOrbTone('', 4)).toBe('amber');
+    expect(memberOrbTone('自定义成员')).toBe(memberOrbTone('自定义成员'));
+
+    const { container } = render(
+      <div>
+        <MemberOrb name="林舟" size="xs" />
+        <MemberOrb name="阿哲" size="lg" speaking interactive />
+      </div>,
+    );
+
+    const orbs = container.querySelectorAll('.member-orb');
+    expect(orbs).toHaveLength(2);
+    expect(orbs[0]!.className).toContain('is-xs');
+    expect(orbs[0]!.className).toContain('tone-mist-blue');
+    expect(orbs[0]!.getAttribute('data-member-name')).toBe('林舟');
+    expect(orbs[1]!.className).toContain('is-lg');
+    expect(orbs[1]!.className).toContain('is-speaking');
+    expect(orbs[1]!.className).toContain('is-interactive');
+    expect(orbs[1]!.getAttribute('data-speaking')).toBe('true');
+    expect(orbs[1]!.querySelector('.member-orb-core')).not.toBeNull();
+    expect(orbs[1]!.querySelector('.member-orb-wave')).not.toBeNull();
+    expect(orbs[0]!.querySelector('.member-orb-wave')).toBeNull();
+  });
+
+  it('renders Topbar RoundtableSeats and triggers onPickSeat when a member seat capsule is clicked', () => {
+    const onPickSeat = vi.fn();
+    render(
+      <Topbar
+        title="产品架构圆桌"
+        seats={[
+          { id: 's1', name: '林舟', role: '架构师', model: 'DeepSeek', speaking: true },
+          { id: 's2', name: '阿哲', role: '产品', model: 'Kimi', speaking: false },
+        ]}
+        onPickSeat={onPickSeat}
+      />,
+    );
+
+    const seatsGroup = screen.getByRole('group', { name: '圆桌席位' });
+    const linBtn = within(seatsGroup).getByRole('button', { name: '林舟（正在发言，@ 这位成员）' });
+    expect(linBtn.className).toContain('is-speaking');
+    fireEvent.click(linBtn);
+    expect(onPickSeat).toHaveBeenCalledWith('林舟');
+
+    fireEvent.click(within(seatsGroup).getByRole('button', { name: '@ 阿哲 发言' }));
+    expect(onPickSeat).toHaveBeenCalledWith('阿哲');
+
+    render(
+      <RoundtableSeats
+        seats={Array.from({ length: 8 }, (_, idx) => ({ id: `m${idx}`, name: `成员${idx}` }))}
+      />,
+    );
+    expect(screen.getByText('+2')).toBeTruthy();
+  });
+});

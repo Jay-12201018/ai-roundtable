@@ -2,7 +2,7 @@
 @import './theme/base.css';
 
 /*
- * Legacy alias bridge so every screen shares the same warm-ivory / warm-charcoal tokens.
+ * Legacy alias bridge so every screen shares the same pure-white / obsidian-dark tokens.
  */
 :root {
   --canvas: var(--bg); --panel: var(--surface); --subtle: var(--surface-2); --secondary: var(--text-2); --border: var(--line);

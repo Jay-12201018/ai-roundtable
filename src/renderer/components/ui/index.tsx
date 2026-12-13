@@ -2,12 +2,13 @@ import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type C
 import { LayoutGroup, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
 import { CollapseMotion, EASE_EMIL, PopoverMotion, ShimmerText, SlidingPill, SPRING_GENTLE, SPRING_POP, SPRING_SNAPPY, SpringPresence } from './Motion';
+import { MemberOrb, memberOrbTone, type MemberOrbProps, type MemberOrbSize, type MemberOrbTone } from './MemberOrb';
 import { Tooltip } from './Tooltip';
+import { cx } from './cx';
 import './ui.css';
 import './page.css';
 
 type IconType = ComponentType<{ 'aria-hidden'?: boolean; size?: number; strokeWidth?: number }>;
-const cx = (...names: Array<string | false | undefined | null>) => names.filter(Boolean).join(' ');
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary' | 'quiet' | 'danger'; size?: 'sm' | 'md'; solid?: boolean; icon?: IconType;
@@ -224,4 +225,4 @@ export function Choice({ selected, onSelect, title, children, badge, disabled, i
   </button>;
 }
 
-export { cx, CollapseMotion, PopoverMotion, ShimmerText, SlidingPill, SPRING_GENTLE, SPRING_POP, SPRING_SNAPPY, SpringPresence, Tooltip };
+export { cx, CollapseMotion, MemberOrb, memberOrbTone, PopoverMotion, ShimmerText, SlidingPill, SPRING_GENTLE, SPRING_POP, SPRING_SNAPPY, SpringPresence, Tooltip, type MemberOrbProps, type MemberOrbSize, type MemberOrbTone };

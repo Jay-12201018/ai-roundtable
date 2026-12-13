@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LayoutGroup } from 'motion/react';
 import { Archive, ArchiveRestore, ChartColumn, Folder, FolderOpen, GitBranch, PanelLeftClose, Plus, Search, Settings2, X } from 'lucide-react';
 import type { RoomConfiguration, RoomManagementApiContract, RunSummary, StandaloneDiscussion } from '../../../shared/contracts/configuration';
-import { Avatar, Button, IconButton, Tooltip, cx } from '../../components/ui';
+import { Button, IconButton, MemberOrb, SlidingPill, Tooltip, cx } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
 import { Logo } from './Logo';
 
@@ -21,7 +22,7 @@ const runTooltip = (run: Pick<RunSummary, 'title' | 'task'>) => {
 };
 
 /**
- * What the sidebar lists (D167): the projects (with how many members take part), every 独立讨论 that has started, the room now
+ * What the sidebar lists (D167): the projects, every 独立讨论 that has started, the room now
  * open whatever its kind, and that room's discussions newest first.
  */
 export function useRoomDirectory(api: RoomManagementApiContract, roomId: string | undefined, refreshKey: string) {
@@ -44,18 +45,15 @@ export function useRoomDirectory(api: RoomManagementApiContract, roomId: string 
       list = Array.isArray(all) ? all : [];
       setRooms(list.filter(room => !room.archivedAt)); setArchived(list.filter(room => room.archivedAt)); setFailed(false);
     } catch { if (token === request.current) setFailed(true); return; }
-    // Members who take part (enabled, not archived) per project; a project whose members fail to load shows no count.
+    // Members who take part (enabled, not archived) per project; kept for CommandPalette & RoomPage.
     void Promise.all(list.map(room => api.listAgentConfigurations({ roomId: room.id }).then(agents => [room.id, agents.filter(agent => agent.enabled && !agent.archivedAt).length] as const, () => undefined)))
       .then(rows => { if (token === request.current) setCounts(new Map(rows.filter((row): row is readonly [string, number] => Boolean(row)))); });
     void Promise.resolve().then(() => api.listStandalone({ includeArchived: true })).then(items => {
       if (token === request.current) { setStandalone(Array.isArray(items) ? items : []); setRecentFailed(false); }
     }, () => { if (token === request.current) setRecentFailed(true); });
     if (!roomId) { setRuns(undefined); setRunsFailed(false); setCurrent(undefined); return; }
-    // The open room may be a 独立讨论, which the project list does not have.
     void Promise.resolve().then(() => list.find(room => room.id === roomId) ?? api.getRoomConfiguration({ id: roomId }))
       .then(room => { if (token === request.current) setCurrent(room); }, () => { if (token === request.current) setCurrent(undefined); });
-    // Pages come oldest first, so read them all: only the last page holds the newest discussions, and the project page
-    // counts and lists every one. A page that fails (or a cursor that does not move) leaves the list unread, never cut short.
     try {
       const items: RunSummary[] = []; let cursor: Parameters<RoomManagementApiContract['listRoomRuns']>[0]['cursor'];
       for (;;) {
@@ -88,48 +86,54 @@ type Props = {
   onCollapse?: () => void; onClose?: () => void;
 };
 
-/** Who took part, as a few small faces; the names are in the row's title, so the faces are decoration. */
+/** Who took part, as luminous mini MemberOrbs stacked cleanly; the names are in the row's title. */
 function Faces({ names }: { names: readonly string[] }) {
   if (!names.length) return <span className="sb-faces is-empty" aria-hidden />;
-  return <span className="avatar-stack sb-faces" aria-hidden>
-    {names.slice(0, FACES_SHOWN).map((name, index) => <Avatar key={`${name}-${index}`} name={name} size="sm" />)}
-    {names.length > FACES_SHOWN && <span className="avatar is-sm sb-faces-more">+{names.length - FACES_SHOWN}</span>}
-  </span>;
+  return (
+    <span className="member-orb-stack sb-faces" aria-hidden>
+      {names.slice(0, FACES_SHOWN).map((name, index) => (
+        <MemberOrb key={`${name}-${index}`} name={name} size="xs" index={index} />
+      ))}
+      {names.length > FACES_SHOWN && <span className="sb-faces-more">+{names.length - FACES_SHOWN}</span>}
+    </span>
+  );
 }
 
 /**
- * Left navigation (D167): 新讨论 starts a 独立讨论 at once; 项目 lists the projects, and the open one shows its discussions;
- * 最近讨论 lists the discussions that belong to no project, newest first, with who took part; usage and settings at the bottom.
+ * Left navigation (D189 frosted sidebar): zero dividing lines, MemberOrb stack for recent talks,
+ * and motion layoutId floating pill highlight on active selection.
  */
-export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed, onRetry, recent, archivedRecent = [], recentFailed, roomId, composing, runId, page, ready, monthTokens, noRealProvider, emptyText,
+export function Sidebar({ rooms, archived = [], counts: _counts, runs, failed, runsFailed, onRetry, recent, archivedRecent = [], recentFailed, roomId, composing, runId, page, ready, monthTokens, noRealProvider, emptyText,
   onOpenRoom, onSelectRun, onNewDiscussion, onNewRoom, onNewInRoom, onOpenPalette, onArchiveDiscussion, onOpenUsage, onOpenSettings, onHome, onCollapse, onClose }: Props) {
   const [showAll, setShowAll] = useState(false);
   const [showAllRecent, setShowAllRecent] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  // The open project's discussions show under it. From one of its discussions the row goes to the project page; on the project page a
-  // click folds the list away, and the next one shows it again.
   const [folded, setFolded] = useState<string | undefined>();
   useEffect(() => { setShowAll(false); setFolded(undefined); }, [roomId]);
   const shown = showAll ? runs : runs.slice(0, RUNS_SHOWN);
   const runItem = (run: RunSummary) => {
     const title = titleOf(run);
+    const active = run.id === runId && page === 'discussion';
     const forkTitle = run.forkedFromRunId ? `分叉自另一场讨论的第 #${run.forkedAtMessageNumber ?? '?'} 条` : undefined;
     return <li key={run.id}>
-      <button type="button" className="sb-item" aria-current={run.id === runId && page === 'discussion' ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
+      <button type="button" className="sb-item" aria-current={active ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
         title={`${runTooltip(run)}${forkTitle ? ` · ${forkTitle}` : ''} · ${runStatusLabel(run)}`}>
+        {active && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
         <span className={cx('run-dot', liveStatuses.includes(run.status) && 'is-live', run.status === 'error' && 'is-warn')} aria-hidden />
         {forkTitle && <span className="sb-fork-badge" title={forkTitle}><GitBranch aria-hidden size={12} /></span>}
         <span className="t">{title}</span><span className="sr-only">（{forkTitle ? `${forkTitle}；` : ''}{runStatusLabel(run)}）</span></button>
     </li>;
   };
   const roomItem = (room: RoomConfiguration) => {
-    const current = room.id === roomId; const count = counts?.get(room.id); const open = current && !room.archivedAt && folded !== room.id;
+    const current = room.id === roomId; const active = current && page === 'rooms';
+    const open = current && !room.archivedAt && folded !== room.id;
     const Icon = open ? FolderOpen : Folder;
     return <li key={room.id} className={cx('sb-project', open && onNewInRoom && 'has-act')}>
-      <button type="button" className="sb-item" aria-current={current && page === 'rooms' ? 'page' : undefined} aria-expanded={!room.archivedAt ? open : undefined}
-        aria-label={room.name} aria-describedby={count !== undefined ? `sb-count-${room.id}` : undefined}
+      <button type="button" className="sb-item" aria-current={active ? 'page' : undefined} aria-expanded={!room.archivedAt ? open : undefined}
+        aria-label={room.name}
         disabled={!ready} onClick={() => { if (current && !room.archivedAt && page === 'rooms' && open) setFolded(room.id); else { setFolded(undefined); onOpenRoom(room.id); } }} title={room.name}>
-        <Icon aria-hidden size={16} /><span className="t">{room.name}</span>{count !== undefined && <span className="meta" id={`sb-count-${room.id}`} title={`${count} 位成员参与讨论（不含暂停参与的）`}>{count} 人</span>}</button>
+        {active && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
+        <Icon aria-hidden size={16} /><span className="t">{room.name}</span></button>
       {open && onNewInRoom && <IconButton size="sm" className="sb-row-act is-shown" icon={Plus} label={`在「${room.name}」里开新讨论`} disabled={!ready} onClick={() => onNewInRoom(room.id)} />}
       {open && <ul className="sb-runs" aria-label={`${room.name} 的讨论`}>
         {runsFailed && <li className="sb-empty small" role="alert">讨论记录没有读完。<button type="button" className="link-btn" onClick={onRetry}>重试</button></li>}
@@ -141,10 +145,12 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   };
   const recentItem = ({ room, run, members }: StandaloneDiscussion) => {
     const live = liveStatuses.includes(run.status); const title = titleOf(run); const archivedRow = Boolean(room.archivedAt);
+    const active = run.id === runId && page === 'discussion';
     const forkTitle = run.forkedFromRunId ? `分叉自另一场讨论的第 #${run.forkedAtMessageNumber ?? '?'} 条` : undefined;
     return <li key={run.id} className="sb-recent">
-      <button type="button" className="sb-item" aria-current={run.id === runId && page === 'discussion' ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
+      <button type="button" className="sb-item" aria-current={active ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
         title={`${runTooltip(run)}${forkTitle ? ` · ${forkTitle}` : ''} · ${members.length ? members.join('、') : '成员未记录'} · ${runStatusLabel(run)}`}>
+        {active && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
         <Faces names={members} />{forkTitle && <span className="sb-fork-badge" title={forkTitle}><GitBranch aria-hidden size={12} /></span>}<span className="t">{title}</span>
         {(live || run.status === 'error' || run.status === 'interrupted') && <span className={cx('run-dot', live ? 'is-live' : 'is-warn')} aria-hidden />}
         <span className="sr-only">（{forkTitle ? `${forkTitle}；` : ''}{members.length ? `成员：${members.join('、')}；` : ''}{runStatusLabel(run)}）</span></button>
@@ -155,43 +161,57 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   };
   const recentShown = showAllRecent ? recent ?? [] : (recent ?? []).slice(0, RECENT_SHOWN);
   const archivedCount = archived.length + archivedRecent.length;
-  return <nav className="sidebar" aria-label="应用导航">
-    <div className="sb-top">{onHome ? <Tooltip content="回到首页" side="bottom"><button type="button" className="brand brand-home" onClick={onHome}>{<Logo />}AI 圆桌</button></Tooltip> : <div className="brand"><Logo />AI 圆桌</div>}
-      {onClose ? <IconButton icon={X} label="关闭导航" tooltipSide="bottom" onClick={onClose} data-autofocus /> : onCollapse && <IconButton icon={PanelLeftClose} label="收起导航" shortcut={`${modPrefix}\\`} tooltipSide="bottom" onClick={onCollapse} />}</div>
-    <Tooltip content="直接开始新讨论" shortcut={`${modPrefix}N`} side="bottom">
-      <Button variant="quiet" className="sb-new" icon={Plus} disabled={!ready} aria-current={composing && page === 'discussion' ? 'page' : undefined} onClick={onNewDiscussion}>新讨论</Button>
-    </Tooltip>
-    {onOpenPalette && <Tooltip content="搜索讨论、项目或命令" shortcut={modK} side="bottom">
-      <button type="button" className="sb-search" onClick={onOpenPalette}>
-        <Search aria-hidden size={15} />
-        <span className="sb-search-label">搜索或命令</span>
-        <kbd className="kbd sb-search-kbd" aria-hidden>{modK}</kbd>
-      </button>
-    </Tooltip>}
-    <div className="sb-scroll">
-      <div className="sb-label"><span id="sb-projects">项目</span><IconButton size="sm" icon={Plus} label="新建项目" disabled={!ready} onClick={onNewRoom} /></div>
-      {failed && <p className="sb-empty" role="alert">项目列表没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}
-      {rooms && rooms.length === 0 && <p className="sb-empty">{emptyText ?? '暂无项目'}</p>}
-      {!rooms && !failed && <p className="sb-empty" role="status">正在读取项目…</p>}
-      <ul className="sb-rooms" aria-labelledby="sb-projects">{rooms?.map(roomItem)}</ul>
+  const newActive = Boolean(composing && page === 'discussion');
+  return (
+    <LayoutGroup id={onClose ? 'sidebar-drawer-nav' : 'sidebar-nav'}>
+      <nav className="sidebar" aria-label="应用导航">
+        <div className="sb-top">{onHome ? <Tooltip content="回到首页" side="bottom"><button type="button" className="brand brand-home" onClick={onHome}>{<Logo />}AI 圆桌</button></Tooltip> : <div className="brand"><Logo />AI 圆桌</div>}
+          {onClose ? <IconButton icon={X} label="关闭导航" tooltipSide="bottom" onClick={onClose} data-autofocus /> : onCollapse && <IconButton icon={PanelLeftClose} label="收起导航" shortcut={`${modPrefix}\\`} tooltipSide="bottom" onClick={onCollapse} />}</div>
+        <Tooltip content="直接开始新讨论" shortcut={`${modPrefix}N`} side="bottom">
+          <Button variant="quiet" className="sb-new" icon={Plus} disabled={!ready} aria-current={newActive ? 'page' : undefined} onClick={onNewDiscussion}>
+            {newActive && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
+            <span>新讨论</span>
+          </Button>
+        </Tooltip>
+        {onOpenPalette && <Tooltip content="搜索讨论、项目或命令" shortcut={modK} side="bottom">
+          <button type="button" className="sb-search" onClick={onOpenPalette}>
+            <Search aria-hidden size={15} />
+            <span className="sb-search-label">搜索或命令</span>
+            <kbd className="kbd sb-search-kbd" aria-hidden>{modK}</kbd>
+          </button>
+        </Tooltip>}
+        <div className="sb-scroll">
+          <div className="sb-label"><span id="sb-projects">项目</span><IconButton size="sm" icon={Plus} label="新建项目" disabled={!ready} onClick={onNewRoom} /></div>
+          {failed && <p className="sb-empty" role="alert">项目列表没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}
+          {rooms && rooms.length === 0 && <p className="sb-empty">{emptyText ?? '暂无项目'}</p>}
+          {!rooms && !failed && <p className="sb-empty" role="status">正在读取项目…</p>}
+          <ul className="sb-rooms" aria-labelledby="sb-projects">{rooms?.map(roomItem)}</ul>
 
-      <div className="sb-label sb-label-next"><span id="sb-recent">最近讨论</span></div>
-      {recentFailed && <p className="sb-empty" role="alert">最近讨论没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}
-      {recent && recent.length === 0 && !recentFailed && <p className="sb-empty">暂无讨论</p>}
-      <ul className="sb-rooms sb-recents" aria-labelledby="sb-recent">{recentShown.map(recentItem)}</ul>
-      {(recent?.length ?? 0) > RECENT_SHOWN && <button type="button" className="sb-more" onClick={() => setShowAllRecent(value => !value)}>{showAllRecent ? '收起' : `显示全部 ${recent!.length} 场`}</button>}
+          <div className="sb-label sb-label-next"><span id="sb-recent">最近讨论</span></div>
+          {recentFailed && <p className="sb-empty" role="alert">最近讨论没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}
+          {recent && recent.length === 0 && !recentFailed && <p className="sb-empty">暂无讨论</p>}
+          <ul className="sb-rooms sb-recents" aria-labelledby="sb-recent">{recentShown.map(recentItem)}</ul>
+          {(recent?.length ?? 0) > RECENT_SHOWN && <button type="button" className="sb-more" onClick={() => setShowAllRecent(value => !value)}>{showAllRecent ? '收起' : `显示全部 ${recent!.length} 场`}</button>}
 
-      {archivedCount > 0 && <div className="sb-archived">
-        <button type="button" className="sb-more" aria-expanded={showArchived} onClick={() => setShowArchived(value => !value)}>{showArchived ? '收起已归档' : `已归档（${archivedCount}）`}</button>
-        {showArchived && <>
-          {archived.length > 0 && <ul className="sb-rooms" aria-label="已归档的项目">{archived.map(roomItem)}</ul>}
-          {archivedRecent.length > 0 && <ul className="sb-rooms sb-recents" aria-label="已归档的讨论">{archivedRecent.map(recentItem)}</ul>}
-        </>}
-      </div>}
-    </div>
-    <div className="sb-foot">
-      <button type="button" className="sb-item" aria-current={page === 'usage' ? 'page' : undefined} aria-label="用量" aria-describedby={monthTokens ? 'sb-month' : undefined} onClick={onOpenUsage}><ChartColumn aria-hidden size={16} /><span className="t">用量</span>{monthTokens && <span className="meta" id="sb-month" aria-hidden>本月 {monthTokens}</span>}</button>
-      <button type="button" className="sb-item" aria-current={page === 'settings' ? 'page' : undefined} aria-label="设置" aria-describedby={noRealProvider ? 'sb-no-model' : undefined} onClick={onOpenSettings}><Settings2 aria-hidden size={16} /><span className="t">设置</span>{noRealProvider && <span className="meta warn-text" id="sb-no-model" aria-hidden>未连接模型</span>}</button>
-    </div>
-  </nav>;
+          {archivedCount > 0 && <div className="sb-archived">
+            <button type="button" className="sb-more" aria-expanded={showArchived} onClick={() => setShowArchived(value => !value)}>{showArchived ? '收起已归档' : `已归档（${archivedCount}）`}</button>
+            {showArchived && <>
+              {archived.length > 0 && <ul className="sb-rooms" aria-label="已归档的项目">{archived.map(roomItem)}</ul>}
+              {archivedRecent.length > 0 && <ul className="sb-rooms sb-recents" aria-label="已归档的讨论">{archivedRecent.map(recentItem)}</ul>}
+            </>}
+          </div>}
+        </div>
+        <div className="sb-foot">
+          <button type="button" className="sb-item" aria-current={page === 'usage' ? 'page' : undefined} aria-label="用量" aria-describedby={monthTokens ? 'sb-month' : undefined} onClick={onOpenUsage}>
+            {page === 'usage' && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
+            <ChartColumn aria-hidden size={16} /><span className="t">用量</span>{monthTokens && <span className="meta" id="sb-month" aria-hidden>本月 {monthTokens}</span>}
+          </button>
+          <button type="button" className="sb-item" aria-current={page === 'settings' ? 'page' : undefined} aria-label="设置" aria-describedby={noRealProvider ? 'sb-no-model' : undefined} onClick={onOpenSettings}>
+            {page === 'settings' && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
+            <Settings2 aria-hidden size={16} /><span className="t">设置</span>{noRealProvider && <span className="meta warn-text" id="sb-no-model" aria-hidden>未连接模型</span>}
+          </button>
+        </div>
+      </nav>
+    </LayoutGroup>
+  );
 }

@@ -7,7 +7,7 @@ import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { artifactKindLabels, type ProjectArtifact } from '../../../shared/schemas/artifact';
 import type { DocumentAttachment } from '../../../shared/schemas/document';
 import { PROJECT_BRIEF_MAX_CHARS, createRoomInputSchema } from '../../../shared/schemas/configuration';
-import { Avatar, Button, Field, IconButton, Modal, Pill, SlidingPill, Switch, Tag, cx, useDismiss } from '../../components/ui';
+import { Button, Field, IconButton, MemberOrb, Modal, Pill, SlidingPill, Switch, Tag, cx, useDismiss } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
 import { delistedText, modelBlockText } from '../settings/model';
 import { groupChatMode, templates, type DiscussionMode } from '../workflows/model';
@@ -188,7 +188,7 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
           draggable={!busy && !archivedRoom} onDragStart={event => { setDragging(agent.id); event.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { setDragging(undefined); setDropBefore(undefined); }}
           onDragOver={event => { if (dragging) { event.preventDefault(); setDropBefore(agent.id); } }} onDrop={event => drop(event, agent.id)}>
           <button type="button" className="grip" data-grip={agent.id} aria-label={`调整「${agent.displayName}」的顺序：第 ${index + 1} 位，按上下方向键移动`} disabled={archivedRoom} onKeyDown={event => gripKeys(event, agent)}><GripVertical aria-hidden /></button>
-          <Avatar name={agent.displayName} />
+          <MemberOrb name={agent.displayName} size="md" index={index} />
           <div className="grow"><b>{agent.displayName}</b>{role && <> <Tag>{role}</Tag></>}
             <small className={line.warn ? 'warn-text' : undefined}>{line.warn && <CircleAlert aria-hidden size={13} className="inline-icon" />}{agent.enabled ? '' : '已暂停参与 · '}{line.text}
               {line.warn && !archivedRoom && <> · <button type="button" className="link-btn" onClick={() => { setError(''); setEditor(agent); }}>去选择</button></>}</small></div>
@@ -202,7 +202,7 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
       {agents && active.length > 0 && enabledCount === 0 && <p className="warn-text small room-notice">{lineup ? '阵容里没有参与讨论的成员，新讨论开始前要先打开至少一位。' : '没有参与讨论的成员，现在不能开始讨论。'}</p>}
       {archived.length > 0 && <div className="archived-members">
         <button type="button" className="link-btn" aria-expanded={showArchived} onClick={() => setShowArchived(value => !value)}>{showArchived ? '收起已归档的成员' : `已归档的成员（${archived.length}）`}</button>
-        {showArchived && <ul className="card">{archived.map(agent => <li key={agent.id} className="card-row is-off"><Avatar name={agent.displayName} /><span className="grow"><b>{agent.displayName}</b><small>已归档，不参与讨论；讨论记录里仍保留 TA 的发言。</small></span>
+        {showArchived && <ul className="card">{archived.map((agent, index) => <li key={agent.id} className="card-row is-off"><MemberOrb name={agent.displayName} size="md" index={index} /><span className="grow"><b>{agent.displayName}</b><small>已归档，不参与讨论；讨论记录里仍保留 TA 的发言。</small></span>
           {!archivedRoom && <><Button size="sm" disabled={busy} onClick={() => void act(() => api.archiveAgent({ id: agent.id, archived: false }), `已恢复「${agent.displayName}」。`)}>恢复</Button>
             <IconButton icon={Trash2} label={`删除「${agent.displayName}」`} disabled={busy} onClick={() => setConfirm({ kind: 'agent', agent })} /></>}</li>)}</ul>}
       </div>}

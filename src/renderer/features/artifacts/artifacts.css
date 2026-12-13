@@ -8,14 +8,16 @@
 .art-entry-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 dialog.modal.artifact-reader { width: min(880px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 32px)); }
-.artifact-pane { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--surface); color: var(--text); }
-.art-pane-head { flex: none; padding: 14px 16px 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.artifact-pane { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--island-bg); color: var(--text); }
+.art-pane-head { position: relative; z-index: 4; flex: none; padding: 14px 16px 10px 20px; border-bottom: 0; background: var(--island-bg); }
+.art-pane-head::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 16px; background: linear-gradient(to bottom, var(--island-bg), transparent); pointer-events: none; }
 .art-pane-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .art-pane-title-row h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .art-pane-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .art-pane-head .art-head { padding-top: 10px; }
 .art-pane-body { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 14px 20px 20px; }
-.art-pane-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; padding: 12px 16px 14px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+.art-pane-foot { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; padding: 12px 16px 14px 20px; border-top: 0; background: var(--island-bg); }
+.art-pane-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; background: linear-gradient(to top, var(--island-bg), transparent); pointer-events: none; }
 .art-foot-group { display: contents; }
 .artifact-pane .art-foot-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .artifact-pane .art-foot-group.is-export { flex: 1 1 auto; }

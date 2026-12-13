@@ -40,7 +40,7 @@ describe('the sidebar: 新讨论, 项目, 最近讨论 (D167)', () => {
     const projects = screen.getByRole('list', { name: '项目' });
     expect(within(projects).getByRole('button', { name: '跑腿项目' }).getAttribute('aria-expanded')).toBe('true');
     expect(within(projects).getByRole('button', { name: '周报' }).getAttribute('aria-expanded')).toBe('false');
-    expect(document.getElementById('sb-count-p1')!.textContent).toBe('3 人');
+    expect(document.getElementById('sb-count-p1')).toBeNull();
     const discussions = within(screen.getByRole('list', { name: '跑腿项目 的讨论' })).getAllByRole('button');
     expect(discussions.map(item => item.textContent)).toEqual(['定价怎么定（已完成）', '试点范围（已完成）']);
     expect(discussions[0]!.getAttribute('aria-current')).toBe('page');
@@ -79,9 +79,10 @@ describe('the sidebar: 新讨论, 项目, 最近讨论 (D167)', () => {
     const recent = screen.getByRole('list', { name: '最近讨论' });
     const rows = within(recent).getAllByRole('listitem');
     expect(rows.map(row => row.querySelector('.t')!.textContent)).toEqual(['周末去哪玩', '起个名字', '没有成员记录的旧讨论']);
-    // Faces: up to three, then how many more; the names are in the title and for a screen reader.
-    expect([...rows[0]!.querySelectorAll('.sb-faces .avatar')].map(face => face.textContent)).toEqual(['林', '阿', '小']);
-    expect([...rows[1]!.querySelectorAll('.sb-faces .avatar')].map(face => face.textContent)).toEqual(['老', '老', '小', '+2']);
+    // Faces: up to three luminous orbs, then how many more; the names are in the title and for a screen reader.
+    expect([...rows[0]!.querySelectorAll('.sb-faces .member-orb')].map(face => (face.getAttribute('data-member-name') ?? '').slice(0, 1))).toEqual(['林', '阿', '小']);
+    expect([...rows[1]!.querySelectorAll('.sb-faces .member-orb')].map(face => (face.getAttribute('data-member-name') ?? '').slice(0, 1))).toEqual(['老', '老', '小']);
+    expect(rows[1]!.querySelector('.sb-faces-more')?.textContent).toBe('+2');
     expect(rows[2]!.querySelector('.sb-faces.is-empty')).not.toBeNull();
     expect(within(rows[0]!).getAllByRole('button')[0]!.getAttribute('title')).toBe('周末去哪玩 · 林舟、阿哲、小雨 · 已完成');
     expect(rows[1]!.textContent).toContain('成员：老陆、老周、小唐、苏苏、阿成');

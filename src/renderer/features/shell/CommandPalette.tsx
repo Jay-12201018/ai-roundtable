@@ -140,6 +140,8 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressHoverUntilRef = useRef(0);
   const listId = useId();
 
   useEffect(() => {
@@ -147,9 +149,12 @@ export function CommandPalette({
       searchSeqRef.current += 1;
       setRemoteHits([]);
       setRemoteState('idle');
+      lastPointerRef.current = null;
       return;
     }
     previousFocusRef.current = document.activeElement;
+    suppressHoverUntilRef.current = Date.now() + 240;
+    lastPointerRef.current = null;
     setQuery('');
     setActiveIndex(0);
     setRemoteHits([]);
@@ -463,7 +468,12 @@ export function CommandPalette({
 
   useEffect(() => {
     setActiveIndex(0);
+    suppressHoverUntilRef.current = Date.now() + 240;
   }, [query]);
+
+  useEffect(() => {
+    suppressHoverUntilRef.current = Date.now() + 240;
+  }, [remoteHits]);
 
   useEffect(() => {
     if (!open || clampedIndex < 0) return;
@@ -615,7 +625,12 @@ export function CommandPalette({
                         role="option"
                         aria-selected={selected}
                         className={cx('palette-item', item.snippet && 'has-snippet', selected && 'is-active')}
-                        onMouseEnter={() => setActiveIndex(index)}
+                        onMouseMove={event => {
+                          const prev = lastPointerRef.current;
+                          const moved = prev ? (prev.x !== event.clientX || prev.y !== event.clientY) : Date.now() >= suppressHoverUntilRef.current;
+                          lastPointerRef.current = { x: event.clientX, y: event.clientY };
+                          if (moved && index !== activeIndex) setActiveIndex(index);
+                        }}
                         onClick={() => executeItem(item)}
                       >
                         <span className="palette-item-icon" aria-hidden>

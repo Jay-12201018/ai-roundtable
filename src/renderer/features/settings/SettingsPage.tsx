@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { LayoutGroup } from 'motion/react';
-import { Brain, Monitor, Moon, Plug, ShieldCheck, Sun, Users, type LucideIcon } from 'lucide-react';
+import { LayoutGroup, motion } from 'motion/react';
+import { ArrowUp, Brain, Check, Plug, RotateCcw, ShieldCheck, Sun, Users, type LucideIcon } from 'lucide-react';
 import type { ProviderConfiguration, ProviderReadiness, ProviderSettingsApiContract, ProviderSummary, RoomConfiguration, RoomManagementApiContract } from '../../../shared/contracts/configuration';
 import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { RoomPage } from '../rooms/RoomPage';
 import { defaultModelFor } from '../rooms/templates';
-import { Choice, SlidingPill, Switch, cx } from '../../components/ui';
-import { themeLabels, type Theme } from '../../theme/useTheme';
+import { Button, MemberOrb, SlidingPill, SPRING_SNAPPY, Switch, cx } from '../../components/ui';
+import { isJsdomEnv } from '../../components/ui/Motion';
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_SURFACE,
+  DEFAULT_THEME,
+  accentPresets,
+  surfacePresets,
+  themeLabels,
+  useAccentTheme,
+  useSurfaceTheme,
+  type AccentTheme,
+  type SurfaceTheme,
+  type Theme,
+} from '../../theme/useTheme';
 import { ConnectWizard, type ConnectWizardProps } from './ConnectWizard';
 import { ServicesPanel } from './ServicesPanel';
 import { GlobalMemoryPanel } from '../memory';
@@ -18,7 +31,6 @@ const sections: Array<{ id: SettingsSection; label: string; icon: LucideIcon }> 
   { id: 'memory', label: '记忆', icon: Brain },
   { id: 'appearance', label: '外观', icon: Sun }, { id: 'privacy', label: '数据与隐私', icon: ShieldCheck },
 ];
-const themeIcons: Record<Theme, LucideIcon> = { system: Monitor, light: Sun, dark: Moon };
 
 /** Per-model readiness as Main decides it (D114), reloaded whenever the services change. */
 export function useReadiness(api: ProviderSettingsApiContract, key: unknown) {
@@ -55,7 +67,10 @@ export type SettingsPageProps = {
   api: ProviderSettingsApiContract;
   memory?: MemoryApiContract;
   providers: readonly ProviderSummary[]; providerLoadState: 'loading' | 'ready' | 'error'; onProvidersChanged: () => void;
-  theme: Theme; setTheme: (theme: Theme) => void; section: SettingsSection; onSection: (section: SettingsSection) => void;
+  theme: Theme; setTheme: (theme: Theme) => void;
+  accent?: AccentTheme; setAccent?: (accent: AccentTheme) => void;
+  surface?: SurfaceTheme; setSurface?: (surface: SurfaceTheme) => void;
+  section: SettingsSection; onSection: (section: SettingsSection) => void;
   onConnected?: ConnectWizardProps['onConnected']; onStart?: ConnectWizardProps['onStart'];
   /** D167: the 常用阵容 is edited here; without it the section says so. */
   rooms?: RoomManagementApiContract;
@@ -64,10 +79,50 @@ export type SettingsPageProps = {
   onNotifyOnCompleteChange?: (value: boolean) => void;
 };
 
+function ModePreviewThumb({ mode }: { mode: Theme }) {
+  const renderPane = (variant: 'light' | 'dark') => (
+    <span className={cx('mode-thumb-pane', `is-${variant}`)}>
+      <span className="mode-thumb-side">
+        <span className="mode-thumb-dots">
+          <i className="is-red" /><i className="is-amber" /><i className="is-green" />
+        </span>
+        <span className="mode-thumb-bar" />
+        <span className="mode-thumb-bar is-short" />
+      </span>
+      <span className="mode-thumb-island">
+        <span className="mode-thumb-line is-head" />
+        <span className="mode-thumb-line" />
+        <span className="mode-thumb-pill" />
+      </span>
+    </span>
+  );
+  return (
+    <span className={cx('mode-thumb', `is-${mode}`)} aria-hidden="true">
+      {mode === 'system' ? (
+        <span className="mode-thumb-split">
+          <span className="mode-thumb-half is-left">{renderPane('light')}</span>
+          <span className="mode-thumb-half is-right">{renderPane('dark')}</span>
+        </span>
+      ) : renderPane(mode)}
+    </span>
+  );
+}
+
 /** 设置: a sub-navigation (horizontal tabs when narrow) and one section at a time. */
-export function SettingsPage({ api, memory, providers, providerLoadState, onProvidersChanged, theme, setTheme, section, onSection, onConnected, onStart, rooms, notifyOnComplete, onNotifyOnCompleteChange }: SettingsPageProps) {
+export function SettingsPage({
+  api, memory, providers, providerLoadState, onProvidersChanged,
+  theme, setTheme, accent, setAccent, surface, setSurface,
+  section, onSection, onConnected, onStart, rooms, notifyOnComplete, onNotifyOnCompleteChange,
+}: SettingsPageProps) {
   const [wizard, setWizard] = useState<{ rekey?: ProviderConfiguration }>();
   const [localNotify, setLocalNotify] = useState<boolean>(() => readNotifyOnComplete());
+  const [fallbackAccent, setFallbackAccent] = useAccentTheme();
+  const [fallbackSurface, setFallbackSurface] = useSurfaceTheme();
+  const activeAccent = accent ?? fallbackAccent;
+  const onAccentChange = setAccent ?? setFallbackAccent;
+  const activeSurface = surface ?? fallbackSurface;
+  const onSurfaceChange = setSurface ?? setFallbackSurface;
+  const surfaceGroupId = useId();
   const notifyEnabled = notifyOnComplete ?? localNotify;
   const handleNotifyChange = (next: boolean) => {
     setLocalNotify(next);
@@ -78,6 +133,14 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
   const changed = () => { onProvidersChanged(); void readiness.reload(); };
   // Opening 设置 reads the services afresh, so a change made elsewhere (another window, a restart) is never stale here.
   useEffect(() => { onProvidersChanged(); }, []);
+
+  const isCustomized = theme !== DEFAULT_THEME || activeAccent !== DEFAULT_ACCENT || activeSurface !== DEFAULT_SURFACE;
+  const resetAppearance = () => {
+    setTheme(DEFAULT_THEME);
+    onAccentChange(DEFAULT_ACCENT);
+    onSurfaceChange(DEFAULT_SURFACE);
+  };
+
   return <div className="settings-shell">
     <LayoutGroup id="settings-nav">
       <nav className="settings-nav" aria-label="设置分类"><h1>设置</h1>
@@ -95,25 +158,158 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
       {section === 'lineup' && <LineupPanel rooms={rooms} providers={providers} readiness={readiness.rows} onOpenServices={() => onSection('services')}
         onRefreshModels={api.refreshModels ? async providerId => { await api.refreshModels!({ providerId, force: true }); changed(); } : undefined} />}
       {section === 'memory' && (memory ? <GlobalMemoryPanel api={memory} /> : <p role="alert" className="field-error">记忆服务暂时不可用。</p>)}
-      {section === 'appearance' && <>
-        <div className="page-head"><div className="grow"><h1>外观</h1></div></div>
-        <div className="choice-grid theme-choices" role="group" aria-label="外观">{(['system', 'light', 'dark'] as Theme[]).map(value => {
-          const Icon = themeIcons[value];
-          return <Choice key={value} selected={theme === value} onSelect={() => setTheme(value)} title={themeLabels[value]} icon={<Icon aria-hidden size={18} />} />;
-        })}</div>
-        <section className="section notify-section" aria-label="桌面提醒">
-          <h2>桌面提醒</h2>
-          <div className="card">
-            <div className="card-row">
-              <span className="grow">
-                <b>后台讨论完成时通知</b>
-                <small>应用窗口不在前台时，本轮讨论完成后发送一条系统通知，点击可切回窗口。</small>
-              </span>
-              <Switch label="后台讨论完成时通知" checked={notifyEnabled} onChange={handleNotifyChange} />
+      {section === 'appearance' && (
+        <div className="appearance-stack">
+          <div className="page-head appearance-head">
+            <div className="grow">
+              <h1>外观</h1>
+              <p>自定义 AI 圆桌的明暗模式、强调色与界面底色，即时生效并保存于本机。</p>
             </div>
+            {isCustomized && (
+              <Button size="sm" variant="quiet" icon={RotateCcw} onClick={resetAppearance}>恢复默认</Button>
+            )}
           </div>
-        </section>
-      </>}
+
+          <section className="appearance-group" aria-label="模式设置">
+            <h2 className="appearance-label">模式</h2>
+            <LayoutGroup id="appearance-mode">
+              <div className="choice-grid theme-choices" role="group" aria-label="外观">
+                {(['light', 'dark', 'system'] as Theme[]).map(value => {
+                  const selected = theme === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      className={cx('choice', 'appearance-mode-card', selected && 'is-selected')}
+                      aria-pressed={selected}
+                      onClick={() => setTheme(value)}
+                    >
+                      {selected && (isJsdomEnv ? (
+                        <span className="appearance-mode-ring" aria-hidden />
+                      ) : (
+                        <motion.span
+                          layoutId="appearance-mode-ring"
+                          className="appearance-mode-ring"
+                          transition={SPRING_SNAPPY}
+                          aria-hidden
+                        />
+                      ))}
+                      {selected && (
+                        <span className="appearance-mode-check" aria-hidden>
+                          <Check size={11} strokeWidth={2.6} />
+                        </span>
+                      )}
+                      <ModePreviewThumb mode={value} />
+                      <span className="appearance-mode-name">{themeLabels[value]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+          </section>
+
+          <section className="appearance-group" aria-label="强调色设置">
+            <h2 className="appearance-label">强调色</h2>
+            <LayoutGroup id="appearance-accent">
+              <div className="appearance-accents" role="group" aria-label="强调色">
+                {accentPresets.map(preset => {
+                  const selected = activeAccent === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={cx('appearance-swatch-btn', selected && 'is-selected')}
+                      aria-label={preset.label}
+                      aria-pressed={selected}
+                      onClick={() => onAccentChange(preset.id)}
+                    >
+                      <span className="appearance-swatch-wrap" aria-hidden>
+                        {selected && (isJsdomEnv ? (
+                          <span className="appearance-swatch-ring" />
+                        ) : (
+                          <motion.span
+                            layoutId="appearance-accent-ring"
+                            className="appearance-swatch-ring"
+                            transition={SPRING_SNAPPY}
+                          />
+                        ))}
+                        <span
+                          className="appearance-swatch-dot"
+                          style={{
+                            '--swatch-light': preset.swatchLight,
+                            '--swatch-dark': preset.swatchDark,
+                          } as React.CSSProperties}
+                        />
+                      </span>
+                      <span className="appearance-swatch-label">{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+          </section>
+
+          <section className="appearance-group" aria-label="界面底色设置">
+            <h2 className="appearance-label" id={surfaceGroupId}>界面底色</h2>
+            <LayoutGroup id="appearance-surface">
+              <div className="seg has-sliding appearance-surface-seg" role="group" aria-labelledby={surfaceGroupId}>
+                {surfacePresets.map(preset => {
+                  const selected = activeSurface === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => onSurfaceChange(preset.id)}
+                    >
+                      {selected && <SlidingPill layoutId="appearance-surface-pill" className="seg-pill" />}
+                      <span className="seg-inner">{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+          </section>
+
+          <section className="appearance-group" aria-label="实时预览">
+            <div className="appearance-preview-head">
+              <h2 className="appearance-label">实时预览</h2>
+              {!isCustomized && <span className="appearance-default-hint">当前为默认纯白配色</span>}
+            </div>
+            <div className="appearance-preview-frame">
+              <div className="appearance-preview-island">
+                <div className="appearance-preview-orbs">
+                  {['林舟', '阿哲', '小雨'].map((name, index) => (
+                    <span key={name} className="appearance-preview-member">
+                      <MemberOrb name={name} size="md" index={index} />
+                      <span>{name}</span>
+                    </span>
+                  ))}
+                </div>
+                <div className="appearance-preview-composer">
+                  <span className="appearance-preview-placeholder">向圆桌提问…</span>
+                  <span className="appearance-preview-send" aria-hidden>
+                    <ArrowUp size={14} strokeWidth={2.3} />
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="section notify-section" aria-label="桌面提醒">
+            <h2>桌面提醒</h2>
+            <div className="card">
+              <div className="card-row">
+                <span className="grow">
+                  <b>后台讨论完成时通知</b>
+                  <small>应用窗口不在前台时，本轮讨论完成后发送一条系统通知，点击可切回窗口。</small>
+                </span>
+                <Switch label="后台讨论完成时通知" checked={notifyEnabled} onChange={handleNotifyChange} />
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
       {section === 'privacy' && <>
         <div className="page-head"><div className="grow"><h1>数据与隐私</h1><p>本地优先，不收集使用数据。</p></div></div>
         <section className="card"><div className="card-row"><span className="grow"><b>讨论记录</b><small>项目、成员、讨论与用量仅保存在本机数据库，不会上传。</small></span></div>

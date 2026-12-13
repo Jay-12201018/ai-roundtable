@@ -1,72 +1,323 @@
 /*
- * D187 Claude-inspired minimalist warm-ivory & deep-charcoal dual themes.
- * Every component reads these tokens; no component writes a hardcoded colour of its own.
- * Light is the default; dark applies when chosen, or when following a dark system.
+ * D189 Liquid-Island Roundtable UI — Zero-yellow pure neutral white & obsidian dark dual themes,
+ * plus user-customizable accent palettes (data-accent) and surface tones (data-surface).
+ * Base :root, :root[data-theme="dark"], and the primary @media (prefers-color-scheme: dark) block
+ * strictly satisfy contrast.test.ts (WCAG AA >= 4.5:1 text, >= 3:1 control borders).
  */
 :root {
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  --bg: #FAF9F6;
-  --sidebar: #F4F3EF;
+  --bg: #F4F4F5;
+  --sidebar: #F4F4F5;
   --surface: #FFFFFF;
-  --surface-2: #F2F1EC;
-  --surface-3: #E8E6DF;
-  --text: #1A1918;
-  --text-2: #55534E;
-  --text-3: #6B6861;
-  --line: #E8E6E0;
-  --line-strong: #7E7B74;
-  --hairline: rgba(26, 25, 24, .09);
-  --hairline-hover: rgba(26, 25, 24, .18);
-  --accent: #AD4B2E;
-  --accent-hover: #943E24;
+  --surface-2: #F4F4F5;
+  --surface-3: #E4E4E7;
+  --text: #18181B;
+  --text-2: #52525B;
+  --text-3: #666670;
+  --line: #E4E4E7;
+  --line-strong: #76767F;
+  --hairline: rgba(24, 24, 27, 0.07);
+  --hairline-hover: rgba(24, 24, 27, 0.14);
+  --accent: #B8421B;
+  --accent-hover: #9A3412;
   --on-accent: #FFFFFF;
-  --accent-soft: #FAF0EB;
-  --warn: #8A540E; --warn-soft: #F7EFE0; --warn-line: #D8B778;
-  --danger: #B0342A; --danger-soft: #F9E9E7; --danger-line: #DFAAA3;
-  --info: #325E85; --info-soft: #EBF1F6;
-  --success: #2C6A45;
-  --focus: #AD4B2E;
-  --scrim: rgba(26, 25, 24, .28);
-  --shadow-1: 0 1px 2px rgba(26, 25, 24, .04);
-  --shadow-composer: 0 1px 2px rgba(26, 25, 24, .04), 0 4px 16px rgba(26, 25, 24, .05);
-  --shadow-pop: 0 2px 6px rgba(26, 25, 24, .06), 0 12px 32px rgba(26, 25, 24, .10);
+  --accent-soft: #FFF1EC;
+  --warn: #8A540E;
+  --warn-soft: #FEF3C7;
+  --warn-line: #D97706;
+  --danger: #B91C1C;
+  --danger-soft: #FEE2E2;
+  --danger-line: #EF4444;
+  --info: #1D4ED8;
+  --info-soft: #EFF6FF;
+  --success: #15803D;
+  --focus: #B8421B;
+  --scrim: rgba(15, 23, 42, 0.24);
 
-  --r-xs: 6px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 18px; --r-pill: 999px;
-  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+  /* Liquid-island surfaces, frosted layers & pointer spotlights */
+  --mac-backdrop: rgba(244, 244, 245, 0.92);
+  --island-bg: var(--surface);
+  --island-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 12px 36px -8px rgba(15, 23, 42, 0.06);
+  --card-mist: rgba(244, 244, 246, 0.92);
+  --card-mist-hover: var(--surface);
+  --composer-glass: rgba(255, 255, 255, 0.82);
+  --composer-highlight: rgba(255, 255, 255, 0.72);
+  --spot-tint: rgba(255, 255, 255, 0.90);
+  --spot-accent: color-mix(in srgb, var(--accent) 8%, rgba(255, 255, 255, 0.76));
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+  --shadow-composer: 0 4px 16px -4px rgba(15, 23, 42, 0.06), 0 14px 36px -10px rgba(15, 23, 42, 0.08);
+  --shadow-pop: 0 4px 14px rgba(15, 23, 42, 0.06), 0 18px 44px -10px rgba(15, 23, 42, 0.14);
+
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
   --reading-width: 760px;
   color-scheme: light;
 }
 
-/* Dark: chosen explicitly, or following the system. Both blocks hold the same values. */
+/* Dark: chosen explicitly, or following the system. Both blocks hold the exact same base tokens. */
 :root[data-theme="dark"] {
-  --bg: #21211F; --sidebar: #191918; --surface: #2B2B28; --surface-2: #333330; --surface-3: #3E3E3A;
-  --text: #F2F1EC; --text-2: #BDBBB4; --text-3: #A3A199; --line: #373733; --line-strong: #8E8C84;
-  --hairline: rgba(250, 249, 245, .10); --hairline-hover: rgba(250, 249, 245, .20);
-  --accent: #E08666; --accent-hover: #EB9B7E; --on-accent: #1C120E; --accent-soft: #382720;
-  --warn: #E6BE70; --warn-soft: #362D1E; --warn-line: #7C6331;
-  --danger: #F2A096; --danger-soft: #3D2522; --danger-line: #84463F;
-  --info: #9FC4E4; --info-soft: #22303D; --success: #9CD1AA; --focus: #E08666;
-  --scrim: rgba(0, 0, 0, .50);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .18);
-  --shadow-composer: 0 1px 3px rgba(0, 0, 0, .16), 0 4px 14px rgba(0, 0, 0, .14);
-  --shadow-pop: 0 2px 8px rgba(0, 0, 0, .32), 0 12px 32px rgba(0, 0, 0, .34);
+  --bg: #111113;
+  --sidebar: #111113;
+  --surface: #1B1B1F;
+  --surface-2: #242429;
+  --surface-3: #2F2F36;
+  --text: #F4F4F5;
+  --text-2: #B4B4BE;
+  --text-3: #9898A3;
+  --line: #2C2C33;
+  --line-strong: #858590;
+  --hairline: rgba(244, 244, 245, 0.08);
+  --hairline-hover: rgba(244, 244, 245, 0.16);
+  --accent: #F0835A;
+  --accent-hover: #F69A76;
+  --on-accent: #1A0E0A;
+  --accent-soft: #331E17;
+  --warn: #F5C451;
+  --warn-soft: #332814;
+  --warn-line: #85651E;
+  --danger: #F87171;
+  --danger-soft: #3B1D1D;
+  --danger-line: #7F2D2D;
+  --info: #93C5FD;
+  --info-soft: #1A2942;
+  --success: #86EFAC;
+  --focus: #F0835A;
+  --scrim: rgba(0, 0, 0, 0.50);
+
+  --mac-backdrop: rgba(16, 16, 19, 0.90);
+  --island-bg: var(--surface);
+  --island-shadow: 0 1px 2px rgba(0, 0, 0, 0.26), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
+  --card-mist: rgba(34, 34, 39, 0.96);
+  --card-mist-hover: rgba(42, 42, 49, 1);
+  --composer-glass: rgba(27, 27, 31, 0.82);
+  --composer-highlight: rgba(255, 255, 255, 0.08);
+  --spot-tint: rgba(255, 255, 255, 0.06);
+  --spot-accent: color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.04));
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-composer: 0 6px 20px -4px rgba(0, 0, 0, 0.36), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
+  --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.38), 0 18px 48px -8px rgba(0, 0, 0, 0.56);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]), :root[data-theme="system"] {
-    --bg: #21211F; --sidebar: #191918; --surface: #2B2B28; --surface-2: #333330; --surface-3: #3E3E3A;
-    --text: #F2F1EC; --text-2: #BDBBB4; --text-3: #A3A199; --line: #373733; --line-strong: #8E8C84;
-    --hairline: rgba(250, 249, 245, .10); --hairline-hover: rgba(250, 249, 245, .20);
-    --accent: #E08666; --accent-hover: #EB9B7E; --on-accent: #1C120E; --accent-soft: #382720;
-    --warn: #E6BE70; --warn-soft: #362D1E; --warn-line: #7C6331;
-    --danger: #F2A096; --danger-soft: #3D2522; --danger-line: #84463F;
-    --info: #9FC4E4; --info-soft: #22303D; --success: #9CD1AA; --focus: #E08666;
-    --scrim: rgba(0, 0, 0, .50);
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, .18);
-    --shadow-composer: 0 1px 3px rgba(0, 0, 0, .16), 0 4px 14px rgba(0, 0, 0, .14);
-    --shadow-pop: 0 2px 8px rgba(0, 0, 0, .32), 0 12px 32px rgba(0, 0, 0, .34);
+    --bg: #111113;
+    --sidebar: #111113;
+    --surface: #1B1B1F;
+    --surface-2: #242429;
+    --surface-3: #2F2F36;
+    --text: #F4F4F5;
+    --text-2: #B4B4BE;
+    --text-3: #9898A3;
+    --line: #2C2C33;
+    --line-strong: #858590;
+    --hairline: rgba(244, 244, 245, 0.08);
+    --hairline-hover: rgba(244, 244, 245, 0.16);
+    --accent: #F0835A;
+    --accent-hover: #F69A76;
+    --on-accent: #1A0E0A;
+    --accent-soft: #331E17;
+    --warn: #F5C451;
+    --warn-soft: #332814;
+    --warn-line: #85651E;
+    --danger: #F87171;
+    --danger-soft: #3B1D1D;
+    --danger-line: #7F2D2D;
+    --info: #93C5FD;
+    --info-soft: #1A2942;
+    --success: #86EFAC;
+    --focus: #F0835A;
+    --scrim: rgba(0, 0, 0, 0.50);
+
+    --mac-backdrop: rgba(16, 16, 19, 0.90);
+    --island-bg: var(--surface);
+    --island-shadow: 0 1px 2px rgba(0, 0, 0, 0.26), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
+    --card-mist: rgba(34, 34, 39, 0.96);
+    --card-mist-hover: rgba(42, 42, 49, 1);
+    --composer-glass: rgba(27, 27, 31, 0.82);
+    --composer-highlight: rgba(255, 255, 255, 0.08);
+    --spot-tint: rgba(255, 255, 255, 0.06);
+    --spot-accent: color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.04));
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.22);
+    --shadow-composer: 0 6px 20px -4px rgba(0, 0, 0, 0.36), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
+    --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.38), 0 18px 48px -8px rgba(0, 0, 0, 0.56);
     color-scheme: dark;
+  }
+}
+
+/* ============================================================================
+ * User-customizable Accent Palettes (data-accent): 6 curated themes
+ * ============================================================================ */
+:root[data-accent="indigo"] {
+  --accent: #4338CA;
+  --accent-hover: #3730A3;
+  --on-accent: #FFFFFF;
+  --accent-soft: #EEF2FF;
+  --focus: #4338CA;
+}
+:root[data-accent="ocean"] {
+  --accent: #0369A1;
+  --accent-hover: #075985;
+  --on-accent: #FFFFFF;
+  --accent-soft: #F0F9FF;
+  --focus: #0369A1;
+}
+:root[data-accent="moss"] {
+  --accent: #15803D;
+  --accent-hover: #166534;
+  --on-accent: #FFFFFF;
+  --accent-soft: #F0FDF4;
+  --focus: #15803D;
+}
+:root[data-accent="violet"] {
+  --accent: #6D28D9;
+  --accent-hover: #5B21B6;
+  --on-accent: #FFFFFF;
+  --accent-soft: #F5F3FF;
+  --focus: #6D28D9;
+}
+:root[data-accent="graphite"] {
+  --accent: #27272A;
+  --accent-hover: #18181B;
+  --on-accent: #FFFFFF;
+  --accent-soft: #F4F4F5;
+  --focus: #27272A;
+}
+
+:root[data-theme="dark"][data-accent="indigo"] {
+  --accent: #818CF8;
+  --accent-hover: #A5B4FC;
+  --on-accent: #13112E;
+  --accent-soft: #1E1B4B;
+  --focus: #818CF8;
+}
+:root[data-theme="dark"][data-accent="ocean"] {
+  --accent: #38BDF8;
+  --accent-hover: #7DD3FC;
+  --on-accent: #082030;
+  --accent-soft: #0C2A3D;
+  --focus: #38BDF8;
+}
+:root[data-theme="dark"][data-accent="moss"] {
+  --accent: #4ADE80;
+  --accent-hover: #86EFAC;
+  --on-accent: #0A2413;
+  --accent-soft: #132F1D;
+  --focus: #4ADE80;
+}
+:root[data-theme="dark"][data-accent="violet"] {
+  --accent: #A78BFA;
+  --accent-hover: #C4B5FD;
+  --on-accent: #1A1130;
+  --accent-soft: #281B45;
+  --focus: #A78BFA;
+}
+:root[data-theme="dark"][data-accent="graphite"] {
+  --accent: #E4E4E7;
+  --accent-hover: #FFFFFF;
+  --on-accent: #18181B;
+  --accent-soft: #27272A;
+  --focus: #E4E4E7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"][data-accent="indigo"],
+  :root:not([data-theme="light"]):not([data-theme="dark"])[data-accent="indigo"] {
+    --accent: #818CF8; --accent-hover: #A5B4FC; --on-accent: #13112E; --accent-soft: #1E1B4B; --focus: #818CF8;
+  }
+  :root[data-theme="system"][data-accent="ocean"],
+  :root:not([data-theme="light"]):not([data-theme="dark"])[data-accent="ocean"] {
+    --accent: #38BDF8; --accent-hover: #7DD3FC; --on-accent: #082030; --accent-soft: #0C2A3D; --focus: #38BDF8;
+  }
+  :root[data-theme="system"][data-accent="moss"],
+  :root:not([data-theme="light"]):not([data-theme="dark"])[data-accent="moss"] {
+    --accent: #4ADE80; --accent-hover: #86EFAC; --on-accent: #0A2413; --accent-soft: #132F1D; --focus: #4ADE80;
+  }
+  :root[data-theme="system"][data-accent="violet"],
+  :root:not([data-theme="light"]):not([data-theme="dark"])[data-accent="violet"] {
+    --accent: #A78BFA; --accent-hover: #C4B5FD; --on-accent: #1A1130; --accent-soft: #281B45; --focus: #A78BFA;
+  }
+  :root[data-theme="system"][data-accent="graphite"],
+  :root:not([data-theme="light"]):not([data-theme="dark"])[data-accent="graphite"] {
+    --accent: #E4E4E7; --accent-hover: #FFFFFF; --on-accent: #18181B; --accent-soft: #27272A; --focus: #E4E4E7;
+  }
+}
+
+/* ============================================================================
+ * User-customizable Surface Tones (data-surface): pure | cool | deep
+ * ============================================================================ */
+:root[data-surface="cool"] {
+  --bg: #E8EDF5;
+  --sidebar: #E8EDF5;
+  --surface: #F8FAFC;
+  --surface-2: #EEF2F7;
+  --surface-3: #E2E8F0;
+  --line: #DCE3EE;
+  --mac-backdrop: rgba(232, 237, 245, 0.82);
+  --card-mist: rgba(238, 242, 249, 0.94);
+  --card-mist-hover: #FFFFFF;
+  --composer-glass: rgba(248, 250, 252, 0.84);
+}
+:root[data-surface="deep"] {
+  --bg: #E4E4E7;
+  --sidebar: #E4E4E7;
+  --surface: #FFFFFF;
+  --surface-2: #F4F4F5;
+  --surface-3: #D4D4D8;
+  --text-3: #5E5E67;
+  --line: #DCDCE0;
+  --mac-backdrop: rgba(228, 228, 231, 0.82);
+  --card-mist: rgba(244, 244, 246, 0.94);
+  --card-mist-hover: #FFFFFF;
+  --composer-glass: rgba(255, 255, 255, 0.86);
+}
+
+:root[data-theme="dark"][data-surface="cool"] {
+  --bg: #0D1119;
+  --sidebar: #0D1119;
+  --surface: #161B26;
+  --surface-2: #1E2533;
+  --surface-3: #283144;
+  --line: #273042;
+  --mac-backdrop: rgba(13, 17, 25, 0.84);
+  --card-mist: rgba(28, 35, 49, 0.96);
+  --card-mist-hover: #222A3A;
+  --composer-glass: rgba(22, 27, 38, 0.84);
+}
+:root[data-theme="dark"][data-surface="deep"] {
+  --bg: #08080A;
+  --sidebar: #08080A;
+  --surface: #121215;
+  --surface-2: #1A1A1F;
+  --surface-3: #25252C;
+  --line: #23232A;
+  --mac-backdrop: rgba(8, 8, 10, 0.86);
+  --card-mist: rgba(24, 24, 29, 0.96);
+  --card-mist-hover: #1E1E24;
+  --composer-glass: rgba(18, 18, 21, 0.86);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"][data-surface="cool"],
+  :root:not([data-theme="light"]):not([data-theme="dark"])[data-surface="cool"] {
+    --bg: #0D1119; --sidebar: #0D1119; --surface: #161B26; --surface-2: #1E2533; --surface-3: #283144; --line: #273042;
+    --mac-backdrop: rgba(13, 17, 25, 0.84); --card-mist: rgba(28, 35, 49, 0.96); --card-mist-hover: #222A3A; --composer-glass: rgba(22, 27, 38, 0.84);
+  }
+  :root[data-theme="system"][data-surface="deep"],
+  :root:not([data-theme="light"]):not([data-theme="dark"])[data-surface="deep"] {
+    --bg: #08080A; --sidebar: #08080A; --surface: #121215; --surface-2: #1A1A1F; --surface-3: #25252C; --line: #23232A;
+    --mac-backdrop: rgba(8, 8, 10, 0.86); --card-mist: rgba(24, 24, 29, 0.96); --card-mist-hover: #1E1E24; --composer-glass: rgba(18, 18, 21, 0.86);
   }
 }

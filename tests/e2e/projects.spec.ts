@@ -86,7 +86,14 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
   // Listed at once under 最近讨论, with the three who took part.
   await expect(recent(page)).toHaveCount(1);
   await expect(recent(page).first().locator('.t')).toHaveText('大家觉得周末团建去哪里好');
-  await expect(recent(page).first().locator('.sb-faces .avatar')).toHaveText(['林', '阿', '小']);
+  await expect
+    .poll(() =>
+      recent(page)
+        .first()
+        .locator('.sb-faces .member-orb')
+        .evaluateAll(els => els.map(el => (el.getAttribute('data-member-name') ?? '').slice(0, 1))),
+    )
+    .toEqual(['林', '阿', '小']);
   await capture(running, 'standalone-chat', '第一条消息发出后，三位成员回应；这场讨论出现在“最近讨论”，前面是三位成员的小头像。');
 
   // Continuing is the same discussion.
@@ -110,7 +117,14 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
   await expect(replies(page)).toHaveCount(2);
   expect((await replies(page).locator('.msg-name').allTextContents()).sort(), 'Only the two who were left in').toEqual(['林舟', '阿哲'].sort());
   await expect(recent(page).locator('.t')).toHaveText(['两位说说第一步做什么', '大家觉得周末团建去哪里好']);
-  await expect(recent(page).first().locator('.sb-faces .avatar')).toHaveText(['林', '阿']);
+  await expect
+    .poll(() =>
+      recent(page)
+        .first()
+        .locator('.sb-faces .member-orb')
+        .evaluateAll(els => els.map(el => (el.getAttribute('data-member-name') ?? '').slice(0, 1))),
+    )
+    .toEqual(['林', '阿']);
   // The lineup is as it was: three members, all taking part.
   expect(harness.sql("SELECT display_name, enabled FROM agents WHERE room_id='roundtable-lineup' ORDER BY display_order")[0]).toEqual([{ display_name: '林舟', enabled: 1 }, { display_name: '阿哲', enabled: 1 }, { display_name: '小雨', enabled: 1 }]);
 
@@ -187,7 +201,14 @@ test('常用阵容 is changed in 设置; new discussions get it and earlier ones
   await capture(running, 'new-discussion-new-lineup', '再点“新讨论”：成员就是刚改过的常用阵容。');
   // The discussion from before the change keeps the members it had, in its own record and in the sidebar.
   await expect(recent(page)).toHaveCount(1);
-  await expect(recent(page).first().locator('.sb-faces .avatar')).toHaveText(['林', '阿', '小']);
+  await expect
+    .poll(() =>
+      recent(page)
+        .first()
+        .locator('.sb-faces .member-orb')
+        .evaluateAll(els => els.map(el => (el.getAttribute('data-member-name') ?? '').slice(0, 1))),
+    )
+    .toEqual(['林', '阿', '小']);
   await recent(page).first().getByRole('button').first().click();
   // Who answers first is the chat's own business; who took part is what was kept.
   await expect(replies(page)).toHaveCount(3);

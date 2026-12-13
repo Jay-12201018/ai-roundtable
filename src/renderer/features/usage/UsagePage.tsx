@@ -3,7 +3,7 @@ import { LayoutGroup } from 'motion/react';
 import { Download } from 'lucide-react';
 import type { RoundtableApiContract } from '../../../shared/contracts/app';
 import type { UsageBucket, UsageRange, UsageReport } from '../../../shared/schemas/usage';
-import { Avatar, Button, SlidingPill, cx } from '../../components/ui';
+import { Button, MemberOrb, SlidingPill, cx } from '../../components/ui';
 import './usage.css';
 
 type View = 'run' | 'model' | 'date' | 'kind';
@@ -107,7 +107,7 @@ export function UsagePage({ api, onOpenRun }: { api: Pick<RoundtableApiContract,
         <h2>没拿到用量的请求</h2>
         <p className="lead">这些请求已经发出，但没收到服务商的完整用量（例如中途停止、断网，或这个服务不返回用量）。服务商可能已经计入，请到控制台查看。</p>
         <ul className="card">{current.unknownRequests.map(row => <li key={row.requestId} className="card-row usage-unknown-row">
-          <Avatar name={row.speaker} />
+          <MemberOrb name={row.speaker} size="md" />
           <div className="grow"><b>{row.speaker}{row.kind === 'summary' ? '（讨论摘要）' : row.kind === 'artifact' ? '（产物）' : ''} · {row.task || row.roomName}</b>
             <small>{row.providerName} {row.modelId} · {when(row.createdAt)}{row.observedInputTokens !== null || row.observedOutputTokens !== null ? ` · 已观察输入 ${count(row.observedInputTokens ?? 0)} / 输出 ${count(row.observedOutputTokens ?? 0)}` : ''}</small></div>
         </li>)}</ul>

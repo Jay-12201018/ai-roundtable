@@ -5,8 +5,8 @@ import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { BlindBatch } from '../../../shared/schemas/groupChat';
 import type { ContextSummary } from '../../../shared/schemas/summary';
 import type { RunSnapshot } from '../../../shared/types/run';
-import { EASE_EMIL, SPRING_SNAPPY } from '../../components/ui/Motion';
-import { Avatar, Button, ShimmerText, SlidingPill, SpringPresence, Tooltip, cx } from '../../components/ui';
+import { EASE_EMIL, SPRING_GENTLE, SPRING_SNAPPY, isJsdomEnv } from '../../components/ui/Motion';
+import { Button, MemberOrb, ShimmerText, SlidingPill, SpringPresence, Tooltip, cx } from '../../components/ui';
 import type { TimelineSlot } from '../host/model';
 import type { HostCommands } from '../host/useHostCommands';
 import { SlotItem } from './MessageItem';
@@ -133,12 +133,9 @@ export function BlindBatchGroup({
         className={cx('blind-cards', view === 'compare' ? 'blind-grid' : 'blind-timeline')}
         data-cols={cols}
       >
-        {slots.map(slot => (
-          <div
-            key={slot.slotId}
-            className={cx('thread-item', 'blind-item', revealedKey === slot.slotId && 'is-revealed')}
-            data-key={slot.slotId}
-          >
+        {slots.map((slot, index) => {
+          const itemClass = cx('thread-item', 'blind-item', revealedKey === slot.slotId && 'is-revealed');
+          const content = (
             <SlotItem
               slot={slot}
               snapshot={snapshot}
@@ -151,8 +148,27 @@ export function BlindBatchGroup({
               coveredBy={usedSummary?.coveredSlotIds.includes(slot.slotId) ? usedSummary : undefined}
               revisedAfterSummary={usedSummary?.revisedSlotIds?.includes(slot.slotId) ?? false}
             />
-          </div>
-        ))}
+          );
+          if (isJsdomEnv) {
+            return (
+              <div key={slot.slotId} className={itemClass} data-key={slot.slotId}>
+                {content}
+              </div>
+            );
+          }
+          return (
+            <motion.div
+              key={slot.slotId}
+              className={itemClass}
+              data-key={slot.slotId}
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ ...SPRING_GENTLE, delay: Math.min(index * 0.045, 0.27) }}
+            >
+              {content}
+            </motion.div>
+          );
+        })}
       </div>
 
       {canSynthesize && (
@@ -230,7 +246,7 @@ export function BlindBatchGroup({
                                   transition={{ duration: 0.2, delay: Math.min(posIdx * 0.025, 0.15), ease: EASE_EMIL }}
                                 >
                                   <div className="blind-div-who">
-                                    <Avatar name={pos.speaker} size="sm" />
+                                    <MemberOrb name={pos.speaker} size="sm" index={posIdx} />
                                     <span className="blind-div-speaker">{pos.speaker}</span>
                                   </div>
                                   <p className="blind-div-stance">{pos.stance}</p>

@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowUp, AtSign, Check, ChevronDown, Clock, EyeOff, ListOrdered, Paperclip, Pause, Pin, Play, Plus, Square, StepForward, Workflow } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
 import type { ReasoningEffort } from '../../../shared/schemas/provider';
-import { Avatar, Button, IconButton, PopoverMotion, SPRING_POP, SpringPresence, Tooltip, cx, useDismiss } from '../../components/ui';
+import { Button, IconButton, MemberOrb, PopoverMotion, SPRING_POP, SpringPresence, Tooltip, cx, useDismiss } from '../../components/ui';
 import type { RunApiContract } from '../../../shared/contracts/run';
 import type { ContinueDiscussionInput } from '../../../shared/schemas/continuation';
 import { canContinueRun, canDirectRun, nextSpeaker, nextSpeakerText, scheduledNext } from '../host/model';
@@ -138,6 +138,16 @@ function CircularActionButton({
       </motion.button>
     </Tooltip>
   );
+}
+
+/** Appends @MemberName safely to existing composer text without duplicating trailing mentions or spaces. */
+function appendSeatMention(current: string, name: string): string {
+  const token = `@${name} `;
+  if (!current.trim()) return token;
+  if (current.endsWith(token)) return current;
+  if (current.endsWith(`@${name}`)) return `${current} `;
+  const needsSpace = !/\s$/u.test(current);
+  return `${current}${needsSpace ? ' ' : ''}${token}`;
 }
 
 export type TaskSettings = {
@@ -380,7 +390,7 @@ function MentionMenu({ id, options, query, active, onPick, onHover, continuing, 
     {options.map((option, index) => <button key={option.agentId} id={`${id}-${index}`} type="button" role="option" aria-selected={index === active} aria-disabled={!option.available}
       className={cx('mention-item', index === active && 'is-active', !option.available && 'is-off')}
       onMouseDown={event => event.preventDefault()} onMouseEnter={() => onHover(index)} onClick={() => { if (option.available) onPick(option); }}>
-      <Avatar name={option.name} size="sm" /><span className="grow">{option.name}<small>{option.reason}</small></span>{option.reason.startsWith('已点名') && <Check aria-hidden size={14} />}
+      <MemberOrb name={option.name} size="sm" /><span className="grow">{option.name}<small>{option.reason}</small></span>{option.reason.startsWith('已点名') && <Check aria-hidden size={14} />}
     </button>)}
     <p className="pop-foot">{chat ? '被 @ 的成员一定会回应，可同时点名多位。' : continuing ? '带 @ 仅该成员回应；不带 @ 则全员依次回应。'
       : '被点名成员插入一轮发言，不跳过原计划。'}</p>
@@ -530,7 +540,7 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
  * 运行中: the box is the interjection box. Enter sends, Shift+Enter adds a line, `@` names the next speaker (D4),
  * and 设为持续指令 turns the text into a standing instruction. The run controls sit at its right.
  */
-export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument, focusNonce = 0, blind, externalPrefill }: {
+export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument, focusNonce = 0, blind, externalPrefill, externalMention }: {
   snapshot: RunSnapshot; commands: HostCommands; controls?: RunControls;
   /** For a Run that is no longer live: what sits in the primary slot instead of the run controls. */
   settledSlot?: ReactNode; notices?: ReactNode; instructionsWritable: boolean;
@@ -546,6 +556,8 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   /** D186: group-chat parallel blind-answer toggle & external challenge prefill. */
   blind?: { value: boolean; onChange: (value: boolean) => void };
   externalPrefill?: { text: string; nonce: number };
+  /** D189: clicked roundtable seat capsule inserts @Name and focuses composer. */
+  externalMention?: { name: string; nonce: number };
 }) {
   const key = snapshot.runId;
   const [rememberedImages] = useState(() => ({ initial: interjectionImages.get(key) ?? [], save: (items: readonly DraftImage[]) => { if (items.length) interjectionImages.set(key, items); else interjectionImages.delete(key); } }));
@@ -677,6 +689,14 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
     appliedPrefillNonce.current = externalPrefill.nonce;
     prefill(externalPrefill.text);
   }, [externalPrefill]);
+  const textRef = useRef(text);
+  textRef.current = text;
+  const appliedMentionNonce = useRef(0);
+  useEffect(() => {
+    if (!externalMention || externalMention.nonce === appliedMentionNonce.current) return;
+    appliedMentionNonce.current = externalMention.nonce;
+    prefill(appendSeatMention(textRef.current, externalMention.name));
+  }, [externalMention]);
   const send = async () => {
     if (!hasContent || busy || !commands.available) return;
     if (chat) {

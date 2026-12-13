@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, CircleAlert, Plus, X } from 'lucide-react';
-import { Avatar, Button, Choice, Field, IconButton, Modal, cx } from '../../components/ui';
+import { Button, Choice, Field, IconButton, MemberOrb, Modal, cx } from '../../components/ui';
 import { createWorkflowDraft, draftProblems, templates, type WorkflowDraft, type WorkflowMember, type WorkflowTemplate } from './model';
 import './workflows.css';
 
@@ -75,7 +75,7 @@ export function WorkflowDialog({ roomName, members, initial, onCheck, onSave, on
             onChange={event => phase(index, { participants: item.participants.map((value, i) => i === slot ? event.target.value : value) })}>
             {!enabled.some(member => member.id === id) && <option value={id}>{id ? `${name(id)}（不可用）` : '选择成员'}</option>}
             {enabled.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select>)
-            : <>{item.participants.filter(Boolean).map(id => <span key={id} className="member-chip"><Avatar name={name(id)} size="sm" />{name(id)}
+            : <>{item.participants.filter(Boolean).map(id => <span key={id} className="member-chip"><MemberOrb name={name(id)} size="sm" />{name(id)}
               <IconButton size="sm" icon={X} label={`从${item.title}移除 ${name(id)}`} onClick={() => toggle(index, id)} /></span>)}
               {enabled.filter(member => !item.participants.includes(member.id)).map(member => <button key={member.id} type="button" className="member-chip is-add" onClick={() => toggle(index, member.id)} aria-label={`把 ${member.name} 加入${item.title}`}><Plus aria-hidden size={13} />{member.name}</button>)}</>}
         </div>

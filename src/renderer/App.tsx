@@ -26,10 +26,10 @@ import { RunPanel, type PanelTab } from './features/runPanel/RunPanel';
 import { ArtifactReader, ArtifactsPanel, GenerateDialog, useArtifacts, useProjectArtifacts } from './features/artifacts';
 import type { ArtifactKind, ProjectArtifact } from '../shared/schemas/artifact';
 import { Sidebar, useRoomDirectory } from './features/shell/Sidebar';
-import { Topbar } from './features/shell/Topbar';
+import { Topbar, type RoundtableSeat } from './features/shell/Topbar';
 import { CommandPalette } from './features/shell/CommandPalette';
 import { ExportDiscussionMenu } from './features/shell/ExportDiscussionMenu';
-import { Avatar, Button, Drawer, Pill, copyText } from './components/ui';
+import { Button, Drawer, MemberOrb, Pill, Tooltip, copyText } from './components/ui';
 import type { SearchHit } from '../shared/schemas/search';
 
 function resolveTimelineRevealKey(
@@ -50,7 +50,7 @@ function resolveTimelineRevealKey(
   if (target.messageNumber !== undefined) return snapshot.messages[target.messageNumber - 1]?.id;
   return undefined;
 }
-import { useLayout, useTheme } from './theme/useTheme';
+import { useAccentTheme, useLayout, useSurfaceTheme, useTheme } from './theme/useTheme';
 import { statusLabels, runStatusLabel } from './locales/zhCN';
 import { DEFAULT_OUTPUT_TOKEN_LIMIT } from '../shared/schemas/run';
 import { canCommand, canRecover, initialDraft, selectTaskTitle } from './store/rendererStore';
@@ -133,6 +133,9 @@ export function App() {
   const [demo, setDemo] = useState<{ busy: boolean; error?: string }>({ busy: false });
   const layout = useLayout();
   const [theme, setTheme] = useTheme();
+  const [accent, setAccent] = useAccentTheme();
+  const [surface, setSurface] = useSurfaceTheme();
+  const [setupExpandNonce, setSetupExpandNonce] = useState(0);
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => remembered('roundtable.sidebarCollapsed', false));
@@ -179,6 +182,8 @@ export function App() {
   const [analyzingBatchId, setAnalyzingBatchId] = useState<string>();
   const [hostPrefill, setHostPrefill] = useState<{ runId: string; text: string; nonce: number }>();
   const hostPrefillNonceRef = useRef(0);
+  const [hostMention, setHostMention] = useState<{ runId: string; name: string; nonce: number }>();
+  const hostMentionNonceRef = useRef(0);
   // D147 / D184: images and documents going with the goal wait here until the discussion starts.
   const taskImages = useImageDraft(api.attachment);
   const taskDocuments = useDocumentDraft(api.attachment);
@@ -1090,6 +1095,7 @@ export function App() {
       reasoningTargets={hostReasoningTargets} readinessKnown={readinessKnown} focusNonce={hostFocusNonce}
       blind={{ value: blindMode, onChange: setBlindMode }}
       externalPrefill={hostPrefill?.runId === snapshot.runId ? { text: hostPrefill.text, nonce: hostPrefill.nonce } : undefined}
+      externalMention={hostMention?.runId === snapshot.runId ? { name: hostMention.name, nonce: hostMention.nonce } : undefined}
       settledSlot={!snapshot.groupChat ? <Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
         onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button> : undefined} />;
     return renderTaskComposer(false);
@@ -1133,7 +1139,41 @@ export function App() {
     const heroSub = roomMembers
       ? [room?.kind === 'project' ? room.name : undefined, workflowLabel, heroNames].filter(Boolean).join(' · ')
       : '正在读取成员…';
+    const heroOrbTip = (member: NonNullable<typeof roomMembers>[number]) => {
+      const model = member.builtInDemo
+        ? '内置演示'
+        : member.modelId
+          ? (providers.find(p => p.id === member.providerId)?.customModels.find(m => m.id === member.modelId)?.name ?? member.modelId)
+          : '未选模型';
+      return `${member.roleTemplateId || '成员'} · ${model}（点击查看阵容）`;
+    };
     return <div className="discussion-empty is-new"><div className="empty-room">
+      {heroSpeakers.length > 0 && (
+        <div className="hero-roundtable" aria-label="圆桌成员">
+          <div className="hero-roundtable-aura" aria-hidden="true" />
+          <div className="hero-roundtable-ring" aria-hidden="true" />
+          <div className="hero-roundtable-arc">
+            {heroSpeakers.map((member, index) => {
+              const t = heroSpeakers.length <= 1 ? 0 : (index / (heroSpeakers.length - 1)) * 2 - 1;
+              const lift = Math.round(t * t * 10 - 5);
+              return (
+                <Tooltip key={member.id} content={heroOrbTip(member)} side="top">
+                  <button
+                    type="button"
+                    className="hero-seat"
+                    style={{ '--seat-lift': `${lift}px` } as React.CSSProperties}
+                    aria-label={`${member.displayName}（${member.roleTemplateId || '成员'}，查看阵容）`}
+                    onClick={() => setSetupExpandNonce(n => n + 1)}
+                  >
+                    <MemberOrb name={member.displayName} size="lg" interactive index={index} />
+                    <span className="hero-seat-name">{member.displayName}</span>
+                  </button>
+                </Tooltip>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="empty-head">
         <h2>{chatting ? '想和大家聊点什么？' : '这场讨论要解决什么？'}</h2>
         <p className="empty-sub">
@@ -1158,6 +1198,7 @@ export function App() {
         onShown={() => refreshStaleModels(settingsApi, providers)} standalone={standalone} onOpenLineup={() => openSettings('lineup')}
         onRefreshModels={settingsApi.refreshModels ? refreshMemberModels : undefined}
         activeScenarioTitle={standalone && activeScenarioPreset ? activeScenarioPreset.title : undefined}
+        expandRequestNonce={setupExpandNonce}
         projectArtifacts={room?.kind === 'project' ? projectArtifactDirectory.artifacts : undefined} selectedArtifactVersionIds={selectedArtifactVersionIds} onArtifactSelectionChange={setSelectedArtifactVersionIds} />}
     </div></div>;
   })();
@@ -1237,6 +1278,30 @@ export function App() {
         onChoose={() => setGenerateTarget({ kind: readerArtifact.kind, artifactId: readerArtifact.artifactId })} />
     : null;
 
+  const speakingAgentIds = new Set(activeTurns.filter(turn => turn.status === 'running').map(turn => turn.agentId));
+  const discussionSeats: RoundtableSeat[] | undefined = snapshot && layout !== 'narrow'
+    ? (snapshot.execution?.membersSnapshot ?? []).map(member => ({
+      id: member.agentId,
+      name: member.displayName,
+      role: member.roleTemplateId,
+      model: member.modelId ? (providers.find(p => p.id === member.providerId)?.customModels.find(m => m.id === member.modelId)?.name ?? member.modelId) : undefined,
+      speaking: speakingAgentIds.has(member.agentId),
+    }))
+    : undefined;
+  const pickDiscussionSeat = snapshot && !room?.archivedAt
+    ? (name: string) => {
+      if (interjectionBoxFor(snapshot, runActive)) {
+        setHostMention({ runId: snapshot.runId, name, nonce: ++hostMentionNonceRef.current });
+      } else {
+        const cur = session.store.getState().draft;
+        const token = `@${name} `;
+        const next = !cur.trim() ? token : cur.endsWith(token) ? cur : cur.endsWith(`@${name}`) ? `${cur} ` : `${cur}${/\s$/u.test(cur) ? '' : ' '}${token}`;
+        session.store.getState().setDraft(next);
+        setTaskFocusNonce(v => v + 1);
+      }
+    }
+    : undefined;
+
   return <MotionConfig reducedMotion="user"><div className="app app-shell" data-layout={layout} data-sidebar={sidebarInline ? 'open' : 'collapsed'}>
     {sidebarInline && <div className="app-side" inert={anyOverlay || undefined}>{sidebar(false)}</div>}
     <main className="app-main" inert={anyOverlay || undefined}>
@@ -1256,7 +1321,8 @@ export function App() {
               externalNotice={exportNotice}
             />
           ) : undefined}
-          members={layout === 'narrow' ? undefined : runMembers}
+          seats={discussionSeats}
+          onPickSeat={pickDiscussionSeat}
           panel={panelAvailable ? { open: panelOpen, onToggle: togglePanel, controls: 'run-panel' } : undefined}
           onRename={canRenameCurrentRun ? renameCurrentRun : undefined} renameKey={snapshot?.runId}
           onMenu={sidebarAsDrawer ? () => setNavOpen(true) : undefined} onExpandSidebar={!sidebarAsDrawer && sidebarCollapsed ? () => collapseSidebar(false) : undefined} />
@@ -1284,7 +1350,8 @@ export function App() {
       </> : page === 'settings' ? <>
         {(layout === 'narrow' || sidebarCollapsed) && pageTopbar('settings')}
         <SettingsPage api={settingsApi} memory={api.memory} providers={providers} providerLoadState={providerLoadState} onProvidersChanged={() => { void reloadProviders(); void readiness.reload(); }}
-          theme={theme} setTheme={setTheme} section={settingsSection} onSection={setSettingsSection} onConnected={createFirstRoom} rooms={api.rooms}
+          theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} surface={surface} setSurface={setSurface}
+          section={settingsSection} onSection={setSettingsSection} onConnected={createFirstRoom} rooms={api.rooms}
           notifyOnComplete={notifyOnComplete} onNotifyOnCompleteChange={setNotifyOnComplete}
           onStart={made => { const target = made ?? roomId; if (target) newDiscussion(target); else goDiscussion(); }} />
       </> : page === 'rooms' ? <>

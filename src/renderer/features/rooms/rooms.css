@@ -27,23 +27,24 @@
 .mode-detail { margin: 0; }
 .setup-link-first { margin-left: 6px; }
 
-/* 新讨论 (D187): whisper-quiet borderless summary when collapsed; clean hairline card when expanded. */
+/* 新讨论 (D189): whisper-quiet borderless summary when collapsed; soft mist elevated card when expanded. */
 .discussion-empty.is-new .empty-room > .setup {
-  flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; margin-top: 16px;
+  flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; margin-top: 12px;
   width: 100%; text-align: left;
-  border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-1);
+  border: 0; border-radius: 16px; background: var(--card-mist); box-shadow: var(--shadow-1);
 }
 .discussion-empty.is-new .empty-room > .setup.is-collapsed {
-  flex: none; width: fit-content; max-width: 100%; margin: 16px auto 0;
-  border-color: transparent; border-radius: var(--r-pill); background: transparent; box-shadow: none;
+  flex: none; width: fit-content; max-width: 100%; margin: 12px auto 0;
+  border: 0; border-radius: var(--r-pill); background: transparent; box-shadow: none;
 }
 .setup > * { flex: none; }
-.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 8px 12px 8px 14px; min-height: 38px; }
-.setup:not(.is-collapsed) .setup-head { border-bottom: 1px solid var(--line); }
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 8px 12px 6px 14px; min-height: 36px; }
+.setup:not(.is-collapsed) .setup-head { border-bottom: 0; padding-bottom: 4px; }
 .setup.is-collapsed .setup-head { padding: 4px 6px 4px 8px; min-height: 32px; gap: 8px; }
 .setup-summary { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
-.discussion-empty.is-new .setup-avatars { gap: 2px; }
-.discussion-empty.is-new .setup-avatars .avatar { width: 19px; height: 19px; font-size: 10px; margin-left: 0; box-shadow: none; }
+.discussion-empty.is-new .setup-avatars { gap: 0; }
+.discussion-empty.is-new .setup-avatars .member-orb + .member-orb { margin-left: -4px; }
+.discussion-empty.is-new .setup-avatars .member-orb { box-shadow: 0 0 0 1.5px var(--island-bg); border-radius: 999px; }
 .setup-summary-text { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12.5px; line-height: 18px; color: var(--text-3); }
 .setup-summary-mode { color: var(--text-2); font-weight: 500; }
 .setup-summary-dot { color: var(--text-3); opacity: .7; }
@@ -58,7 +59,7 @@
 .setup-toggle:hover:enabled { background: var(--surface-2); color: var(--text); }
 .setup-toggle:disabled { color: var(--text-3); background: transparent; opacity: .55; cursor: default; }
 
-.setup-body { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; container-type: inline-size; padding: 12px 14px; }
+.setup-body { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; container-type: inline-size; padding: 6px 14px 12px; }
 .setup-body > * { flex: none; }
 .setup-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
 .setup-label { font-size: 12px; line-height: 16px; color: var(--text-3); font-weight: 500; }
@@ -74,30 +75,28 @@
 .setup-fixed { font-size: 12.5px; line-height: 28px; color: var(--text-2); }
 .member-count { display: flex; align-items: center; gap: 4px; height: 28px; }
 .member-count-value { min-width: 22px; text-align: center; font-size: 13.5px; font-weight: 600; }
-.setup-body > .setup-members { flex: none; display: flex; flex-direction: column; min-height: 0; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.setup-body > .setup-members { flex: none; display: flex; flex-direction: column; min-height: 0; margin-top: 8px; padding-top: 8px; border-top: 0; }
 .empty-room p.setup-empty { margin: 6px 0 0; }
-.setup-artifacts { margin: 10px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
+.setup-artifacts { margin: 8px 0 0; padding: 8px 0 0; border: 0; border-top: 0; min-width: 0; }
 .setup-artifacts legend { float: left; width: 100%; margin: 0 0 6px; padding: 0; font-size: 12px; line-height: 16px; color: var(--text-3); font-weight: 500; }
 .empty-room .setup-artifacts > p { clear: left; margin: 0 0 4px; font-size: 12.5px; line-height: 18px; }
 .setup-artifact-options { clear: left; display: grid; gap: 4px; max-height: 84px; overflow-y: auto; }
 .setup-artifact-option { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0; cursor: pointer; font-size: 13px; }
 .setup-artifact-option input { margin-top: 3px; accent-color: var(--accent); }
 .setup-artifact-option small { display: block; margin-top: 1px; color: var(--text-3); }
-.setup-list { flex: 0 1 auto; min-height: 44px; max-height: 204px; list-style: none; margin: 6px 0 0; padding: 0; overflow-y: auto; }
+.setup-list { flex: 0 1 auto; min-height: 44px; max-height: 164px; list-style: none; margin: 6px 0 0; padding: 0; overflow-y: auto; }
 .setup-row {
   display: grid; grid-template-columns: auto minmax(132px, .72fr) minmax(0, 1.65fr) auto;
-  align-items: center; gap: 2px 10px; min-height: 36px; padding: 4px 0;
-  border-bottom: 1px solid var(--line);
+  align-items: center; gap: 2px 10px; min-height: 34px; padding: 3px 0;
+  border-bottom: 0;
 }
-.setup-row:last-child { border-bottom: 0; }
-.setup-row .avatar { width: 24px; height: 24px; font-size: 11px; }
 .setup-who { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .setup-who b { font-weight: 550; }
 .setup-who .tag { min-height: 19px; padding: 0 6px; font-size: 11px; }
 .setup-model { width: 100%; min-width: 0; height: 30px; min-height: 30px; padding: 3px 8px; font-size: 13px; text-overflow: ellipsis; }
 .empty-room p.setup-note { grid-column: 2 / -1; margin: 2px 0 2px; overflow-wrap: anywhere; font-size: 12.5px; line-height: 18px; }
 .empty-room p.setup-message { margin: 6px 0 0; }
-.empty-room p.setup-foot { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 18px; color: var(--text-3); }
+.empty-room p.setup-foot { margin: 8px 0 0; padding-top: 4px; border-top: 0; font-size: 12px; line-height: 18px; color: var(--text-3); }
 @container (max-width: 520px) {
   .setup-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .setup-model { grid-column: 1 / -1; grid-row: 2; }
@@ -109,7 +108,7 @@
 .member-model-row .select { flex: 1; min-width: 0; }
 .member-refresh-btn { flex: none; }
 
-/* D185 / D187: Claude-style single-row compact scenario pills centered below the hero composer. */
+/* D185 / D189: Borderless soft-mist scenario cards with pointer-tracking spotlight glow. */
 .scenario-wrap {
   width: 100%;
   margin-top: 14px;
@@ -119,62 +118,113 @@
 }
 .scenario-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 8px;
+  width: 100%;
   max-width: 100%;
 }
 .scenario-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+  width: 100%;
 }
 .scenario-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card-mist);
+  color: var(--text-2);
+  text-align: left;
+  box-shadow: none;
+  transition: background-color .18s ease, color .16s ease, box-shadow .18s ease, transform .18s cubic-bezier(.16, 1, .3, 1);
+}
+.scenario-card-head {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 13px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 450;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 550;
+  color: var(--text);
+}
+.scenario-card-sub {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  box-shadow: var(--shadow-1);
-  transition: border-color .14s ease, background-color .14s ease, color .14s ease, transform .14s cubic-bezier(.16, 1, .3, 1);
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--text-3);
+}
+@media (max-width: 920px), (max-height: 750px) {
+  .scenario-grid { display: flex; flex-wrap: wrap; justify-content: center; width: auto; }
+  .scenario-card { flex-direction: row; align-items: center; min-height: 32px; height: 32px; padding: 0 12px; }
+  .scenario-card-sub { display: none; }
+}
+.discussion-empty.is-new:has(.setup:not(.is-collapsed)) .scenario-grid {
+  display: flex; flex-wrap: wrap; justify-content: center; width: auto;
+}
+.discussion-empty.is-new:has(.setup:not(.is-collapsed)) .scenario-card {
+  flex-direction: row; align-items: center; min-height: 32px; height: 32px; padding: 0 12px;
+}
+.discussion-empty.is-new:has(.setup:not(.is-collapsed)) .scenario-card-sub {
+  display: none;
+}
+.scenario-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(110px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--spot-accent), transparent 72%);
+  transition: opacity .22s ease;
+}
+.scenario-card > * {
+  position: relative;
+  z-index: 1;
 }
 .scenario-card svg {
   flex: none;
   color: var(--text-3);
-  transition: color .14s ease;
+  transition: color .16s ease;
 }
 .scenario-card:hover:enabled {
-  border-color: var(--hairline-hover);
-  background: var(--surface-2);
+  background: var(--card-mist-hover);
   color: var(--text);
-  transform: translateY(-1px);
+  box-shadow: var(--shadow-1);
+  transform: translateY(-1.5px);
+}
+.scenario-card:hover:enabled::before {
+  opacity: 1;
 }
 .scenario-card:active:enabled {
   transform: scale(.97);
 }
 .scenario-card:hover:enabled svg {
-  color: var(--text-2);
+  color: var(--accent);
 }
 .scenario-card.is-selected {
-  border-color: var(--hairline-hover);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--text);
   font-weight: 550;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .scenario-card.is-selected svg {
-  color: var(--text);
+  color: var(--accent);
 }
 .scenario-card:disabled {
   opacity: .6;

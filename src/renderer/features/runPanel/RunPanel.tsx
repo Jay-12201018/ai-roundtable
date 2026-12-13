@@ -4,7 +4,7 @@ import { networkPhaseText, upstreamText } from '../../../shared/schemas/error';
 import { documentKindLabels, type DocumentAttachment } from '../../../shared/schemas/document';
 import type { RunSnapshot } from '../../../shared/types/run';
 import { DocumentKindIcon, DocumentPreviewModal, formatDocTokens } from '../attachments/documents';
-import { Avatar, Button, IconButton, Pill, Tabs, Tooltip, cx } from '../../components/ui';
+import { Button, IconButton, MemberOrb, Pill, Tabs, Tooltip, cx } from '../../components/ui';
 import { durationStopText, runStatusLabel } from '../../locales/zhCN';
 import { HostTextArea } from '../host/HostTextArea';
 import { canContinueRun, canDirectRun, isContinuationTurn, nextSpeaker, nextSpeakerText, overrideCandidates, planTurnCount, scheduledNext, summaryWritable, timelineSlots, usedSummary } from '../host/model';
@@ -198,9 +198,10 @@ function MembersTab({ snapshot, commands, providers }: { snapshot: RunSnapshot; 
   return <section className="ctx-sec"><h3>本场成员</h3>
     <p className="small ctx-lead">{chat ? '在输入框中 @ 成员即可点名回应。' : nextText ? `下一位：${nextText.name}（${nextText.source}）${nextText.then ? ` · ${nextText.then}` : ''}`
       : canContinueRun(snapshot) ? '讨论已结束。可以在下方输入框里继续（全员依次回应，或 @ 指定成员）。' : '下一位：暂无'}</p>
-    {members.map(member => {
-      const state = speakingIds.has(member.agentId) ? (chat ? '正在输入' : '正在发言') : override?.agentId === member.agentId ? '已点名' : next?.agentId === member.agentId ? '下一位' : undefined;
-      return <div key={member.agentId} className="member-row"><Avatar name={member.displayName} />
+    {members.map((member, index) => {
+      const speaking = speakingIds.has(member.agentId);
+      const state = speaking ? (chat ? '正在输入' : '正在发言') : override?.agentId === member.agentId ? '已点名' : next?.agentId === member.agentId ? '下一位' : undefined;
+      return <div key={member.agentId} className="member-row"><MemberOrb name={member.displayName} size="md" speaking={speaking} index={index} />
         <div className="info"><b>{member.displayName}</b><small>角色：{member.roleTemplateId || '未记录'} · {modelLabel(member, providers)}</small></div>
         {state && <Pill tone={state === '正在发言' || state === '正在输入' ? 'live' : 'neutral'}>{state}</Pill>}
         {directable && candidates.has(member.agentId) && override?.agentId !== member.agentId && scheduled !== member.agentId && <Button size="sm" variant="quiet" disabled={disabled} aria-label={`点名 ${member.displayName}`} title="下一回合插入一轮，不跳过原计划"

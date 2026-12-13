@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Ellipsis } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
-import { Avatar, IconButton, Tag } from '../../components/ui';
+import { IconButton, MemberOrb, Tag } from '../../components/ui';
 import { usageOfMessage } from '../usage';
 import { timelineSlots, usedSummary, type TimelineSlot } from '../host/model';
 import type { HostCommands } from '../host/useHostCommands';
@@ -147,7 +147,7 @@ function LegacyMessage({ snapshot, messageId, providers, onPreviewDocument }: { 
   const name = member?.displayName ?? message.senderName;
   const hasDocs = Boolean(message.documents?.length);
   return <article className="msg" aria-label={name}>
-    <div className="msg-head"><Avatar name={name} /><span className="msg-name">{name}</span><span className="msg-meta">{modelLabel(member, providers)}</span>
+    <div className="msg-head"><MemberOrb name={name} size="md" /><span className="msg-name">{name}</span><span className="msg-meta">{modelLabel(member, providers)}</span>
       {stageOfTurn(snapshot, turn?.turnId) && <Tag title="讨论方式里的阶段">{stageOfTurn(snapshot, turn?.turnId)}</Tag>}</div>
     <MessageDocuments documents={message.documents} onPreview={onPreviewDocument} />
     {(message.content.trim() || !hasDocs) && <div className="msg-body">{message.content ? <Markdown text={message.content} /> : <p className="muted small">（没有生成文字）</p>}</div>}

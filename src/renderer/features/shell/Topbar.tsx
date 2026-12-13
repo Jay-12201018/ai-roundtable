@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, Menu, PanelLeft, PanelRight, Pencil, X } from 'lucide-react';
 import { RUN_TITLE_MAX_CHARS } from '../../../shared/schemas/run';
-import { Avatar, IconButton } from '../../components/ui';
+import { IconButton, MemberOrb, Tooltip, cx } from '../../components/ui';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent);
 const modPrefix = isMac ? '⌘' : 'Ctrl+';
+
+export type RoundtableSeat = {
+  id?: string;
+  name: string;
+  role?: string;
+  model?: string;
+  speaking?: boolean;
+};
 
 function renameErrorText(cause: unknown): string {
   const value = cause && typeof cause === 'object' ? cause as { code?: unknown; detail?: { code?: unknown } } : undefined;
@@ -15,9 +23,60 @@ function renameErrorText(cause: unknown): string {
   return '重命名失败，请稍后重试。';
 }
 
-/** Title, optional inline rename, live status, who is at the table, and the 本场信息 toggle. */
-export function Topbar({ title, titleTooltip, status, detail, members, panel, onMenu, onExpandSidebar, actions, onRename, renameKey }: {
-  title: string; titleTooltip?: string; status?: ReactNode; detail?: ReactNode; members?: string[];
+/** Interactive Roundtable seat capsules at the top of the discussion floating island (D189). */
+export function RoundtableSeats({
+  seats,
+  onPickSeat,
+}: {
+  seats: readonly RoundtableSeat[];
+  onPickSeat?: (name: string) => void;
+}) {
+  if (!seats.length) return null;
+  const shown = seats.slice(0, 6);
+  const extra = seats.length - shown.length;
+  return (
+    <div className="tb-seats" role="group" aria-label="圆桌席位">
+      {shown.map((seat, index) => {
+        const meta = [seat.role, seat.model].filter(Boolean).join(' · ');
+        const tip = onPickSeat
+          ? `${seat.name}${meta ? `（${meta}）` : ''} · 点击 @ 点名`
+          : `${seat.name}${meta ? ` · ${meta}` : ''}`;
+        const pillContent = (
+          <>
+            <MemberOrb name={seat.name} size="sm" speaking={seat.speaking} index={index} />
+            <span className="tb-seat-name">{seat.name}</span>
+          </>
+        );
+        return (
+          <Tooltip key={seat.id ?? `${seat.name}-${index}`} content={tip} side="bottom">
+            {onPickSeat ? (
+              <button
+                type="button"
+                className={cx('tb-seat', 'is-interactive', seat.speaking && 'is-speaking')}
+                aria-label={seat.speaking ? `${seat.name}（正在发言，@ 这位成员）` : `@ ${seat.name} 发言`}
+                onClick={() => onPickSeat(seat.name)}
+              >
+                {pillContent}
+              </button>
+            ) : (
+              <span className={cx('tb-seat', seat.speaking && 'is-speaking')}>
+                {pillContent}
+              </span>
+            )}
+          </Tooltip>
+        );
+      })}
+      {extra > 0 && <span className="tb-seat-extra">+{extra}</span>}
+    </div>
+  );
+}
+
+/** Title, optional inline rename, live status, interactive roundtable seats, and the 本场信息 toggle. */
+export function Topbar({ title, titleTooltip, status, detail, members, seats, onPickSeat, panel, onMenu, onExpandSidebar, actions, onRename, renameKey }: {
+  title: string; titleTooltip?: string; status?: ReactNode; detail?: ReactNode;
+  members?: string[];
+  seats?: readonly RoundtableSeat[];
+  onPickSeat?: (name: string) => void;
   panel?: { open: boolean; onToggle: () => void; controls: string }; onMenu?: () => void; onExpandSidebar?: () => void; actions?: ReactNode;
   onRename?: (nextTitle: string) => Promise<void>; renameKey?: string;
 }) {
@@ -119,6 +178,9 @@ export function Topbar({ title, titleTooltip, status, detail, members, panel, on
     }
   };
 
+  const resolvedSeats: readonly RoundtableSeat[] | undefined = seats
+    ?? (members?.length ? members.map(name => ({ name })) : undefined);
+
   return <header className="topbar">
     {onMenu && <IconButton icon={Menu} label="打开导航" tooltipSide="bottom" onClick={onMenu} />}
     {onExpandSidebar && <IconButton icon={PanelLeft} label="展开导航" shortcut={`${modPrefix}\\`} tooltipSide="bottom" onClick={onExpandSidebar} />}
@@ -154,8 +216,8 @@ export function Topbar({ title, titleTooltip, status, detail, members, panel, on
       {(status || detail) && <div className="tb-sub" role="status" aria-label="运行状态">{status}{detail && <span className="tb-detail">{detail}</span>}</div>}
     </div>
     <div className="tb-actions">
+      {resolvedSeats && resolvedSeats.length > 0 && <RoundtableSeats seats={resolvedSeats} onPickSeat={onPickSeat} />}
       {actions}
-      {members && members.length > 0 && <span className="avatar-stack tb-members" title={`成员：${members.join('、')}`}>{members.slice(0, 5).map((name, index) => <Avatar key={`${name}-${index}`} name={name} size="sm" />)}</span>}
       {panel && <IconButton icon={PanelRight} label="本场信息" shortcut={`${modPrefix}.`} tooltipSide="bottom" aria-expanded={panel.open} aria-controls={panel.controls} onClick={panel.onToggle} />}
     </div>
   </header>;

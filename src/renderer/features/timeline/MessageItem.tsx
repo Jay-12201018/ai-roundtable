@@ -1,7 +1,7 @@
 import { Logo } from '../shell/Logo';
 import { MessageImages } from '../attachments/images';
 import { MessageDocuments } from '../attachments/documents';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Ellipsis, GitBranch, Info, Pencil, RefreshCw, Scissors, Sparkles, Square, TriangleAlert } from 'lucide-react';
 import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { RunSnapshot } from '../../../shared/types/run';
@@ -10,7 +10,7 @@ import type { RequestUsage } from '../../../shared/schemas/usage';
 import type { ReasoningEffort } from '../../../shared/schemas/provider';
 import { reasoningBodyOf, serviceCatalog, type CatalogService } from '../../../shared/serviceCatalog';
 import { reasoningEffortShortLabel } from '../composer/ReasoningEffortPicker';
-import { Avatar, Button, IconButton, Note, Tag, copyText, cx } from '../../components/ui';
+import { Button, IconButton, MemberOrb, Note, Tag, copyText, cx } from '../../components/ui';
 import { HostTextArea } from '../host/HostTextArea';
 import { isContinuationTurn, originLabels, runIdle, type TimelineSlot } from '../host/model';
 import { turnFailureText } from '../../subscriptions/rendererSession';
@@ -181,9 +181,14 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
   const hasReasoning = reasoning.trim().length > 0;
   const hasContent = Boolean(shown.message.content);
   const attemptStartedAt = snapshot.attempts?.find(attempt => attempt.messageId === shown.messageId)?.startedAt;
-  return <article className={cx('msg', chat && 'is-chat', chat && streaming && 'is-live', replaced && 'is-covered')} data-slot={slot.slotId} aria-label={`第 ${slot.number} 条 · ${name}`}>
+  const trackSpotlight = (event: MouseEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
+  };
+  return <article className={cx('msg', chat && 'is-chat', chat && streaming && 'is-live', replaced && 'is-covered')} data-slot={slot.slotId} aria-label={`第 ${slot.number} 条 · ${name}`} onMouseMove={trackSpotlight}>
     <div className="msg-head">
-      <Avatar name={name} /><span className="msg-name">{name}</span><span className="msg-meta">{modelLabel(member, providers)}</span>
+      <MemberOrb name={name} size="md" speaking={streaming} /><span className="msg-name">{name}</span><span className="msg-meta">{modelLabel(member, providers)}</span>
       {stageOfTurn(snapshot, can.turn?.turnId) && <Tag title="讨论方式里的阶段">{stageOfTurn(snapshot, can.turn?.turnId)}</Tag>}
       {chatTag && <Tag tone={chatTag.tone} title={chatTag.title}>{chatTag.label}</Tag>}
       {can.turn?.overrideActionId && (isContinuationTurn(snapshot, can.turn.overrideActionId)
