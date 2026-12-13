@@ -118,7 +118,7 @@ describe('D179 ChatStatus & HostComposer decision strip and clickable mention pi
     expect(screen.queryByRole('status', { name: '这条消息由谁回应' })).toBeNull();
 
     const strip = screen.getByRole('group', { name: '指定最终拍板' });
-    expect(strip.textContent).toContain('已听取 3 位成员观点 · 指定最终拍板：');
+    expect(strip.textContent).toContain('拍板');
     const pills = within(strip).getAllByRole('button');
     expect(pills.map(item => item.textContent)).toEqual(['林舟', '阿哲', '小雨']);
 

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import {
   ChartColumn, Copy, FileCode2, FileText, Folder, MessageSquare, MessageSquareText,
   Monitor, Moon, PanelLeft, PanelRight, Plus, Search, Settings2, Sun, X,
@@ -7,7 +8,8 @@ import type { RoomConfiguration, RunSummary, StandaloneDiscussion } from '../../
 import { artifactKindLabels } from '../../../shared/schemas/artifact';
 import { SEARCH_MARK_CLOSE, SEARCH_MARK_OPEN, type SearchHit, type SearchQueryResult } from '../../../shared/schemas/search';
 import type { RunSnapshot } from '../../../shared/types/run';
-import { cx, trapTab } from '../../components/ui';
+import { EASE_EMIL } from '../../components/ui/Motion';
+import { IconButton, SpringPresence, cx, trapTab } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
 import type { Theme } from '../../theme/useTheme';
 import './shell.css';
@@ -469,8 +471,6 @@ export function CommandPalette({
     node?.scrollIntoView?.({ block: 'nearest' });
   }, [open, clampedIndex]);
 
-  if (!open) return null;
-
   const trimmedQuery = query.trim();
   const grouped: Array<{ key: string; label?: string; items: Array<{ item: PaletteItem; index: number }> }> = [];
   if (!trimmedQuery) {
@@ -539,91 +539,118 @@ export function CommandPalette({
   };
 
   return <>
-    <div className="scrim palette-scrim" aria-hidden onClick={handleCancel} />
-    <div ref={dialogRef} className="palette" role="dialog" aria-modal="true" aria-label="搜索或命令" onKeyDown={event => trapTab(event, dialogRef.current)}>
-      <div className="palette-head">
-        <Search aria-hidden size={17} className="palette-search-icon" />
-        <input
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-autocomplete="list"
-          aria-controls={listId}
-          aria-activedescendant={activeItem ? `${listId}-${activeItem.id}` : undefined}
-          aria-label="搜索讨论、项目或命令"
-          className="palette-input"
-          placeholder="搜索讨论、消息内容、产物或命令…"
-          value={query}
-          onChange={event => setQuery(event.target.value)}
-          onCompositionStart={() => { composingRef.current = true; }}
-          onCompositionEnd={() => { composingRef.current = false; }}
-          onKeyDown={handleKeyDown}
+    <SpringPresence>
+      {open && (
+        <motion.div
+          key="palette-scrim"
+          className="scrim palette-scrim"
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_EMIL } }}
+          transition={{ duration: 0.14, ease: EASE_EMIL }}
+          onClick={handleCancel}
         />
-        {query && (
-          <button type="button" className="icon-btn is-sm" aria-label="清空搜索" title="清空搜索" onClick={() => { setQuery(''); inputRef.current?.focus(); }}>
-            <X aria-hidden size={14} />
-          </button>
-        )}
-        <kbd className="kbd palette-esc" aria-hidden>Esc</kbd>
-      </div>
-
-      <div ref={listRef} id={listId} className="palette-list" role="listbox" aria-label="检索结果与命令">
-        {selectable.length === 0 ? (
-          <div className="palette-empty" role="status">
-            {trimmedQuery && remoteState === 'loading'
-              ? '正在搜索讨论、消息与产物…'
-              : `没有找到与「${trimmedQuery}」匹配的讨论、项目、消息或产物`}
+      )}
+    </SpringPresence>
+    <SpringPresence>
+      {open && (
+        <motion.div
+          key="palette-dialog"
+          ref={dialogRef}
+          className="palette"
+          role="dialog"
+          aria-modal="true"
+          aria-label="搜索或命令"
+          initial={{ opacity: 0, scale: 0.96, y: -8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.97, y: -4, transition: { duration: 0.12, ease: EASE_EMIL } }}
+          transition={{ duration: 0.16, ease: EASE_EMIL }}
+          onKeyDown={event => trapTab(event, dialogRef.current)}
+        >
+          <div className="palette-head">
+            <Search aria-hidden size={17} className="palette-search-icon" />
+            <input
+              ref={inputRef}
+              type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              aria-controls={listId}
+              aria-activedescendant={activeItem ? `${listId}-${activeItem.id}` : undefined}
+              aria-label="搜索讨论、项目或命令"
+              className="palette-input"
+              placeholder="搜索讨论、消息内容、产物或命令…"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              onCompositionStart={() => { composingRef.current = true; }}
+              onCompositionEnd={() => { composingRef.current = false; }}
+              onKeyDown={handleKeyDown}
+            />
+            {query && (
+              <IconButton size="sm" icon={X} label="清空搜索" tooltipSide="bottom" onClick={() => { setQuery(''); inputRef.current?.focus(); }} />
+            )}
+            <kbd className="kbd palette-esc" aria-hidden>Esc</kbd>
           </div>
-        ) : (
-          grouped.map(section => (
-            <div key={section.key} className="palette-section">
-              {section.label && <div className="palette-group">{section.label}</div>}
-              {section.items.map(({ item, index }) => {
-                const selected = index === clampedIndex;
-                return (
-                  <button
-                    key={item.id}
-                    id={`${listId}-${item.id}`}
-                    data-palette-index={index}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    className={cx('palette-item', item.snippet && 'has-snippet', selected && 'is-active')}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => executeItem(item)}
-                  >
-                    <span className="palette-item-icon" aria-hidden>
-                      {item.statusDot ? <span className={cx('run-dot', item.statusDot === 'live' && 'is-live', item.statusDot === 'warn' && 'is-warn')} /> : item.icon}
-                    </span>
-                    <span className="palette-item-main">
-                      <span className="palette-item-title-row">
-                        <span className="palette-item-title">{item.title}</span>
-                        {item.badge && <span className="palette-hit-tag">{item.badge}</span>}
-                      </span>
-                      {item.subtitle && (
-                        <span className={cx('palette-item-sub', item.snippet && 'is-snippet')}>
-                          {item.subtitle}
-                        </span>
-                      )}
-                    </span>
-                    <span className="palette-item-meta">
-                      {item.activeTag && <span className="tag is-accent">{item.activeTag}</span>}
-                      {item.meta && <span className="palette-meta-text">{item.meta}</span>}
-                      {item.shortcut && <kbd className="kbd" aria-hidden>{item.shortcut}</kbd>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))
-        )}
-      </div>
 
-      <div className="palette-foot" aria-hidden>
-        <span>{remoteState === 'loading' ? '↑↓ 选择 · Enter 打开或执行 · 正在全文检索…' : '↑↓ 选择 · Enter 打开或执行 · Esc 关闭'}</span>
-        <span>共 {selectable.length} 项</span>
-      </div>
-    </div>
+          <div ref={listRef} id={listId} className="palette-list" role="listbox" aria-label="检索结果与命令">
+            {selectable.length === 0 ? (
+              <div className="palette-empty" role="status">
+                {trimmedQuery && remoteState === 'loading'
+                  ? '正在搜索讨论、消息与产物…'
+                  : `没有找到与「${trimmedQuery}」匹配的讨论、项目、消息或产物`}
+              </div>
+            ) : (
+              grouped.map(section => (
+                <div key={section.key} className="palette-section">
+                  {section.label && <div className="palette-group">{section.label}</div>}
+                  {section.items.map(({ item, index }) => {
+                    const selected = index === clampedIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        id={`${listId}-${item.id}`}
+                        data-palette-index={index}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={cx('palette-item', item.snippet && 'has-snippet', selected && 'is-active')}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => executeItem(item)}
+                      >
+                        <span className="palette-item-icon" aria-hidden>
+                          {item.statusDot ? <span className={cx('run-dot', item.statusDot === 'live' && 'is-live', item.statusDot === 'warn' && 'is-warn')} /> : item.icon}
+                        </span>
+                        <span className="palette-item-main">
+                          <span className="palette-item-title-row">
+                            <span className="palette-item-title">{item.title}</span>
+                            {item.badge && <span className="palette-hit-tag">{item.badge}</span>}
+                          </span>
+                          {item.subtitle && (
+                            <span className={cx('palette-item-sub', item.snippet && 'is-snippet')}>
+                              {item.subtitle}
+                            </span>
+                          )}
+                        </span>
+                        <span className="palette-item-meta">
+                          {item.activeTag && <span className="tag is-accent">{item.activeTag}</span>}
+                          {item.meta && <span className="palette-meta-text">{item.meta}</span>}
+                          {item.shortcut && <kbd className="kbd" aria-hidden>{item.shortcut}</kbd>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="palette-foot" aria-hidden>
+            <span>{remoteState === 'loading' ? '↑↓ 选择 · Enter 打开或执行 · 正在全文检索…' : '↑↓ 选择 · Enter 打开或执行 · Esc 关闭'}</span>
+            <span>共 {selectable.length} 项</span>
+          </div>
+        </motion.div>
+      )}
+    </SpringPresence>
   </>;
 }

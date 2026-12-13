@@ -135,7 +135,8 @@ describe('interjection box: Enter sends, Shift+Enter adds a line, an IME Enter o
     const api = hostApi();
     render(<Host snapshot={paused()} api={api} />);
     fireEvent.change(screen.getByLabelText('主持人插话'), { target: { value: '只用中文' } });
-    fireEvent.click(screen.getByRole('button', { name: '设为持续指令' }));
+    fireEvent.click(screen.getByRole('button', { name: '更多工具' }));
+    fireEvent.click(screen.getByRole('button', { name: /设为持续指令/u }));
     await screen.findByText(/已设为持续指令/u);
     expect(api.command.mock.calls[0][0]).toMatchObject({ kind: 'setInstruction', content: '只用中文' });
     expect(api.command.mock.calls[0][0]).not.toHaveProperty('instructionId');

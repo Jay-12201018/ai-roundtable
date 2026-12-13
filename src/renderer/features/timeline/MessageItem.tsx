@@ -244,21 +244,23 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
       <span className="grow" />
       {can.select && <Button size="sm" disabled={disabled} onClick={() => void commands.send(`select:${slot.slotId}`, { kind: 'selectVersion', messageId: shown.messageId }, '已切换当前有效版本。').then(ok => { if (ok) setViewing(undefined); })}>设为当前版本</Button>}
       {can.generating && <Button size="sm" variant="quiet" icon={Square} disabled={disabled} onClick={() => void commands.send('abort', { kind: 'abortGeneration' }, '已中止重新生成，部分输出已保留。')}>中止重新生成</Button>}
-      {!streaming && <CopyButton text={shown.message.content} />}
-      {onForkMessage && shown.active && shown.message.status === 'completed' && !streaming && !editing && (
-        <IconButton
-          size="sm"
-          icon={GitBranch}
-          label={forkingMessageId === shown.messageId ? '正在创建分支…' : '从此处分叉'}
-          title={forkingMessageId === shown.messageId ? '正在创建分支讨论…' : '从此处分叉出新讨论'}
-          disabled={disabled || Boolean(forkingMessageId)}
-          aria-busy={forkingMessageId === shown.messageId || undefined}
-          onClick={() => onForkMessage(shown.messageId, slot.number)}
-        />
-      )}
-      {can.edit && !editing && <IconButton size="sm" icon={Pencil} label="修改" disabled={disabled} onClick={() => setEditing(true)} />}
-      {can.regenerate && shown.affectedBy.length === 0 && <IconButton size="sm" icon={RefreshCw} label="重新生成" disabled={disabled} onClick={regenerate} />}
-      <IconButton size="sm" icon={Ellipsis} label="请求详情" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails(value => !value)} />
+      <span className="msg-actions">
+        {!streaming && <CopyButton text={shown.message.content} />}
+        {onForkMessage && shown.active && shown.message.status === 'completed' && !streaming && !editing && (
+          <IconButton
+            size="sm"
+            icon={GitBranch}
+            label={forkingMessageId === shown.messageId ? '正在创建分支…' : '从此处分叉'}
+            tooltip={forkingMessageId === shown.messageId ? '正在创建分支讨论…' : '从此处分叉出新讨论'}
+            disabled={disabled || Boolean(forkingMessageId)}
+            aria-busy={forkingMessageId === shown.messageId || undefined}
+            onClick={() => onForkMessage(shown.messageId, slot.number)}
+          />
+        )}
+        {can.edit && !editing && <IconButton size="sm" icon={Pencil} label="修改" disabled={disabled} onClick={() => setEditing(true)} />}
+        {can.regenerate && shown.affectedBy.length === 0 && <IconButton size="sm" icon={RefreshCw} label="重新生成" disabled={disabled} onClick={regenerate} />}
+        <IconButton size="sm" icon={Ellipsis} label="请求详情" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails(value => !value)} />
+      </span>
     </div>
     {details && <RequestDetails id={detailsId} usage={usage}
       lines={[
@@ -283,9 +285,13 @@ export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterS
   const save = (content: string) => void commands.send(`edit:${slot.slotId}`, { kind: 'editMessage', messageId: shown.messageId, content }, '已保存为新版本。')
     .then(ok => { if (ok) { setEditing(false); setViewing(undefined); } });
   return <article className={cx('msg', 'is-host', snapshot.groupChat && 'is-chat', replaced && 'is-covered')} data-slot={slot.slotId} aria-label={`第 ${slot.number} 条 · 主持人`}>
-    <div className="host-label"><span>{snapshot.groupChat ? '主持人' : snapshot.continuations?.some(item => item.messageId === slot.slotId) ? '主持人 · 继续讨论' : '主持人插话'}</span><span aria-hidden>·</span><span>#{slot.number}</span>
-      {replaced && <Tag title="原文保留；之后的请求用已确认的讨论摘要代替它">已由摘要代替</Tag>}
-      {coveredBy && revisedAfterSummary && <Tag tone="accent" title="摘要生成后修改过，所以这条会照常发给之后的成员">摘要后已修改 · 照常发送</Tag>}</div>
+    {(!snapshot.groupChat || replaced || (coveredBy && revisedAfterSummary)) && (
+      <div className="host-label">
+        {!snapshot.groupChat && <><span>{snapshot.continuations?.some(item => item.messageId === slot.slotId) ? '主持人 · 继续讨论' : '主持人插话'}</span><span aria-hidden>·</span><span>#{slot.number}</span></>}
+        {replaced && <Tag title="原文保留；之后的请求用已确认的讨论摘要代替它">已由摘要代替</Tag>}
+        {coveredBy && revisedAfterSummary && <Tag tone="accent" title="摘要生成后修改过，所以这条会照常发给之后的成员">摘要后已修改 · 照常发送</Tag>}
+      </div>
+    )}
     <MessageImages images={images} />
     <MessageDocuments documents={documents} align="right" onPreview={onPreviewDocument} />
     {editing ? <EditForm label="修改消息内容" help={images?.length && documents?.length ? '修改为新版本（原文、图片和文档都保留）' : documents?.length ? '修改为新版本（原文和文档都保留）' : images?.length ? '修改为新版本（原文和图片都保留）' : '修改为新版本（原文保留）'} initial={shown.message.content} disabled={disabled} onSave={save} onCancel={() => setEditing(false)} />
@@ -296,19 +302,21 @@ export function HostMessage({ slot, snapshot, commands, coveredBy, revisedAfterS
       {slot.versions.length > 1 && <span>{originLabels[shown.origin]}{shown.active ? '' : ' · 未生效的历史版本'}</span>}
       {slot.versions.length < 2 && !snapshot.groupChat && <span>{images?.length && documents?.length ? '从下一回合起发给成员（文档与可见图片将一并发给成员）' : documents?.length ? '从下一回合起所有成员可见（含文档正文）' : images?.length ? '从下一回合起发给成员；看不了图的成员只收到一句说明' : '从下一回合起所有成员可见'}</span>}
       {can.select && <Button size="sm" disabled={disabled} onClick={() => void commands.send(`select:${slot.slotId}`, { kind: 'selectVersion', messageId: shown.messageId }, '已切换当前有效版本。').then(ok => { if (ok) setViewing(undefined); })}>设为当前版本</Button>}
-      <CopyButton text={[shown.message.content.trim() ? shown.message.content : '', images?.length ? `[附图 ${images.length} 张]` : '', ...(documents?.length ? documents.map(doc => `[文档：${doc.fileName}]`) : [])].filter(Boolean).join('\n\n')} />
-      {onForkMessage && shown.active && shown.message.status === 'completed' && !editing && (
-        <IconButton
-          size="sm"
-          icon={GitBranch}
-          label={forkingMessageId === shown.messageId ? '正在创建分支…' : '从此处分叉'}
-          title={forkingMessageId === shown.messageId ? '正在创建分支讨论…' : '从此处分叉出新讨论'}
-          disabled={disabled || Boolean(forkingMessageId)}
-          aria-busy={forkingMessageId === shown.messageId || undefined}
-          onClick={() => onForkMessage(shown.messageId, slot.number)}
-        />
-      )}
-      {can.edit && !editing && <IconButton size="sm" icon={Pencil} label="修改" disabled={disabled} onClick={() => setEditing(true)} />}
+      <span className="msg-actions">
+        <CopyButton text={[shown.message.content.trim() ? shown.message.content : '', images?.length ? `[附图 ${images.length} 张]` : '', ...(documents?.length ? documents.map(doc => `[文档：${doc.fileName}]`) : [])].filter(Boolean).join('\n\n')} />
+        {onForkMessage && shown.active && shown.message.status === 'completed' && !editing && (
+          <IconButton
+            size="sm"
+            icon={GitBranch}
+            label={forkingMessageId === shown.messageId ? '正在创建分支…' : '从此处分叉'}
+            tooltip={forkingMessageId === shown.messageId ? '正在创建分支讨论…' : '从此处分叉出新讨论'}
+            disabled={disabled || Boolean(forkingMessageId)}
+            aria-busy={forkingMessageId === shown.messageId || undefined}
+            onClick={() => onForkMessage(shown.messageId, slot.number)}
+          />
+        )}
+        {can.edit && !editing && <IconButton size="sm" icon={Pencil} label="修改" disabled={disabled} onClick={() => setEditing(true)} />}
+      </span>
     </div>
   </article>;
 }

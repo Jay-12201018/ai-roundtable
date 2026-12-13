@@ -3,7 +3,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 13px;
   border-radius: var(--r-sm); border: 1px solid var(--hairline); background: var(--surface); color: var(--text);
   font-weight: 500; white-space: nowrap; text-decoration: none; box-shadow: var(--shadow-1);
-  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease, transform .1s cubic-bezier(.16, 1, .3, 1);
 }
 .btn:hover:enabled { background: var(--surface-2); border-color: var(--hairline-hover); }
 .btn.is-primary { background: var(--accent); border-color: transparent; color: var(--on-accent); box-shadow: none; }
@@ -22,7 +22,7 @@
 .icon-btn {
   display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; flex: none;
   border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);
-  transition: background-color .12s ease, color .12s ease;
+  transition: background-color .12s ease, color .12s ease, transform .1s cubic-bezier(.16, 1, .3, 1);
 }
 .icon-btn:hover:enabled { background: var(--surface-2); color: var(--text); }
 .icon-btn:disabled { color: var(--text-3); opacity: .5; }
@@ -101,15 +101,12 @@
 .check-label input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
 
 /* Popover, drawer, dialog */
-.popover { position: absolute; z-index: 30; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-md); box-shadow: var(--shadow-pop); padding: 6px; color: var(--text); }
+.popover { position: absolute; z-index: 30; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-md); box-shadow: var(--shadow-pop); padding: 6px; color: var(--text); text-align: left; }
 .popover h4 { margin: 6px 8px; font-size: 12px; color: var(--text-3); font-weight: 600; letter-spacing: .03em; }
 .scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); }
-.drawer { position: fixed; top: 0; bottom: 0; z-index: 41; display: flex; flex-direction: column; min-height: 0; box-shadow: var(--shadow-pop); animation: ui-drawer-in .18s ease-out; }
+.drawer { position: fixed; top: 0; bottom: 0; z-index: 41; display: flex; flex-direction: column; min-height: 0; box-shadow: var(--shadow-pop); }
 .drawer.is-left { left: 0; width: min(280px, calc(100vw - 48px)); }
 .drawer.is-right { right: 0; width: min(340px, calc(100vw - 48px)); }
-@keyframes ui-drawer-in { from { opacity: 0; transform: translateX(var(--drawer-from, 0)); } }
-.drawer.is-left { --drawer-from: -24px; }
-.drawer.is-right { --drawer-from: 24px; }
 dialog.modal { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--hairline); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); }
 dialog.modal::backdrop { background: var(--scrim); }
 /* Head and footer stay put; a tall body scrolls between them. */
@@ -126,9 +123,56 @@ dialog.modal .modal-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .modal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 24px 18px; border-top: 1px solid var(--line); }
 .modal-foot .is-left { margin-right: auto; font-size: 13px; color: var(--text-2); }
 
-/* Tabs */
-.tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--line); }
-.tab { height: 36px; padding: 0 8px; border: 0; background: transparent; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 13.5px; font-weight: 500; border-radius: 0; transition: color .12s ease; }
+/* Tabs & Sliding Pill */
+.tabs { display: flex; gap: 2px; padding: 3px; margin: 8px 14px 4px; border-radius: var(--r-md); background: var(--surface-2); }
+.tab {
+  position: relative; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center;
+  height: 28px; padding: 0 6px; border: 0; background: transparent; color: var(--text-2);
+  font-size: 12.5px; font-weight: 500; white-space: nowrap; border-radius: calc(var(--r-md) - 2px);
+  transition: color .14s ease, transform .1s cubic-bezier(.16, 1, .3, 1);
+}
 .tab:hover { color: var(--text); }
-.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
-.tab .count { font-size: 11.5px; color: var(--text-3); margin-left: 4px; }
+.tab[aria-selected="true"] { color: var(--text); }
+.tab .tab-pill { background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow-1); }
+.tab .tab-inner { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; }
+.tab .count { font-size: 11px; color: var(--text-3); }
+
+.sliding-pill { position: absolute; inset: 0; border-radius: inherit; background: var(--surface); box-shadow: var(--shadow-1); z-index: 0; pointer-events: none; }
+
+/* Shimmer text */
+.shimmer-text {
+  display: inline-block;
+  background: linear-gradient(110deg, var(--text-2) 28%, var(--text) 50%, var(--text-2) 72%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ui-shimmer 2.1s linear infinite;
+}
+@keyframes ui-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/* Custom spring tooltip */
+.tt-disabled-wrap { display: inline-flex; align-items: center; }
+.tt-disabled-wrap:has(> .sb-new) { display: flex; width: 100%; }
+.tt-bubble {
+  position: fixed; z-index: 90; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 6px; max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 9px; border-radius: 7px;
+  background: #1F1E1C; color: #FAF9F6;
+  border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .24);
+  font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap;
+}
+[data-theme="dark"] .tt-bubble { background: #2D2C28; border-color: rgba(255, 255, 255, .14); box-shadow: 0 10px 28px rgba(0, 0, 0, .44); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .tt-bubble { background: #2D2C28; border-color: rgba(255, 255, 255, .14); box-shadow: 0 10px 28px rgba(0, 0, 0, .44); }
+}
+.tt-text { overflow: hidden; text-overflow: ellipsis; }
+.tt-kbd {
+  font: 10.5px/14px var(--font-mono); padding: 1px 5px; border-radius: 4px;
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .16);
+  color: rgba(250, 249, 246, .88);
+}

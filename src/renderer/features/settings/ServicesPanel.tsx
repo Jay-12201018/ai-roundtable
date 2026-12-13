@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, CircleAlert, FlaskConical, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { ProviderConfiguration, ProviderKeyState, ProviderReadiness, ProviderSettingsApiContract, ProviderSummary } from '../../../shared/contracts/configuration';
 import { DEFAULT_MODEL_CONTEXT_WINDOW_TOKENS, DEFAULT_MODEL_MAX_OUTPUT_TOKENS, MAX_MODEL_LIMIT_TOKENS, MIN_MODEL_CONTEXT_WINDOW_TOKENS } from '../../../shared/schemas/provider';
-import { Button, Field, IconButton, Pill, Switch, Tag, cx } from '../../components/ui';
+import { Button, Field, IconButton, Switch, Tooltip, cx } from '../../components/ui';
 import { presetOf, targetOf } from './presets';
 import { modelNote } from '../../../shared/serviceCatalog';
 import { delistedText, discoveryText, errorMessage, forgetTest, rememberTest, lastTestOf, modelBlockText, multimodalText, refreshStaleModels, serviceStatus, testService, type ServiceTest } from './model';
@@ -101,17 +101,18 @@ export function ServicesPanel({ api, providers, loadState, readiness, onChanged,
   }
 
   return <>
-    <div className="page-head"><div className="grow"><h1>模型服务</h1><p>管理模型服务连接与 API Key。</p></div>
+    <div className="page-head"><div className="grow"><h1>模型服务</h1></div>
       <div className="actions">
         {api.refreshModels && realProviders.length > 0 && (
-          <Button
-            icon={RefreshCw}
-            disabled={syncAllBusy || syncableProviders.length === 0}
-            title={syncableProviders.length > 0 ? '向所有已启用且已保存 Key 的服务查询最新模型列表（0 Token 消耗）' : '至少启用一家已保存 Key 的服务后可同步'}
-            onClick={() => void syncAllModels()}
-          >
-            {syncAllBusy ? '正在同步…' : '同步全部模型列表'}
-          </Button>
+          <Tooltip content={syncableProviders.length > 0 ? '向所有已启用且已保存 Key 的服务查询最新模型列表（0 Token 消耗）' : '至少启用一家已保存 Key 的服务后可同步'}>
+            <Button
+              icon={RefreshCw}
+              disabled={syncAllBusy || syncableProviders.length === 0}
+              onClick={() => void syncAllModels()}
+            >
+              {syncAllBusy ? '正在同步…' : '同步全部模型列表'}
+            </Button>
+          </Tooltip>
         )}
         <Button variant="primary" icon={Plus} onClick={onAdd}>添加服务</Button>
       </div></div>
@@ -215,8 +216,9 @@ function ServiceCard({ api, summary, readiness, expanded, onToggle, onChanged, o
   return <section className="card svc-card" aria-label={summary.name}>
     <div className="card-row svc-head">
       <span className="svc-logo" aria-hidden>{mock ? <FlaskConical /> : preset?.logo ?? summary.name.slice(0, 2)}</span>
-      <div className="grow"><b>{summary.name}</b> <Pill tone={status.tone === 'ok' ? 'ok' : status.tone === 'warn' ? 'warn' : status.tone === 'danger' ? 'danger' : 'neutral'} icon={status.tone === 'ok' ? Check : undefined}>{status.label}</Pill>
-        {summary.isDefault && <Tag tone="accent">默认服务</Tag>}<small>{subline}</small></div>
+      <div className="grow"><b>{summary.name}</b>
+        <span className={cx('svc-status', `is-${status.tone}`)}><span className="svc-dot" aria-hidden /><span>{status.label}</span></span>
+        {summary.isDefault && <span className="svc-default-text">默认服务</span>}<small>{subline}</small></div>
       {!expanded && status.label === '还没填写 Key' && <Button size="sm" onClick={onToggle}>填写 Key</Button>}
       <IconButton icon={expanded ? ChevronDown : ChevronRight} label={expanded ? `收起 ${summary.name}` : `展开 ${summary.name}`} aria-expanded={expanded} onClick={onToggle} />
     </div>
@@ -233,13 +235,15 @@ function ServiceCard({ api, summary, readiness, expanded, onToggle, onChanged, o
       {config && !mock && !outside && (() => {
         const catalogModels = models.filter(model => readiness?.models.find(item => item.modelId === model.id)?.source !== 'discovered');
         const discoveredModels = models.filter(model => readiness?.models.find(item => item.modelId === model.id)?.source === 'discovered');
+        const hasMultimodal = Boolean(preset?.models.some(model => model.multimodal));
+        const defaultTip = hasMultimodal ? `默认模型只影响之后新建的成员；${multimodalText}` : '默认模型只影响之后新建的成员';
         const renderModelRow = (model: { id: string; name: string }, discovered: boolean) => {
           const state = readiness?.models.find(item => item.modelId === model.id);
-          return <div className="model-row" key={model.id}><span className="model-name"><b>{model.name}{config.defaultModelId === model.id && <Tag tone="accent">默认</Tag>}{discovered && <Tag>账号发现</Tag>}</b><span><code>{model.id}</code>{listedNote(model.id) && <small> · {listedNote(model.id)}</small>}</span>
+          return <div className="model-row" key={model.id}><span className="model-name"><b>{model.name}{config.defaultModelId === model.id && <span className="model-default-text">默认</span>}{discovered && <span className="model-discovered-text">账号发现</span>}</b><span><code>{model.id}</code>{listedNote(model.id) && <small> · {listedNote(model.id)}</small>}</span>
               {state?.delisted && <span className="small warn-text">{delistedText}</span>}</span>
             <span className="push small muted tabular">{state ? `上下文 ${state.contextWindowTokens.toLocaleString('zh-CN')} · 最大输出 ${state.maxOutputTokens.toLocaleString('zh-CN')}` : ''}</span>
             <IconButton size="sm" icon={SlidersHorizontal} label={`${model.name} 的上限`} aria-expanded={limitsOf === model.id} disabled={busy || !state} onClick={() => openLimits(model.id, state)} />
-            {config.defaultModelId !== model.id && <Button size="sm" variant="quiet" disabled={busy} onClick={() => void save({ defaultModelId: model.id }, `默认模型改为 ${model.name}`)}>设为默认</Button>}
+            {config.defaultModelId !== model.id && <Tooltip content={defaultTip}><Button size="sm" variant="quiet" disabled={busy} onClick={() => void save({ defaultModelId: model.id }, `默认模型改为 ${model.name}`)}>设为默认</Button></Tooltip>}
             {state && !state.usable && <span className="sr-only">{modelBlockText(state)}</span>}
             {limitsOf === model.id && limitsDraft && <form className="model-limits" aria-label={`${model.name} 的上限`} onSubmit={event => { event.preventDefault(); saveLimits(model); }}>
               <label className="field"><span>上下文长度</span><input className="input" inputMode="numeric" aria-label="上下文长度（token）" value={limitsDraft.context} aria-invalid={limitsProblem !== undefined} onChange={event => setLimitsDraft({ ...limitsDraft, context: event.target.value })} /></label>
@@ -252,27 +256,35 @@ function ServiceCard({ api, summary, readiness, expanded, onToggle, onChanged, o
           </div>;
         };
         return <div className="svc-models">
-          <p className="small muted svc-pad">默认模型只影响之后新建的成员。{preset?.models.some(model => model.multimodal) ? multimodalText : ''}</p>
-          <div className="model-row svc-discovery"><Button size="sm" disabled={busy || !keySaved || !config.enabled} title={keySaved ? '向服务商查一次模型列表，不生成内容' : '先填写 Key'} onClick={refreshList}>刷新模型列表</Button>
-            <span className="small muted" role="status">{discoveryText(readiness?.discovery)}</span></div>
+          <div className="model-row svc-discovery">
+            <Tooltip content={keySaved ? '向服务商查一次模型列表，不生成内容' : '先填写 Key'}>
+              <Button size="sm" disabled={busy || !keySaved || !config.enabled} onClick={refreshList}>刷新模型列表</Button>
+            </Tooltip>
+            <span className="small muted" role="status">{discoveryText(readiness?.discovery)}</span>
+          </div>
           {catalogModels.length > 0 && (
-            <div className="svc-model-group-head">
-              <span>内置推荐</span>
-              <small className="muted">{catalogModels.length} 个</small>
-            </div>
+            <Tooltip content={defaultTip}>
+              <div className="svc-model-group-head">
+                <span>内置推荐</span>
+                <small className="muted">{catalogModels.length} 个</small>
+              </div>
+            </Tooltip>
           )}
           {catalogModels.map(model => renderModelRow(model, false))}
           {discoveredModels.length > 0 && <>
             <div className="svc-model-group-head is-discovered">
               <span>账号新发现</span>
-              <small className="muted">来自服务商最新模型列表，若支持看图或思考将自动兼容</small>
+              <small className="muted">来自服务商最新模型列表</small>
             </div>
             {discoveredModels.map(model => renderModelRow(model, true))}
           </>}
         </div>;
       })()}
       {config && !outside && <div className="model-row svc-checks">
-        <Button size="sm" disabled={busy || !config.enabled || !mock && !keySaved} onClick={runCheck}>测试连接</Button><span className="small muted">{mock ? '演示，不联网' : '可能产生极少的费用'}</span>
+        <Tooltip content={mock ? '演示服务，不联网验证' : '发送 1 条极短请求验证可用性（可能产生极少费用）'}>
+          <Button size="sm" disabled={busy || !config.enabled || !mock && !keySaved} onClick={runCheck}>测试连接</Button>
+        </Tooltip>
+        {mock && <span className="small muted">演示，不联网</span>}
         <span className="push" role="status" aria-live="polite">
           {check && <span className={cx('status-text', check.tone === 'ok' ? 'ok-text' : 'warn-text')}>{check.tone === 'ok' ? <Check aria-hidden /> : <CircleAlert aria-hidden />}{check.text.replace(/。$/u, '')} · {check.at}</span>}</span>
       </div>}

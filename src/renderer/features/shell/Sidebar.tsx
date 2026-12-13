@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, ChartColumn, Folder, FolderOpen, GitBranch, PanelLeftClose, Plus, Search, Settings2, X } from 'lucide-react';
 import type { RoomConfiguration, RoomManagementApiContract, RunSummary, StandaloneDiscussion } from '../../../shared/contracts/configuration';
-import { Avatar, Button, IconButton, cx } from '../../components/ui';
+import { Avatar, Button, IconButton, Tooltip, cx } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
 import { Logo } from './Logo';
 
@@ -156,14 +156,18 @@ export function Sidebar({ rooms, archived = [], counts, runs, failed, runsFailed
   const recentShown = showAllRecent ? recent ?? [] : (recent ?? []).slice(0, RECENT_SHOWN);
   const archivedCount = archived.length + archivedRecent.length;
   return <nav className="sidebar" aria-label="应用导航">
-    <div className="sb-top">{onHome ? <button type="button" className="brand brand-home" onClick={onHome} title="回到首页（新讨论或欢迎页）">{<Logo />}AI 圆桌</button> : <div className="brand"><Logo />AI 圆桌</div>}
-      {onClose ? <IconButton icon={X} label="关闭导航" onClick={onClose} data-autofocus /> : onCollapse && <IconButton icon={PanelLeftClose} label="收起导航" title={`收起导航（${modPrefix}\\）`} onClick={onCollapse} />}</div>
-    <Button variant="quiet" className="sb-new" icon={Plus} disabled={!ready} aria-current={composing && page === 'discussion' ? 'page' : undefined} title={`直接开一场讨论，不用先建项目（${modPrefix}N）`} onClick={onNewDiscussion}>新讨论</Button>
-    {onOpenPalette && <button type="button" className="sb-search" onClick={onOpenPalette} title={`搜索讨论、项目或命令（${modK}）`}>
-      <Search aria-hidden size={15} />
-      <span className="sb-search-label">搜索或命令</span>
-      <kbd className="kbd sb-search-kbd" aria-hidden>{modK}</kbd>
-    </button>}
+    <div className="sb-top">{onHome ? <Tooltip content="回到首页" side="bottom"><button type="button" className="brand brand-home" onClick={onHome}>{<Logo />}AI 圆桌</button></Tooltip> : <div className="brand"><Logo />AI 圆桌</div>}
+      {onClose ? <IconButton icon={X} label="关闭导航" tooltipSide="bottom" onClick={onClose} data-autofocus /> : onCollapse && <IconButton icon={PanelLeftClose} label="收起导航" shortcut={`${modPrefix}\\`} tooltipSide="bottom" onClick={onCollapse} />}</div>
+    <Tooltip content="直接开始新讨论" shortcut={`${modPrefix}N`} side="bottom">
+      <Button variant="quiet" className="sb-new" icon={Plus} disabled={!ready} aria-current={composing && page === 'discussion' ? 'page' : undefined} onClick={onNewDiscussion}>新讨论</Button>
+    </Tooltip>
+    {onOpenPalette && <Tooltip content="搜索讨论、项目或命令" shortcut={modK} side="bottom">
+      <button type="button" className="sb-search" onClick={onOpenPalette}>
+        <Search aria-hidden size={15} />
+        <span className="sb-search-label">搜索或命令</span>
+        <kbd className="kbd sb-search-kbd" aria-hidden>{modK}</kbd>
+      </button>
+    </Tooltip>}
     <div className="sb-scroll">
       <div className="sb-label"><span id="sb-projects">项目</span><IconButton size="sm" icon={Plus} label="新建项目" disabled={!ready} onClick={onNewRoom} /></div>
       {failed && <p className="sb-empty" role="alert">项目列表没有读出来。<button type="button" className="link-btn" onClick={onRetry}>重试</button></p>}

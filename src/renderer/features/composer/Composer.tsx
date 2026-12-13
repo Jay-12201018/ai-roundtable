@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { ArrowUp, AtSign, Check, ChevronDown, Clock, Ellipsis, EyeOff, ListOrdered, Pause, Pin, Play, Square, StepForward, Workflow } from 'lucide-react';
+import { motion } from 'motion/react';
+import { ArrowUp, AtSign, Check, ChevronDown, Clock, EyeOff, ListOrdered, Paperclip, Pause, Pin, Play, Plus, Square, StepForward, Workflow } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
 import type { ReasoningEffort } from '../../../shared/schemas/provider';
-import { Avatar, Button, IconButton, cx, useDismiss } from '../../components/ui';
+import { Avatar, Button, IconButton, PopoverMotion, SPRING_POP, SpringPresence, Tooltip, cx, useDismiss } from '../../components/ui';
 import type { RunApiContract } from '../../../shared/contracts/run';
 import type { ContinueDiscussionInput } from '../../../shared/schemas/continuation';
 import { canContinueRun, canDirectRun, nextSpeaker, nextSpeakerText, scheduledNext } from '../host/model';
@@ -12,7 +13,7 @@ import type { HostCommands } from '../host/useHostCommands';
 import { sendInterjection } from './interject';
 import { chatMentionQuery, mentionedMembers, mentionOptions, mentionQuery, type MentionOption } from './mention';
 import { continuationSummary, useContinuation } from './continuation';
-import { AttachImageButton, ImageTray } from '../attachments/images';
+import { AttachmentFilePicker, ImageTray, type AttachmentPickerHandle } from '../attachments/images';
 import { DocumentTray } from '../attachments/documents';
 import { useAttachmentInput, useDocumentDraft, type DocumentDraft, type DraftDocument } from '../attachments/useDocumentDraft';
 import { useImageDraft, type DraftImage, type ImageDraft } from '../attachments/useImageDraft';
@@ -72,18 +73,70 @@ export function writeRememberedBlindMode(value: boolean): void {
 export function BlindModeToggle({ value, onChange, disabled }: { value: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
   const Icon = value ? EyeOff : ListOrdered;
   return (
-    <button
-      type="button"
-      className={cx('chip', 'blind-toggle', value && 'is-on')}
-      aria-pressed={value}
-      aria-label={value ? '并行盲答：已开启，点击切换为依次轮流' : '依次轮流：已关闭并行盲答，点击开启'}
-      title="开放问题让成员同时背靠背独立回答（耗时降为 1×，零互相抄袭）；点名与集合聊仍按规则依次回应"
-      disabled={disabled}
-      onClick={() => onChange(!value)}
-    >
-      <Icon aria-hidden size={15} />
-      <span>{value ? '并行盲答' : '依次轮流'}</span>
-    </button>
+    <Tooltip content="开放提问让成员同时独立作答（耗时降为 1×，零互相抄袭）；点名仍依次回应">
+      <button
+        type="button"
+        className={cx('chip', 'blind-toggle', value && 'is-on')}
+        aria-pressed={value}
+        aria-label={value ? '并行盲答：已开启，点击切换为依次轮流' : '依次轮流：已关闭并行盲答，点击开启'}
+        disabled={disabled}
+        onClick={() => onChange(!value)}
+      >
+        <motion.span
+          key={value ? 'blind' : 'seq'}
+          className="chip-icon-spin"
+          initial={{ scale: 0.76, rotate: -14, opacity: 0.5 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={SPRING_POP}
+          aria-hidden
+        >
+          <Icon size={15} />
+        </motion.span>
+        <span>{value ? '并行盲答' : '依次轮流'}</span>
+      </button>
+    </Tooltip>
+  );
+}
+
+function CircularActionButton({
+  mode,
+  label,
+  disabled,
+  shortcut,
+  onClick,
+}: {
+  mode: 'send' | 'stop';
+  label: string;
+  disabled?: boolean;
+  shortcut?: string;
+  onClick: () => void;
+}) {
+  const isStop = mode === 'stop';
+  const ready = !isStop && !disabled;
+  return (
+    <Tooltip content={label} shortcut={shortcut}>
+      <motion.button
+        type="button"
+        className={cx('send-circle', isStop ? 'is-stop' : ready && 'is-ready')}
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+        animate={{ scale: isStop ? 1 : ready ? 1 : 0.96 }}
+        whileTap={!disabled ? { scale: 0.91 } : undefined}
+        transition={SPRING_POP}
+      >
+        <motion.span
+          key={isStop ? 'stop' : ready ? 'ready' : 'idle'}
+          className="send-circle-glyph"
+          initial={isStop ? { rotate: -45, scale: 0.72, opacity: 0.65 } : ready ? { scale: 0.82 } : false}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          transition={SPRING_POP}
+          aria-hidden
+        >
+          {isStop ? <Square size={12} fill="currentColor" strokeWidth={0} /> : <ArrowUp size={17} strokeWidth={2.2} />}
+        </motion.span>
+      </motion.button>
+    </Tooltip>
   );
 }
 
@@ -132,6 +185,8 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
   useDismiss(mentions.menu !== undefined, mentions.close, [chatDock]);
   const [moreOpen, setMoreOpen] = useState(false);
   const popover = useRef<HTMLDivElement>(null), trigger = useRef<HTMLDivElement>(null);
+  const attachPicker = useRef<AttachmentPickerHandle>(null);
+  const canAttach = Boolean(images?.available || documents?.available);
   const invalid = !settings.outputLimitValid;
   // An invalid value keeps its field open, so the reason the start button is disabled stays visible.
   const open = moreOpen || invalid;
@@ -163,16 +218,56 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
       {notices}
       {chat && <MentionStrip text={draft} members={chat.members} />}
       <div className="composer-stage">
-        {chat && mentions.menu && <MentionMenu id={`${panelId}-mention`} options={mentions.filtered} query={mentions.menu.query} active={mentions.active} onPick={mentions.pick} onHover={mentions.setActive} continuing={false} chat />}
-        {open && <div ref={popover} id={panelId} className="popover settings-pop" role="group" aria-label="更多设置">
-          <label className="field"><span>单次发言上限</span>
-            <span className="inline-field"><input className="input" style={{ width: 110 }} aria-label="单次输出上限（token）" inputMode="numeric" value={settings.outputLimitText}
-              aria-invalid={!settings.outputLimitValid} aria-describedby="output-limit-help" onChange={event => settings.setOutputLimitText(event.target.value)} /><span className="muted small">tokens</span></span>
-            {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员单次最多输出 tokens（模型的思考也算在内），超限时可续写。</span>
-              : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
-          </label>
-        </div>}
+        <SpringPresence>
+          {chat && mentions.menu && (
+            <MentionMenu
+              id={`${panelId}-mention`}
+              options={mentions.filtered}
+              query={mentions.menu.query}
+              active={mentions.active}
+              onPick={mentions.pick}
+              onHover={mentions.setActive}
+              continuing={false}
+              chat
+              origin={centered ? 'top' : 'bottom'}
+            />
+          )}
+        </SpringPresence>
+        <SpringPresence>
+          {open && (
+            <PopoverMotion
+              ref={popover}
+              id={panelId}
+              origin={centered ? 'top' : 'bottom'}
+              className="popover settings-pop"
+              role="group"
+              aria-label="更多设置"
+            >
+              {canAttach && (
+                <>
+                  <button
+                    type="button"
+                    className="pop-menu-item"
+                    onClick={() => { attachPicker.current?.open(); setMoreOpen(false); }}
+                  >
+                    <Paperclip aria-hidden size={15} />
+                    <span className="pop-menu-label">{documents?.available ? '添加图片或文档' : '添加图片'}</span>
+                    <small className="pop-menu-hint">拖拽或粘贴</small>
+                  </button>
+                  <hr className="pop-divider" />
+                </>
+              )}
+              <label className="field"><span>单次发言上限</span>
+                <span className="inline-field"><input className="input" style={{ width: 110 }} aria-label="单次输出上限（token）" inputMode="numeric" value={settings.outputLimitText}
+                  aria-invalid={!settings.outputLimitValid} aria-describedby="output-limit-help" onChange={event => settings.setOutputLimitText(event.target.value)} /><span className="muted small">tokens</span></span>
+                {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员单次最多输出 tokens（模型的思考也算在内），超限时可续写。</span>
+                  : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
+              </label>
+            </PopoverMotion>
+          )}
+        </SpringPresence>
         <div className={cx('composer', attachInput.dropping && 'is-dropping')}>
+          {(images || documents?.available) && <AttachmentFilePicker ref={attachPicker} draft={images ?? noImages} documentDraft={documents} />}
           {images && <ImageTray draft={images} notes={<>{!draft.trim() && hasImageItems && !hasDocItems && <p className="image-note muted" role="note">{chat ? '第一条消息要写一句文字，图片作为补充。' : '讨论目标要写一句文字，图片作为补充。'}</p>}<AudienceNotes notes={imageNotes} /></>} />}
           {documents && <DocumentTray draft={documents} api={attachmentApi} onPreview={onPreviewDocument} notes={!draft.trim() && hasDocItems ? <p className="image-note muted" role="note">{chat ? (hasImageItems ? '第一条消息要写一句文字，附件作为补充。' : '第一条消息要写一句文字，文档作为补充。') : (hasImageItems ? '讨论目标要写一句文字，附件作为补充。' : '讨论目标要写一句文字，文档作为补充。')}</p> : undefined} />}
           <div className="composer-text">
@@ -192,11 +287,28 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
           </div>
           <div className="composer-row">
             <div className="chips" ref={trigger}>
-              {(images || documents?.available) && <AttachImageButton draft={images ?? noImages} documentDraft={documents} />}
-              {chat && <button type="button" className="chip" aria-expanded={mentions.menu !== undefined} onClick={() => mentions.toggle()}><AtSign aria-hidden size={15} />点名</button>}
-              {settings.onOpenWorkflow && <button type="button" className="chip" onClick={settings.onOpenWorkflow} aria-label={`讨论方式：${settings.workflowLabel}`} title="选择谁在什么时候发言"><Workflow aria-hidden size={15} />{settings.workflowLabel}<ChevronDown aria-hidden size={14} /></button>}
-              {!chat && <label className={cx('chip', 'chip-check', settings.stepMode && 'is-on')} title="每位成员说完一次就停下，方便你插话或点名，再点「下一步」或「继续」">
-                <input type="checkbox" checked={settings.stepMode} onChange={event => settings.setStepMode(event.target.checked)} />每回合后暂停</label>}
+              <IconButton icon={Plus} label="更多设置" tooltip="添加附件与讨论设置" className="chip-icon composer-plus-btn" aria-expanded={open} aria-controls={panelId} onClick={() => setMoreOpen(value => !value)} />
+              {chat && (
+                <Tooltip content="点名成员 (@)">
+                  <button type="button" className="chip chip-icon" aria-label="点名" aria-expanded={mentions.menu !== undefined} onClick={() => mentions.toggle()}>
+                    <AtSign aria-hidden size={15} />
+                  </button>
+                </Tooltip>
+              )}
+              {settings.onOpenWorkflow && (
+                <Tooltip content="调整发言顺序与讨论阶段">
+                  <button type="button" className="chip" onClick={settings.onOpenWorkflow} aria-label={`讨论方式：${settings.workflowLabel}`}>
+                    <Workflow aria-hidden size={15} />{settings.workflowLabel}<ChevronDown aria-hidden size={13} />
+                  </button>
+                </Tooltip>
+              )}
+              {!chat && (
+                <Tooltip content="每位成员说完一次就停下，方便你插话或点名">
+                  <label className={cx('chip', 'chip-check', settings.stepMode && 'is-on')}>
+                    <input type="checkbox" checked={settings.stepMode} onChange={event => settings.setStepMode(event.target.checked)} />每回合后暂停
+                  </label>
+                </Tooltip>
+              )}
               <ReasoningEffortPicker
                 value={effortValue}
                 onChange={onEffortChange}
@@ -204,10 +316,11 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
                 readinessKnown={settings.reasoning?.readinessKnown}
               />
               {chat && <BlindModeToggle value={blindValue} onChange={onBlindChange} />}
-              <IconButton icon={Ellipsis} label="更多设置" className="chip-icon" aria-expanded={open} aria-controls={panelId} onClick={() => setMoreOpen(value => !value)} />
             </div>
             <div className="controls">
-              <Button variant="primary" className="slot" disabled={!startable} onClick={onStart}>{starting ? '正在开始…' : chat ? '发送' : '开始讨论'}</Button>
+              {chat
+                ? <CircularActionButton mode="send" label="发送" shortcut="Enter" disabled={!startable} onClick={onStart} />
+                : <Button variant="primary" className="slot" disabled={!startable} onClick={onStart}>{starting ? '正在开始…' : '开始讨论'}</Button>}
             </div>
           </div>
         </div>
@@ -233,29 +346,35 @@ function LiveControls({ controls }: { controls: RunControls }) {
   useEffect(() => { if (!controls.stop.enabled) setConfirming(false); }, [controls.stop.enabled]);
   const { status } = controls;
   return <div className="controls" role="group" aria-label="运行控制">
-    {confirming && controls.stop.enabled && <div ref={pop} id="stop-confirm" className="popover stop-pop" role="dialog" aria-label="确认停止运行"
-      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setConfirming(false); stopButton.current?.focus(); } }}>
-      <h3>停止这次讨论？</h3>
-      <p>{controls.inFlight
-        ? `${controls.speaker ? `${controls.speaker}正在发言，` : ''}停止会立即中止当前回合，并结束本次运行。已生成的部分文字会保留；这次请求已经发出，服务商可能已经计入用量。`
-        : '停止会结束本次运行，后续回合不再执行。已有发言都会保留。'}停止后不会自动继续。</p>
-      <div className="stop-actions">
-        <Button autoFocus onClick={() => { setConfirming(false); stopButton.current?.focus(); }}>不停止</Button>
-        <Button variant="danger" solid onClick={() => { setConfirming(false); controls.stop.run(); }}>停止讨论</Button>
-      </div>
-    </div>}
+    <SpringPresence>
+      {confirming && controls.stop.enabled && (
+        <PopoverMotion ref={pop} id="stop-confirm" origin="bottom" className="popover stop-pop" role="dialog" aria-label="确认停止运行"
+          onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setConfirming(false); stopButton.current?.focus(); } }}>
+          <h3>停止这次讨论？</h3>
+          <p>{controls.inFlight
+            ? `${controls.speaker ? `${controls.speaker}正在发言，` : ''}停止会立即中止当前回合，并结束本次运行。已生成的部分文字会保留；这次请求已经发出，服务商可能已经计入用量。`
+            : '停止会结束本次运行，后续回合不再执行。已有发言都会保留。'}停止后不会自动继续。</p>
+          <div className="stop-actions">
+            <Button autoFocus onClick={() => { setConfirming(false); stopButton.current?.focus(); }}>不停止</Button>
+            <Button variant="danger" solid onClick={() => { setConfirming(false); controls.stop.run(); }}>停止讨论</Button>
+          </div>
+        </PopoverMotion>
+      )}
+    </SpringPresence>
     <Button ref={stopButton} variant="danger" size="sm" icon={Square} disabled={!controls.stop.enabled} aria-expanded={confirming} aria-controls="stop-confirm"
       onClick={() => setConfirming(true)}>{status === 'cancelling' ? '正在停止…' : '停止'}</Button>
     <span className="controls-gap" aria-hidden />
-    <Button size="sm" icon={StepForward} disabled={!controls.step.enabled} title={controls.step.enabled ? '只让下一位说一次，然后再停下' : '暂停后可以单步'} onClick={controls.step.run}>下一步</Button>
+    <Tooltip content={controls.step.enabled ? '只让下一位说一次，然后再停下' : '暂停后可以单步'}>
+      <Button size="sm" icon={StepForward} disabled={!controls.step.enabled} onClick={controls.step.run}>下一步</Button>
+    </Tooltip>
     {status === 'paused'
       ? <Button variant="primary" className="slot" icon={Play} disabled={!controls.resume.enabled} onClick={controls.resume.run}>继续</Button>
       : <Button variant="primary" className="slot" icon={Pause} disabled={!controls.pause.enabled} onClick={controls.pause.run}>{status === 'pausing' ? '正在暂停…' : '暂停'}</Button>}
   </div>;
 }
 
-function MentionMenu({ id, options, query, active, onPick, onHover, continuing, chat }: { id: string; options: MentionOption[]; query: string; active: number; onPick: (option: MentionOption) => void; onHover: (index: number) => void; continuing: boolean; chat?: boolean }) {
-  return <div id={id} className="popover mention-pop" role="listbox" aria-label={chat ? '点名成员' : continuing ? '只让一位成员回应' : '点名下一位'}>
+function MentionMenu({ id, options, query, active, onPick, onHover, continuing, chat, origin = 'bottom' }: { id: string; options: MentionOption[]; query: string; active: number; onPick: (option: MentionOption) => void; onHover: (index: number) => void; continuing: boolean; chat?: boolean; origin?: 'top' | 'bottom' }) {
+  return <PopoverMotion origin={origin} id={id} className="popover mention-pop" role="listbox" aria-label={chat ? '点名成员' : continuing ? '只让一位成员回应' : '点名下一位'}>
     <h4>{chat ? '点名谁来回应' : continuing ? '只让一位成员回应' : '点名下一位发言'}</h4>
     {options.length === 0 && <p className="mention-empty">没有名字以“{query}”开头的成员。</p>}
     {options.map((option, index) => <button key={option.agentId} id={`${id}-${index}`} type="button" role="option" aria-selected={index === active} aria-disabled={!option.available}
@@ -265,7 +384,7 @@ function MentionMenu({ id, options, query, active, onPick, onHover, continuing, 
     </button>)}
     <p className="pop-foot">{chat ? '被 @ 的成员一定会回应，可同时点名多位。' : continuing ? '带 @ 仅该成员回应；不带 @ 则全员依次回应。'
       : '被点名成员插入一轮发言，不跳过原计划。'}</p>
-  </div>;
+  </PopoverMotion>;
 }
 
 /** D149: `@` in a group chat. While an IME is composing, what it holds is not a name yet, so the whole list stays up instead of "no such name". */
@@ -377,12 +496,23 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
           {round?.readFailed && <span className="strip-note">{readFailedNote(round.readFailure)}</span>}</span>
       </div>}
       {showDecision && <div className="next-strip decision-strip" role="group" aria-label="指定最终拍板">
-        <span className="decision-label">已听取 <b>{settledRound!.spoke.length}</b> 位成员观点 · 指定最终拍板：</span>
+        <Tooltip content="点选一位成员给出最终拍板">
+          <span className="decision-label">拍板</span>
+        </Tooltip>
         <div className="decision-pills">
-          {members.map(member => <button key={member.agentId} type="button"
-            className={cx('strip-pill', draft.trimStart().startsWith(`@${member.displayName} `) && 'is-picked')}
-            disabled={disabled} aria-label={`指定${member.displayName}做最终拍板`}
-            onClick={() => onPrefill(`@${member.displayName} 请综合以上各位的观点，明确取舍并给出最终拍板结论。`)}>{member.displayName}</button>)}
+          {members.map(member => (
+            <Tooltip key={member.agentId} content={`请 ${member.displayName} 综合以上观点给出最终拍板`}>
+              <button
+                type="button"
+                className={cx('strip-pill', draft.trimStart().startsWith(`@${member.displayName} `) && 'is-picked')}
+                disabled={disabled}
+                aria-label={`指定${member.displayName}做最终拍板`}
+                onClick={() => onPrefill(`@${member.displayName} 请综合以上各位的观点，明确取舍并给出最终拍板结论。`)}
+              >
+                {member.displayName}
+              </button>
+            </Tooltip>
+          ))}
         </div>
       </div>}
     </>;
@@ -431,6 +561,12 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   const [menu, setMenu] = useState<{ start: number; query: string } | undefined>();
   const [active, setActive] = useState(0);
   const menuId = useId();
+  const toolsId = useId();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsPop = useRef<HTMLDivElement>(null), toolsTrigger = useRef<HTMLButtonElement>(null);
+  const attachPicker = useRef<AttachmentPickerHandle>(null);
+  const closeTools = useCallback(() => setToolsOpen(false), []);
+  useDismiss(toolsOpen, closeTools, [toolsPop, toolsTrigger]);
   const dockRef = useRef<HTMLDivElement>(null);
   useAutosize(area, text);
   useEffect(() => {
@@ -591,11 +727,15 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   const placeholder = chat ? '继续提问，或输入 @ 点名…' : continuing ? '继续提问（所有成员按顺序各回应一次，输入 @ 只让一位回应）…'
     : ['error', 'cancelled', 'interrupted'].includes(status) ? '写下插话（讨论继续后生效）…'
     : '插话，或输入 @ 点名下一位…';
+  const canAttach = images.available || documents.available;
+  const canSendChat = hasContent && !busy && commands.available;
   return <div className="dock">
     <div className="dock-inner" ref={dockRef}>
       {notices}
-      {chat && chatMentions.menu && <MentionMenu id={menuId} options={filtered} query={chatMentions.menu.query} active={chatMentions.active} onPick={chatMentions.pick} onHover={chatMentions.setActive} continuing={false} chat />}
-      {!chat && menu && <MentionMenu id={menuId} options={filtered} query={menu.query} active={active} onPick={pick} onHover={setActive} continuing={continuing} />}
+      <SpringPresence>
+        {chat && chatMentions.menu && <MentionMenu id={menuId} options={filtered} query={chatMentions.menu.query} active={chatMentions.active} onPick={chatMentions.pick} onHover={chatMentions.setActive} continuing={false} chat />}
+        {!chat && menu && <MentionMenu id={menuId} options={filtered} query={menu.query} active={active} onPick={pick} onHover={setActive} continuing={continuing} />}
+      </SpringPresence>
       {chat && <ChatStatus snapshot={snapshot} disabled={busy || !commands.available} draft={text} onPrefill={prefill} />}
       {chat && <MentionStrip text={text} members={options} />}
       {continuing && <div className="next-strip" role="status" aria-label="继续后谁回应">
@@ -612,28 +752,110 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
         {!commands.pending && commands.notice && <p role="status">{commands.notice}</p>}
         {!commands.pending && commands.error && <p role="alert" className="field-error">{commands.error}</p>}
       </div>}
-      <div className={cx('composer', attachInput.dropping && 'is-dropping')}>
-        <ImageTray draft={images} notes={<AudienceNotes notes={imageNotes} />} />
-        <DocumentTray draft={documents} api={attachmentApi} onPreview={onPreviewDocument} />
-        <div className="composer-text">
-          <textarea ref={area} aria-label={chat ? '发消息' : continuing ? '继续讨论' : '主持人插话'} value={text} rows={2} placeholder={placeholder}
-            aria-controls={menu || chatMentions.menu ? menuId : undefined} aria-expanded={menu || chatMentions.menu ? true : undefined} aria-activedescendant={(menu || chatMentions.menu) && filtered[chat ? chatMentions.active : active] ? `${menuId}-${chat ? chatMentions.active : active}` : undefined}
-            onChange={event => { setText(event.target.value); const caret = event.target.selectionStart ?? event.target.value.length; if (chat) chatMentions.sync(event.target.value, caret); else syncMenu(event.target.value, caret); }}
-            onCompositionStart={() => { composing.current = true; chatMentions.setComposing(true); }}
-            onCompositionEnd={event => { composing.current = false; chatMentions.setComposing(false); if (chat) chatMentions.sync(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length); }}
-            onKeyDown={onKeyDown} />
-          <IconButton icon={ArrowUp} label={chat ? '发送' : continuing ? '发送并继续讨论' : '发送插话'} className="send" disabled={!hasContent || busy || !commands.available
-            || continuing && (continuation.preview?.available === false && continuation.preview.reason !== 'busy')} onClick={() => void send()} />
-        </div>
-        <div className="composer-row">
-          <div className="chips">
-            <AttachImageButton draft={images} documentDraft={documents} />
-            <button type="button" className="chip" aria-expanded={(chat ? chatMentions.menu : menu) !== undefined} aria-controls={menuId} onClick={() => chat ? chatMentions.toggle() : menu ? setMenu(undefined) : openMenu()}><AtSign aria-hidden size={15} />点名</button>
-            <ReasoningEffortPicker value={draftEffort} onChange={setDraftEffort} targets={resolvedTargets} readinessKnown={readinessKnown} disabled={busy} />
-            {chat && <BlindModeToggle value={blindValue} onChange={onBlindChange} disabled={busy} />}
-            <button type="button" className="chip" disabled={!text.trim() || busy || !instructionsWritable} title="把这段话作为持续指令：之后每位成员的每次发言都遵守，可随时修改或清除。图片和附件文档不会带进持续指令" onClick={() => void addInstruction()}><Pin aria-hidden size={15} />设为持续指令</button>
+      <div className="composer-stage">
+        <SpringPresence>
+          {toolsOpen && (
+            <PopoverMotion ref={toolsPop} id={toolsId} origin="bottom" className="popover tools-pop" role="group" aria-label="更多工具">
+              {canAttach && (
+                <button
+                  type="button"
+                  className="pop-menu-item"
+                  onClick={() => { attachPicker.current?.open(); setToolsOpen(false); }}
+                >
+                  <Paperclip aria-hidden size={15} />
+                  <span className="pop-menu-label">{documents.available ? '添加图片或文档' : '添加图片'}</span>
+                  <small className="pop-menu-hint">拖拽或粘贴</small>
+                </button>
+              )}
+              <button
+                type="button"
+                className="pop-menu-item"
+                disabled={!text.trim() || busy || !instructionsWritable}
+                onClick={() => { setToolsOpen(false); void addInstruction(); }}
+              >
+                <Pin aria-hidden size={15} />
+                <span className="pop-menu-label">设为持续指令</span>
+                <small className="pop-menu-hint">{!text.trim() ? '需先输入内容' : !instructionsWritable ? '仅发言阶段可设' : '全员每轮遵守'}</small>
+              </button>
+            </PopoverMotion>
+          )}
+        </SpringPresence>
+        <div className={cx('composer', attachInput.dropping && 'is-dropping')}>
+          <AttachmentFilePicker ref={attachPicker} draft={images} documentDraft={documents} />
+          <ImageTray draft={images} notes={<AudienceNotes notes={imageNotes} />} />
+          <DocumentTray draft={documents} api={attachmentApi} onPreview={onPreviewDocument} />
+          <div className="composer-text">
+            <textarea ref={area} aria-label={chat ? '发消息' : continuing ? '继续讨论' : '主持人插话'} value={text} rows={2} placeholder={placeholder}
+              aria-controls={menu || chatMentions.menu ? menuId : undefined} aria-expanded={menu || chatMentions.menu ? true : undefined} aria-activedescendant={(menu || chatMentions.menu) && filtered[chat ? chatMentions.active : active] ? `${menuId}-${chat ? chatMentions.active : active}` : undefined}
+              onChange={event => { setText(event.target.value); const caret = event.target.selectionStart ?? event.target.value.length; if (chat) chatMentions.sync(event.target.value, caret); else syncMenu(event.target.value, caret); }}
+              onCompositionStart={() => { composing.current = true; chatMentions.setComposing(true); }}
+              onCompositionEnd={event => { composing.current = false; chatMentions.setComposing(false); if (chat) chatMentions.sync(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length); }}
+              onKeyDown={onKeyDown} />
+            {!chat && (
+              <IconButton icon={ArrowUp} label={continuing ? '发送并继续讨论' : '发送插话'} className="send" disabled={!hasContent || busy || !commands.available
+                || continuing && (continuation.preview?.available === false && continuation.preview.reason !== 'busy')} onClick={() => void send()} />
+            )}
           </div>
-          {controls ? (chat ? <ChatControls controls={controls} /> : <LiveControls controls={controls} />) : <div className="controls">{settledSlot}</div>}
+          <div className="composer-row">
+            <div className="chips">
+              <IconButton
+                ref={toolsTrigger}
+                icon={Plus}
+                label="更多工具"
+                tooltip="添加附件或设为持续指令"
+                className="chip-icon composer-plus-btn"
+                aria-expanded={toolsOpen}
+                aria-controls={toolsId}
+                onClick={() => setToolsOpen(value => !value)}
+              />
+              <Tooltip content="点名成员 (@)">
+                <button
+                  type="button"
+                  className="chip chip-icon"
+                  aria-label="点名"
+                  aria-expanded={(chat ? chatMentions.menu : menu) !== undefined}
+                  aria-controls={menuId}
+                  onClick={() => chat ? chatMentions.toggle() : menu ? setMenu(undefined) : openMenu()}
+                >
+                  <AtSign aria-hidden size={15} />
+                </button>
+              </Tooltip>
+              <ReasoningEffortPicker value={draftEffort} onChange={setDraftEffort} targets={resolvedTargets} readinessKnown={readinessKnown} disabled={busy} />
+              {chat && <BlindModeToggle value={blindValue} onChange={onBlindChange} disabled={busy} />}
+            </div>
+            {chat ? (
+              <div className="controls" role={controls ? 'group' : undefined} aria-label={controls ? '运行控制' : undefined}>
+                {controls && !hasContent ? (
+                  <CircularActionButton
+                    mode="stop"
+                    label={controls.status === 'cancelling' ? '正在停止…' : '停止'}
+                    disabled={!controls.stop.enabled}
+                    onClick={controls.stop.run}
+                  />
+                ) : (
+                  <>
+                    {controls && (
+                      <CircularActionButton
+                        mode="stop"
+                        label={controls.status === 'cancelling' ? '正在停止…' : '停止'}
+                        disabled={!controls.stop.enabled}
+                        onClick={controls.stop.run}
+                      />
+                    )}
+                    <CircularActionButton
+                      mode="send"
+                      label="发送"
+                      shortcut="Enter"
+                      disabled={!canSendChat}
+                      onClick={() => void send()}
+                    />
+                  </>
+                )}
+              </div>
+            ) : (
+              controls ? <LiveControls controls={controls} /> : <div className="controls">{settledSlot}</div>
+            )}
+          </div>
         </div>
       </div>
       {!chat && status === 'paused' && <div className="dock-hint"><span>下一步：只让下一位说一次</span><span aria-hidden>·</span><span>继续：恢复自动轮流</span></div>}

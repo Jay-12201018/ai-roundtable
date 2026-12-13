@@ -144,15 +144,17 @@ test('任务 7C：文档与代码附件、项目参考文档库、按场勾选�
 
   // Reject unsupported executable gracefully before clean attachments.
   const badPath = writeFixtureFile(harness, 'bad.exe', Buffer.from([0x4d, 0x5a, 0x90]));
+  await page.locator('.composer-plus-btn').click();
   const badChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '添加附件' }).click();
+  await page.getByRole('button', { name: /添加图片或文档/u }).click();
   await (await badChooser).setFiles([badPath]);
   await expect(page.getByRole('alert')).toContainText('格式暂不支持');
 
   const codePath = writeFixtureFile(harness, 'router.ts', 'export const apiVersion = 2;\nexport const endpoint = "/v1/docs";\n');
   const pngPath = writeFixtureFile(harness, 'sketch.png', await createSamplePng(page));
+  await page.locator('.composer-plus-btn').click();
   const mixedChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '添加附件' }).click();
+  await page.getByRole('button', { name: /添加图片或文档/u }).click();
   await (await mixedChooser).setFiles([codePath, pngPath]);
 
   const draftDocs = page.getByRole('list', { name: /待发送的文档/u });
@@ -211,8 +213,9 @@ test('任务 7C：文档与代码附件、项目参考文档库、按场勾选�
 
   // 3. Doc-only continuation interjection (empty text box).
   const hotfixPath = writeFixtureFile(harness, 'hotfix.md', '# 热修复说明\n关键修复：URGENT_FIX_TOKEN。\n');
+  await page.locator('.composer-plus-btn').click();
   const hostChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '添加附件' }).click();
+  await page.getByRole('button', { name: /添加图片或文档/u }).click();
   await (await hostChooser).setFiles([hotfixPath]);
   await expect(page.getByRole('list', { name: /待发送的文档/u }).getByText('hotfix.md')).toBeVisible();
 
@@ -244,8 +247,9 @@ test('任务 7C：文档与代码附件、项目参考文档库、按场勾选�
   // 5. Attach an unsent draft doc, quit, restart, verify persisted docs survive while unsent draft is swept.
   await page.locator('.room-page').getByRole('button', { name: '新讨论' }).click();
   const unsentPath = writeFixtureFile(harness, 'unsent-draft.txt', 'UNSENT_DRAFT_SWEEP_ME');
+  await page.locator('.composer-plus-btn').click();
   const draftChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '添加附件' }).click();
+  await page.getByRole('button', { name: /添加图片或文档/u }).click();
   await (await draftChooser).setFiles([unsentPath]);
   await expect(page.getByRole('list', { name: /待发送的文档/u }).getByText('unsent-draft.txt')).toBeVisible();
 

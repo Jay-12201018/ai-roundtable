@@ -11,6 +11,8 @@ body {
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
+button:not(:disabled) { transition: transform .1s cubic-bezier(.16, 1, .3, 1); }
+button:not(:disabled):not(.no-press):not(.switch):active { transform: scale(.97); }
 h1, h2, h3, h4, p { overflow-wrap: anywhere; }
 :is(button, input, select, textarea, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
 ::selection { background: var(--accent-soft); color: var(--text); }
@@ -21,4 +23,5 @@ h1, h2, h3, h4, p { overflow-wrap: anywhere; }
 .tabular { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+  .shimmer-text { background: none !important; -webkit-text-fill-color: currentColor !important; color: var(--text-2) !important; }
 }

@@ -116,6 +116,7 @@ async function main() {
   const resume = await ui.point('继续', { noScroll: true });
   check(Math.abs(resume.left - pause.left) < 1.5 && Math.abs(resume.top - pause.top) < 1.5 && Math.abs(resume.w - pause.w) < 1.5, 'D098: 继续 takes the place of 暂停');
   await field('主持人插话'); await ime('suoyou', '所有金额精确到元，并标出依据。');
+  await click('更多工具');
   await click('设为持续指令');
   await until(`document.body.innerText.includes('已设为持续指令')`, 'instruction saved');
   snap = await runSnapshot();
@@ -191,7 +192,7 @@ async function main() {
   check(fixture.requests.length === before + 1, 'Opening the summary dialog sent nothing');
   await capture('summary-dialog-light', '摘要对话框');
   await click('取消', { scope: 'dialog.modal' });
-  await click('生成讨论摘要');
+  await click('生成摘要');
   await until(`document.querySelector('.summary-card')?.innerText.includes('之后的发言用它代替原文')`, 'summary in use', 30000);
   check(await js(`document.querySelectorAll('.msg.is-covered').length >= 1`), 'Covered originals are marked and still shown');
   await capture('summary-confirmed-light', '摘要生成后直接生效', '.summary-card');

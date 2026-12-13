@@ -1,6 +1,6 @@
 import { Code2, FilePenLine, RotateCcw, Scale, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { SCENARIO_PRESETS, findScenarioPreset, type ScenarioPreset } from '../../../shared/scenarios';
-import { cx } from '../../components/ui';
+import { Tooltip, cx } from '../../components/ui';
 
 const PRESET_ICONS: Record<ScenarioPreset['id'], LucideIcon> = {
   'tech-review': Code2,
@@ -47,32 +47,33 @@ export function ScenarioPresetsBar({
             const selected = activePresetId === preset.id;
             const Icon = PRESET_ICONS[preset.id];
             return (
-              <button
-                key={preset.id}
-                type="button"
-                className={cx('scenario-card', selected && 'is-selected')}
-                aria-pressed={selected}
-                disabled={locked}
-                title={`${preset.title}：${preset.subtitle}`}
-                onClick={() => onSelect(preset)}
-              >
-                <Icon aria-hidden size={14} strokeWidth={1.7} />
-                <span className="scenario-card-title">{preset.title}</span>
-              </button>
+              <Tooltip key={preset.id} content={preset.subtitle} side="bottom">
+                <button
+                  type="button"
+                  className={cx('scenario-card', selected && 'is-selected')}
+                  aria-pressed={selected}
+                  disabled={locked}
+                  onClick={() => onSelect(preset)}
+                >
+                  <Icon aria-hidden size={14} strokeWidth={1.7} />
+                  <span className="scenario-card-title">{preset.title}</span>
+                </button>
+              </Tooltip>
             );
           })}
         </div>
         {standalone && activePreset && onRestoreLineup && (
-          <button
-            type="button"
-            className="scenario-restore"
-            disabled={locked}
-            onClick={onRestoreLineup}
-            title="恢复常用阵容与默认群聊模式（保留输入内容）"
-          >
-            <RotateCcw aria-hidden size={12} strokeWidth={1.8} />
-            <span>恢复常用阵容</span>
-          </button>
+          <Tooltip content="恢复常用阵容与默认群聊模式（保留输入内容）" side="bottom">
+            <button
+              type="button"
+              className="scenario-restore"
+              disabled={locked}
+              onClick={onRestoreLineup}
+            >
+              <RotateCcw aria-hidden size={12} strokeWidth={1.8} />
+              <span>恢复常用阵容</span>
+            </button>
+          </Tooltip>
         )}
       </div>
       {error && (

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { LayoutGroup } from 'motion/react';
 import { Brain, Monitor, Moon, Plug, ShieldCheck, Sun, Users, type LucideIcon } from 'lucide-react';
 import type { ProviderConfiguration, ProviderReadiness, ProviderSettingsApiContract, ProviderSummary, RoomConfiguration, RoomManagementApiContract } from '../../../shared/contracts/configuration';
 import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { RoomPage } from '../rooms/RoomPage';
 import { defaultModelFor } from '../rooms/templates';
-import { Choice, Switch, cx } from '../../components/ui';
+import { Choice, SlidingPill, Switch, cx } from '../../components/ui';
 import { themeLabels, type Theme } from '../../theme/useTheme';
 import { ConnectWizard, type ConnectWizardProps } from './ConnectWizard';
 import { ServicesPanel } from './ServicesPanel';
@@ -78,9 +79,16 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
   // Opening 设置 reads the services afresh, so a change made elsewhere (another window, a restart) is never stale here.
   useEffect(() => { onProvidersChanged(); }, []);
   return <div className="settings-shell">
-    <nav className="settings-nav" aria-label="设置分类"><h1>设置</h1>
-      {sections.map(item => <button key={item.id} type="button" className="sb-item" aria-current={section === item.id ? 'page' : undefined} onClick={() => onSection(item.id)}>
-        <item.icon aria-hidden size={16} /><span className="t">{item.label}</span></button>)}</nav>
+    <LayoutGroup id="settings-nav">
+      <nav className="settings-nav" aria-label="设置分类"><h1>设置</h1>
+        {sections.map(item => {
+          const selected = section === item.id;
+          return <button key={item.id} type="button" className="sb-item nav-item-motion" aria-current={selected ? 'page' : undefined} onClick={() => onSection(item.id)}>
+            {selected && <SlidingPill layoutId="settings-nav-pill" className="settings-nav-pill" />}
+            <span className="nav-item-inner"><item.icon aria-hidden size={16} /><span className="t">{item.label}</span></span>
+          </button>;
+        })}</nav>
+    </LayoutGroup>
     <div className="page settings-content"><div className={cx('page-inner', 'settings-inner')}>
       {section === 'services' && <ServicesPanel api={api} providers={providers} loadState={providerLoadState} readiness={readiness.rows} onChanged={changed}
         onAdd={() => setWizard({})} onRekey={provider => setWizard({ rekey: provider })} />}
@@ -88,7 +96,7 @@ export function SettingsPage({ api, memory, providers, providerLoadState, onProv
         onRefreshModels={api.refreshModels ? async providerId => { await api.refreshModels!({ providerId, force: true }); changed(); } : undefined} />}
       {section === 'memory' && (memory ? <GlobalMemoryPanel api={memory} /> : <p role="alert" className="field-error">记忆服务暂时不可用。</p>)}
       {section === 'appearance' && <>
-        <div className="page-head"><div className="grow"><h1>外观</h1><p>切换界面主题与桌面提醒。</p></div></div>
+        <div className="page-head"><div className="grow"><h1>外观</h1></div></div>
         <div className="choice-grid theme-choices" role="group" aria-label="外观">{(['system', 'light', 'dark'] as Theme[]).map(value => {
           const Icon = themeIcons[value];
           return <Choice key={value} selected={theme === value} onSelect={() => setTheme(value)} title={themeLabels[value]} icon={<Icon aria-hidden size={18} />} />;

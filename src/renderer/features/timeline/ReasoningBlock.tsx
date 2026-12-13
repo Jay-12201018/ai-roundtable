@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
-import { IconButton, copyText, cx } from '../../components/ui';
+import { motion } from 'motion/react';
+import { Check, ChevronRight, Copy } from 'lucide-react';
+import { EASE_EMIL } from '../../components/ui/Motion';
+import { IconButton, ShimmerText, copyText, cx } from '../../components/ui';
 
 export type ReasoningBlockProps = {
   /** Message identity so switching versions resets any manual toggle state. */
@@ -97,11 +99,9 @@ export function ReasoningBlock({ messageId, reasoning, streaming, hasContent, el
           aria-controls={panelId}
           onClick={() => setManualOpen(!open)}
         >
-          {open
-            ? <ChevronDown className="reasoning-chevron" aria-hidden size={14} strokeWidth={2} />
-            : <ChevronRight className="reasoning-chevron" aria-hidden size={14} strokeWidth={2} />}
+          <ChevronRight className={cx('reasoning-chevron', open && 'is-open')} aria-hidden size={14} strokeWidth={2} />
           {thinkingLive && <span className="reasoning-dot" aria-hidden />}
-          <span className="reasoning-title">{title}</span>
+          <span className="reasoning-title">{thinkingLive ? <ShimmerText>{title}</ShimmerText> : title}</span>
           <span className="reasoning-meta">
             {thinkingLive ? (
               <>
@@ -126,7 +126,16 @@ export function ReasoningBlock({ messageId, reasoning, streaming, hasContent, el
         aria-label="思考过程内容"
         onScroll={onBodyScroll}
       >
-        {open ? reasoning : null}
+        {open ? (
+          <motion.div
+            key="reasoning-prose"
+            initial={{ opacity: 0, y: -3 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: EASE_EMIL }}
+          >
+            {reasoning}
+          </motion.div>
+        ) : null}
       </div>
     </div>
   );

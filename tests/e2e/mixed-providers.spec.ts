@@ -183,7 +183,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   await statusHas(page, '已暂停');
   await capture(running, 'paused', '暂停：这一回合说完才停。发言页脚显示 token 数；点开是输入、输出和缓存命中。');
 
-  await page.locator('.chip', { hasText: '点名' }).click();
+  await page.getByRole('button', { name: '点名' }).click();
   const box = page.getByRole('textbox', { name: '主持人插话' });
   await expect(page.getByRole('listbox', { name: '点名下一位' })).toBeVisible();
   await page.getByRole('option', { name: /小雨/u }).click();
@@ -218,7 +218,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   await expect(page.locator('.run-panel')).toContainText('费用由服务商收取，这里不估算');
   await capture(running, 'panel', '本场信息 › 进度：用量一行取代原来的预算卡片；没有空卡片。');
   const before = sent.length;
-  await page.getByRole('button', { name: '生成讨论摘要' }).click();
+  await page.getByRole('button', { name: '生成摘要' }).click();
   const summary = page.locator('.summary-card');
   await expect(summary).toContainText('之后的发言用它代替原文', { timeout: 30_000 });
   expect(discussionRequests(fixture).length, 'One click, one request').toBe(before + 1);
@@ -408,7 +408,9 @@ test('D143 the host picks the model: every model of a service is offered, nothin
   // Changing the service's default leaves the members as they are.
   await page.locator('.sidebar .sb-item', { hasText: '设置' }).click();
   const card = page.getByRole('region', { name: '通义千问' });
-  await expect(card).toContainText('默认模型只影响之后新建的成员');
+  await card.locator('.svc-model-group-head').first().hover();
+  await expect(page.getByRole('tooltip')).toContainText('默认模型只影响之后新建的成员');
+  await page.mouse.move(0, 0);
   await card.locator('.model-row', { hasText: 'qwen3.8-max' }).getByRole('button', { name: '设为默认' }).click();
   await expect(card.locator('.model-row', { hasText: 'qwen3.8-max' })).toContainText('默认');
   await capture(running, 'picked-default', '设置 › 模型服务：随时可以改默认模型，已有成员不变。');
@@ -730,7 +732,7 @@ test('when a service refuses: the page says what the service said in its own cod
   // A refused model list says the Key may be at fault, until a test settles it.
   fixture.modelListStatus = 401;
   await card.getByRole('button', { name: '刷新模型列表' }).click();
-  await expect(card).toContainText('可能是 Key 的问题，也可能是这家的接口不接受这种访问');
+  await expect(card).toContainText('列表接口认证未通过');
   await page.reload();
   await page.waitForSelector('.sidebar');
   await page.locator('.sidebar .sb-item', { hasText: '设置' }).click();
@@ -863,7 +865,7 @@ test('D143 a service\'s own list adds its new model: only its own, picked by the
   fixture.modelList = () => undefined;
   await page.locator('.sidebar .sb-item', { hasText: '设置' }).click();
   await card.getByRole('button', { name: '刷新模型列表' }).click();
-  await expect(card).toContainText('这家服务没有给出可用的模型列表，继续用内置列表');
+  await expect(card).toContainText('继续用内置列表');
   await expect(card.locator('.model-row', { hasText: 'deepseek-flash' })).toBeVisible();
   if (screens) writeFileSync(join(screens, 'captions.json'), JSON.stringify(captions, null, 1));
   await running.quit();

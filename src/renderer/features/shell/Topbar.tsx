@@ -120,8 +120,8 @@ export function Topbar({ title, titleTooltip, status, detail, members, panel, on
   };
 
   return <header className="topbar">
-    {onMenu && <IconButton icon={Menu} label="打开导航" onClick={onMenu} />}
-    {onExpandSidebar && <IconButton icon={PanelLeft} label="展开导航" title={`展开导航（${modPrefix}\\）`} onClick={onExpandSidebar} />}
+    {onMenu && <IconButton icon={Menu} label="打开导航" tooltipSide="bottom" onClick={onMenu} />}
+    {onExpandSidebar && <IconButton icon={PanelLeft} label="展开导航" shortcut={`${modPrefix}\\`} tooltipSide="bottom" onClick={onExpandSidebar} />}
     <div className="tb-title">
       {editing ? (
         <form className="tb-rename-form" onSubmit={event => { event.preventDefault(); void submit(); }} noValidate>
@@ -141,14 +141,14 @@ export function Topbar({ title, titleTooltip, status, detail, members, panel, on
             onKeyDown={handleInputKeyDown}
             onBlur={handleInputBlur}
           />
-          <IconButton size="sm" className="tb-rename-save" icon={Check} label="保存标题" disabled={saving} onClick={() => void submit()} />
-          <IconButton size="sm" className="tb-rename-cancel" icon={X} label="取消重命名" disabled={saving} onClick={cancelEdit} />
+          <IconButton size="sm" className="tb-rename-save" icon={Check} label="保存标题" tooltipSide="bottom" disabled={saving} onClick={() => void submit()} />
+          <IconButton size="sm" className="tb-rename-cancel" icon={X} label="取消重命名" tooltipSide="bottom" disabled={saving} onClick={cancelEdit} />
           {error && <span id="tb-rename-error" className="tb-rename-error" role="alert">{error}</span>}
         </form>
       ) : (
         <div className="tb-title-row">
           <h1 title={titleTooltip ?? title} onDoubleClick={canRename ? startEdit : undefined}>{title}</h1>
-          {canRename && <IconButton ref={renameBtnRef} size="sm" className="tb-rename-btn" icon={Pencil} label="重命名讨论" onClick={startEdit} />}
+          {canRename && <IconButton ref={renameBtnRef} size="sm" className="tb-rename-btn" icon={Pencil} label="重命名讨论" tooltipSide="bottom" onClick={startEdit} />}
         </div>
       )}
       {(status || detail) && <div className="tb-sub" role="status" aria-label="运行状态">{status}{detail && <span className="tb-detail">{detail}</span>}</div>}
@@ -156,7 +156,7 @@ export function Topbar({ title, titleTooltip, status, detail, members, panel, on
     <div className="tb-actions">
       {actions}
       {members && members.length > 0 && <span className="avatar-stack tb-members" title={`成员：${members.join('、')}`}>{members.slice(0, 5).map((name, index) => <Avatar key={`${name}-${index}`} name={name} size="sm" />)}</span>}
-      {panel && <IconButton icon={PanelRight} label="本场信息" title={`本场信息（${modPrefix}.）`} aria-expanded={panel.open} aria-controls={panel.controls} onClick={panel.onToggle} />}
+      {panel && <IconButton icon={PanelRight} label="本场信息" shortcut={`${modPrefix}.`} tooltipSide="bottom" aria-expanded={panel.open} aria-controls={panel.controls} onClick={panel.onToggle} />}
     </div>
   </header>;
 }

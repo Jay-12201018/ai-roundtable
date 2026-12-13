@@ -237,7 +237,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
     await expect(dsCard).toContainText('新发现 2 个模型');
     await expect(dsCard).toContainText('内置推荐');
     await expect(dsCard).toContainText('账号新发现');
-    await expect(dsCard).toContainText('来自服务商最新模型列表，若支持看图或思考将自动兼容');
+    await expect(dsCard).toContainText('来自服务商最新模型列表');
     await expect(dsCard.locator('.model-row', { hasText: 'deepseek-v9' })).toContainText('账号发现');
 
     await page.waitForTimeout(120);

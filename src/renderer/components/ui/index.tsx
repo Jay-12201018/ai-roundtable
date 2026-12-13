@@ -1,5 +1,8 @@
 import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentType, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
+import { CollapseMotion, EASE_EMIL, PopoverMotion, ShimmerText, SlidingPill, SPRING_GENTLE, SPRING_POP, SPRING_SNAPPY, SpringPresence } from './Motion';
+import { Tooltip } from './Tooltip';
 import './ui.css';
 import './page.css';
 
@@ -16,10 +19,26 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   </button>;
 });
 
-type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { label: string; icon: IconType; size?: 'sm' | 'md' };
-/** An icon-only button always carries its name, for screen readers and as a hover hint. */
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ label, icon: Icon, size = 'md', className, type = 'button', ...props }, ref) {
-  return <button ref={ref} type={type} aria-label={label} title={label} className={cx('icon-btn', size === 'sm' && 'is-sm', className)} {...props}><Icon aria-hidden strokeWidth={1.7} /></button>;
+type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+  label: string;
+  icon: IconType;
+  size?: 'sm' | 'md';
+  shortcut?: string;
+  tooltip?: string | false;
+  tooltipSide?: 'top' | 'bottom';
+};
+/** An icon-only button always carries its accessible name and a crisp spring tooltip on hover/focus. */
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { label, icon: Icon, size = 'md', shortcut, tooltip, tooltipSide = 'top', className, type = 'button', ...props },
+  ref,
+) {
+  const button = (
+    <button ref={ref} type={type} aria-label={label} className={cx('icon-btn', size === 'sm' && 'is-sm', className)} {...props}>
+      <Icon aria-hidden strokeWidth={1.7} />
+    </button>
+  );
+  if (tooltip === false) return button;
+  return <Tooltip content={tooltip ?? label} shortcut={shortcut} side={tooltipSide}>{button}</Tooltip>;
 });
 
 export function Pill({ tone = 'neutral', dot, icon: Icon, children }: { tone?: 'neutral' | 'live' | 'warn' | 'danger' | 'ok'; dot?: boolean; icon?: IconType; children: ReactNode }) {
@@ -81,12 +100,29 @@ export function Drawer({ side, label, open, onClose, children, className }: { si
     target?.focus();
   }, [open]);
   if (!open) return null;
+  const offset = side === 'left' ? -24 : 24;
   return <>
-    <div className="scrim" aria-hidden onClick={onClose} />
-    <div ref={panel} className={cx('drawer', `is-${side}`, className)} role="dialog" aria-modal="true" aria-label={label}
-      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } else trapTab(event, panel.current); }}>
+    <motion.div
+      className="scrim"
+      aria-hidden
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.16, ease: EASE_EMIL }}
+      onClick={onClose}
+    />
+    <motion.div
+      ref={panel}
+      className={cx('drawer', `is-${side}`, className)}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      initial={{ opacity: 0, x: offset }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={SPRING_GENTLE}
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } else trapTab(event, panel.current); }}
+    >
       {children}
-    </div>
+    </motion.div>
   </>;
 }
 
@@ -123,17 +159,23 @@ export function useDismiss(open: boolean, onClose: () => void, refs: Array<RefOb
 }
 
 export function Tabs<T extends string>({ label, tabs, value, onChange, idPrefix }: { label: string; tabs: Array<{ id: T; label: string; count?: number }>; value: T; onChange: (id: T) => void; idPrefix: string }) {
+  const groupId = useId();
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     const index = tabs.findIndex(tab => tab.id === value);
     const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
     onChange(next.id); document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
   };
-  return <div className="tabs" role="tablist" aria-label={label} onKeyDown={move}>
-    {tabs.map(tab => <button key={tab.id} id={`${idPrefix}-tab-${tab.id}`} type="button" role="tab" className="tab" aria-selected={tab.id === value}
-      aria-controls={`${idPrefix}-panel-${tab.id}`} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}>
-      {tab.label}{tab.count ? <span className="count">{tab.count}</span> : null}</button>)}
-  </div>;
+  return <LayoutGroup id={groupId}><div className="tabs" role="tablist" aria-label={label} onKeyDown={move}>
+    {tabs.map(tab => {
+      const selected = tab.id === value;
+      return <button key={tab.id} id={`${idPrefix}-tab-${tab.id}`} type="button" role="tab" className="tab" aria-selected={selected}
+        aria-controls={`${idPrefix}-panel-${tab.id}`} tabIndex={selected ? 0 : -1} onClick={() => onChange(tab.id)}>
+        {selected && <SlidingPill layoutId="tab-pill" className="tab-pill" />}
+        <span className="tab-inner">{tab.label}{tab.count ? <span className="count">{tab.count}</span> : null}</span>
+      </button>;
+    })}
+  </div></LayoutGroup>;
 }
 
 /** Copies text with the async clipboard, falling back to a hidden selection where that is unavailable. */
@@ -160,7 +202,11 @@ export function Field({ label, help, error, optional, className, children }: { l
 
 /** An on/off switch that always says what it switches, for screen readers and as a hover hint. */
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
-  return <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} title={label} disabled={disabled} onClick={() => onChange(!checked)} />;
+  return (
+    <Tooltip content={label}>
+      <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} />
+    </Tooltip>
+  );
 }
 
 /** A numbered step indicator: finished steps show a check, the current one is emphasised. */
@@ -178,4 +224,4 @@ export function Choice({ selected, onSelect, title, children, badge, disabled, i
   </button>;
 }
 
-export { cx };
+export { cx, CollapseMotion, PopoverMotion, ShimmerText, SlidingPill, SPRING_GENTLE, SPRING_POP, SPRING_SNAPPY, SpringPresence, Tooltip };

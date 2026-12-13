@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { LayoutGroup } from 'motion/react';
 import { Download } from 'lucide-react';
 import type { RoundtableApiContract } from '../../../shared/contracts/app';
 import type { UsageBucket, UsageRange, UsageReport } from '../../../shared/schemas/usage';
-import { Avatar, Button, cx } from '../../components/ui';
+import { Avatar, Button, SlidingPill, cx } from '../../components/ui';
 import './usage.css';
 
 type View = 'run' | 'model' | 'date' | 'kind';
@@ -81,9 +82,16 @@ export function UsagePage({ api, onOpenRun }: { api: Pick<RoundtableApiContract,
           <small>{totals.unknownRequests ? '次请求，见下方；不计入上面的 tokens' : '没有'}</small></div>
       </section>
       {totals.inFlightRequests > 0 && <p className="small muted usage-note">另有 {totals.inFlightRequests} 次请求正在进行，结束后计入。</p>}
-      <div className="seg usage-views" role="tablist" aria-label="汇总方式">
-        {views.map(item => <button type="button" role="tab" key={item.id} aria-selected={view === item.id} onClick={() => setView(item.id)}>{item.label}</button>)}
-      </div>
+      <LayoutGroup id="usage-views">
+        <div className="seg has-sliding usage-views" role="tablist" aria-label="汇总方式">
+          {views.map(item => (
+            <button type="button" role="tab" key={item.id} aria-selected={view === item.id} onClick={() => setView(item.id)}>
+              {view === item.id && <SlidingPill layoutId="usage-view-pill" className="seg-pill" />}
+              <span className="seg-inner">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </LayoutGroup>
       <div className="card table-card">
         <table className="data">
           <thead><tr><th scope="col">{views.find(item => item.id === view)!.column}</th><th scope="col">请求</th><th scope="col">输入 tokens</th><th scope="col">输出 tokens</th>

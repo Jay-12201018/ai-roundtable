@@ -64,7 +64,9 @@ describe('设置 › 模型服务', () => {
     show(api);
     const deepseekCard = card('DeepSeek');
     const button = await within(deepseekCard).findByRole('button', { name: '测试连接' });
-    expect(deepseekCard.textContent).toContain('可能产生极少的费用');
+    fireEvent.mouseEnter(button);
+    expect((await screen.findByRole('tooltip')).textContent).toContain('可能产生极少费用');
+    fireEvent.mouseLeave(button);
     fireEvent.click(button);
     await within(deepseekCard).findByText(/已收到回复，连接正常/u);
     expect(vi.mocked(api.testConnection).mock.calls.map(([input]) => input.level)).toEqual(['configuration', 'generation']);
@@ -177,7 +179,7 @@ describe('服务卡片的状态', () => {
 describe('模型列表的提示', () => {
   it('does not blame the Key when the list was refused, and points at what can tell', () => {
     const text = discoveryText({ outcome: 'authentication_failed', checkedAt: at });
-    expect(text).toContain('可能是 Key 的问题，也可能是这家的接口不接受这种访问');
+    expect(text).toContain('列表接口认证未通过');
     expect(text).toContain('测试连接');
     expect(discoveryText({ outcome: 'unsupported', checkedAt: at })).toContain('继续用内置列表');
     expect(discoveryText(null)).toContain('内置列表');

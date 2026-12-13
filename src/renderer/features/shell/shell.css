@@ -12,6 +12,10 @@
 
 .sidebar { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .sb-top { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 14px; }
+:root[data-platform="mac"] .sb-top { padding-top: 42px; -webkit-app-region: drag; }
+:root[data-platform="mac"] .drawer .sb-top { padding-top: 42px; }
+:root[data-platform="mac"] .sb-top :is(button, a, input, [role="button"]) { -webkit-app-region: no-drag; }
+.tt-disabled-wrap:has(> .sb-new) .sb-new { width: 100%; }
 .brand { display: flex; align-items: center; gap: 8px; flex: 1; font-weight: 600; font-size: 14.5px; letter-spacing: .01em; }
 .brand .logo { color: var(--accent); }
 .brand-home { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; border-radius: var(--r-sm); color: var(--text); text-align: left; }
@@ -81,6 +85,9 @@
 .warn-text { color: var(--warn) !important; }
 
 .topbar { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px 8px 20px; border-bottom: 1px solid var(--line); background: var(--bg); flex: none; }
+:root[data-platform="mac"] .topbar { -webkit-app-region: drag; }
+:root[data-platform="mac"] .app[data-sidebar="collapsed"] .topbar { padding-left: 86px; }
+:root[data-platform="mac"] .topbar :is(button, a, input, textarea, [role="button"], .tb-rename-form, .export-menu-wrap, .avatar-stack, .tb-title h1) { -webkit-app-region: no-drag; }
 .tb-title { flex: 1; min-width: 0; }
 .tb-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .tb-title h1 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -225,7 +232,7 @@
 /* Global ⌘K command & search palette */
 .palette-scrim { z-index: 59; }
 .palette {
-  position: fixed; left: 50%; top: min(14vh, 112px); transform: translateX(-50%); z-index: 60;
+  position: fixed; left: 0; right: 0; top: min(14vh, 112px); margin-inline: auto; z-index: 60;
   width: min(620px, calc(100vw - 32px)); max-height: min(520px, calc(100dvh - 120px));
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--surface); color: var(--text); border: 1px solid var(--hairline); border-radius: var(--r-md); box-shadow: var(--shadow-pop);

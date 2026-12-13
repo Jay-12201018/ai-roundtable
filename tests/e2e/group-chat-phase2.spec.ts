@@ -89,7 +89,7 @@ test('路径 A：开放提问全员独立表态后，通过原地胶囊指定最
 
   const decisionStrip = page.getByRole('group', { name: '指定最终拍板' });
   await expect(decisionStrip).toBeVisible();
-  await expect(decisionStrip).toContainText('已听取 3 位成员观点 · 指定最终拍板：');
+  await expect(decisionStrip).toContainText('拍板');
   await expect(decisionStrip.getByRole('button')).toHaveCount(3);
   await capture(running, '01-opinion-decision-strip');
 

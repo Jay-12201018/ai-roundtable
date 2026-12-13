@@ -476,7 +476,7 @@ describe('任务 7D：一键场景预设、消息分叉与目录保鲜', () => {
     await within(dsCard).findByText('内置推荐');
     expect(within(dsCard).getByText('账号新发现')).toBeTruthy();
     expect(within(dsCard).getByText('账号发现')).toBeTruthy();
-    expect(within(dsCard).getByText('来自服务商最新模型列表，若支持看图或思考将自动兼容')).toBeTruthy();
+    expect(within(dsCard).getByText('来自服务商最新模型列表')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '同步全部模型列表' }));
     await waitFor(() => expect(refreshModels.mock.calls.filter(([arg]) => arg.force === true)).toHaveLength(2));

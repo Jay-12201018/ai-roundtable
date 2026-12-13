@@ -3,7 +3,7 @@ import { Brain, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import type { Memory } from '../../../shared/schemas/memory';
 import { MEMORY_MAX_CHARS } from '../../../shared/schemas/memory';
-import { Button, Field, Modal, Switch, cx } from '../../components/ui';
+import { Button, CollapseMotion, Field, Modal, SpringPresence, Switch, cx } from '../../components/ui';
 import './memory.css';
 
 type MemoryScope = 'global' | 'project';
@@ -197,9 +197,9 @@ export function MemoryUsage({ api, roomId, roomKind }: { api: MemoryApiContract;
     finally { setLoading(false); }
   }, [api, roomId, roomKind]);
   useEffect(() => { void load(); }, [load]);
-  if (loading) return <p className="memory-usage muted" role="status">正在读取本场记忆…</p>;
+  if (loading) return null;
   if (failed) return <p className="memory-usage field-error" role="alert">本场记忆暂时无法读取。<button type="button" className="link-btn" onClick={() => void load()}>重试</button></p>;
-  if (!items.length) return <p className="memory-usage muted">本场当前没有使用记忆</p>;
+  if (!items.length) return null;
   const global = items.filter(item => item.scope === 'global');
   const project = items.filter(item => item.scope === 'project');
   const group = (label: string, values: Memory[]) => values.length ? <li key={label}><b>{label}（{values.length}）</b><ul>{values.map(item => <li key={item.id}>{item.content}</li>)}</ul></li> : null;
@@ -207,6 +207,12 @@ export function MemoryUsage({ api, roomId, roomKind }: { api: MemoryApiContract;
     <button type="button" className="memory-usage-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <Brain aria-hidden size={15} />本场当前使用了 {items.length} 条记忆<span className="memory-usage-hint">{open ? '收起' : '展开查看'}</span>
     </button>
-    {open && <ul className="memory-usage-list">{group('全局记忆', global)}{group('本项目记忆', project)}</ul>}
+    <SpringPresence>
+      {open && (
+        <CollapseMotion key="memory-list">
+          <ul className="memory-usage-list">{group('全局记忆', global)}{group('本项目记忆', project)}</ul>
+        </CollapseMotion>
+      )}
+    </SpringPresence>
   </div>;
 }

@@ -115,9 +115,13 @@ details.adv[open] > summary { margin-bottom: 12px; }
 .stat.is-warn { border-color: var(--warn-line); }
 .stat.is-warn strong { color: var(--warn); }
 .seg { display: inline-flex; padding: 2px; border-radius: var(--r-sm); background: var(--surface-2); gap: 2px; }
-.seg button { height: 28px; padding: 0 11px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; transition: background-color .12s ease, color .12s ease; }
+.seg button { height: 28px; padding: 0 11px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; transition: background-color .12s ease, color .12s ease, transform .1s cubic-bezier(.16, 1, .3, 1); }
 .seg button:hover:enabled { color: var(--text); }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
+.seg.has-sliding button { position: relative; transition: color .14s ease, transform .1s cubic-bezier(.16, 1, .3, 1); }
+.seg.has-sliding button .seg-inner { position: relative; z-index: 1; }
+.seg.has-sliding button[aria-pressed="true"], .seg.has-sliding button[aria-selected="true"] { background: transparent; box-shadow: none; }
+.seg.has-sliding .seg-pill { background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow-1); border-radius: 6px; }
 .table-card { overflow-x: auto; }
 .data { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .data th, .data td { padding: 11px 14px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
 import { useStore } from 'zustand';
 import { ArchiveRestore, Check, GitBranch, Plus } from 'lucide-react';
 import type { AgentConfiguration, ProviderSettingsApiContract, ProviderSummary, RoomConfiguration } from '../shared/contracts/configuration';
@@ -1089,8 +1090,8 @@ export function App() {
       reasoningTargets={hostReasoningTargets} readinessKnown={readinessKnown} focusNonce={hostFocusNonce}
       blind={{ value: blindMode, onChange: setBlindMode }}
       externalPrefill={hostPrefill?.runId === snapshot.runId ? { text: hostPrefill.text, nonce: hostPrefill.nonce } : undefined}
-      settledSlot={<Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
-        onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button>} />;
+      settledSlot={!snapshot.groupChat ? <Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
+        onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button> : undefined} />;
     return renderTaskComposer(false);
   })();
 
@@ -1107,7 +1108,7 @@ export function App() {
       onPrefillChallenge={!room?.archivedAt ? prefillBlindChallenge : undefined}
       header={<><MemoryUsage api={api.memory} roomId={snapshot.roomId} roomKind={room?.kind === 'project' ? 'project' : 'standalone'} />
         {snapshot.groupChat ? <><div className="sys-line">{groupChatMode.label}{runMembers?.length ? ` · ${runMembers.join('、')}` : ''}</div>
-        <article className="msg is-host" aria-label="主持人的第一条消息"><div className="host-label"><span>主持人</span></div><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} align="right" onPreview={setPreviewDoc} /><div className="bubble">{snapshot.execution?.task}</div></article></>
+        <article className="msg is-host" aria-label="主持人的第一条消息"><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} align="right" onPreview={setPreviewDoc} /><div className="bubble">{snapshot.execution?.task}</div></article></>
         : <><div className="goal-card"><div className="label">讨论目标</div><p>{snapshot.execution?.task?.trim() || '历史任务（目标未记录）'}</p><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} onPreview={setPreviewDoc} /></div>
         <div className="sys-line">{snapshot.workflow ? workflowTemplateLabels[snapshot.workflow.templateId] : '按顺序轮流发言'}{runMembers?.length ? ` · ${runMembers.join(' → ')}` : ''}</div></>}</>}
       footer={<RunNotices snapshot={snapshot} error={error} syncFailed={syncStatus === 'error'} onRetrySync={synchronizeHost}
@@ -1236,7 +1237,7 @@ export function App() {
         onChoose={() => setGenerateTarget({ kind: readerArtifact.kind, artifactId: readerArtifact.artifactId })} />
     : null;
 
-  return <div className="app app-shell" data-layout={layout}>
+  return <MotionConfig reducedMotion="user"><div className="app app-shell" data-layout={layout} data-sidebar={sidebarInline ? 'open' : 'collapsed'}>
     {sidebarInline && <div className="app-side" inert={anyOverlay || undefined}>{sidebar(false)}</div>}
     <main className="app-main" inert={anyOverlay || undefined}>
       {firstUse ? <>
@@ -1336,5 +1337,5 @@ export function App() {
       onSearch={paletteSearch}
       onSelectSearchHit={selectSearchHit}
     />
-  </div>;
+  </div></MotionConfig>;
 }

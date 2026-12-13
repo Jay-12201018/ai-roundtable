@@ -9,6 +9,10 @@
 .ctx-lead { margin-top: -4px !important; }
 .ctx-note { margin: 6px 0 0 !important; }
 .ctx-effort { margin: 6px 0 0 !important; }
+.ctx-kv { display: grid; gap: 5px; margin: 0; font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.ctx-kv > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ctx-kv dt { color: var(--text-3); flex: none; }
+.ctx-kv dd { margin: 0; color: var(--text-2); text-align: right; overflow-wrap: anywhere; }
 
 /* D182: context window pressure bar in 本场信息 › 进度. */
 .pressure-track {

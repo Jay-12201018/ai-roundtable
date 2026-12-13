@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
+import { LayoutGroup } from 'motion/react';
 import { ChevronDown, ChevronUp, CircleAlert, Image, ImageOff, Minus, Pencil, Plus } from 'lucide-react';
 import type { AgentConfiguration, AgentInput, CreateAgentInput, ProviderReadiness, ProviderSummary, RoomManagementApiContract } from '../../../shared/contracts/configuration';
-import { Avatar, IconButton, Tag, cx } from '../../components/ui';
+import { Avatar, CollapseMotion, IconButton, SlidingPill, SpringPresence, Tag, Tooltip, cx } from '../../components/ui';
 import { MAX_PARTICIPANTS, MIN_PARTICIPANTS, groupChatMode, isFixedPair, modeSummary, nextDraft, participantsFor, speakersOf, speakingOrder, templateLabel, templates, type DiscussionMode, type WorkflowDraft } from '../workflows/model';
 import { readRoomCount, writeRoomCount } from '../workflows/storage';
 import { MemberDialog, ModelOptions, modelChoice, modelOptions, modelValue } from './MemberDialog';
@@ -154,67 +155,87 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
         </span>
         {hasWarning && <Tag tone="warn">需处理模型</Tag>}
       </div>
-      <button
-        type="button"
-        className="setup-toggle"
-        aria-expanded={expanded}
-        aria-controls={bodyId}
-        disabled={hasWarning}
-        title={hasWarning ? '存在需处理的成员模型或配置提示，已保持展开' : expanded ? '收起成员与模式配置' : '调整成员、模型与讨论方式'}
-        onClick={toggleCollapsed}
-      >
-        <span>{expanded ? '收起' : '调整'}</span>
-        {expanded ? <ChevronUp aria-hidden size={14} /> : <ChevronDown aria-hidden size={14} />}
-      </button>
+      <Tooltip content={hasWarning ? '存在需处理的成员模型，已保持展开' : expanded ? '收起成员与模式配置' : '调整成员、模型与讨论方式'}>
+        <button
+          type="button"
+          className="setup-toggle"
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          disabled={hasWarning}
+          onClick={toggleCollapsed}
+        >
+          <span>{expanded ? '收起' : '调整'}</span>
+          {expanded ? <ChevronUp aria-hidden size={14} /> : <ChevronDown aria-hidden size={14} />}
+        </button>
+      </Tooltip>
     </div>
-    {expanded && <div className="setup-body" id={bodyId}>
-      <div className="setup-toolbar">
-        <div className="setup-modes" role="group" aria-label="讨论方式">
-          <div className="seg setup-seg"><button type="button" aria-pressed={template === groupChatMode.id} disabled={disabled} onClick={() => chooseMode(groupChatMode.id)}>{groupChatMode.label}</button></div>
-          <span className="setup-strict"><span className="setup-strict-label" id="setup-strict">更严格的流程</span>
-            <span className="seg setup-seg" role="group" aria-labelledby="setup-strict">{templates.map(item =>
-              <button key={item.id} type="button" aria-pressed={template === item.id} disabled={disabled} onClick={() => chooseMode(item.id)}>{item.label}</button>)}</span></span>
-        </div>
-        <div className="setup-count-wrap">
-          {fixed ? <span className="setup-fixed">固定 2 人</span>
-            : <span className="member-count" role="group" aria-label="几位成员">
-              <IconButton size="sm" icon={Minus} label="减少一位成员" disabled={disabled || count <= MIN_PARTICIPANTS} onClick={() => void arrange(template, count - 1)} />
-              <output className="member-count-value tabular" aria-live="polite">{count}</output>
-              <IconButton size="sm" icon={Plus} label="增加一位成员" disabled={disabled || count >= MAX_PARTICIPANTS} onClick={() => void arrange(template, count + 1)} /></span>}
-        </div>
-      </div>
-      <p className="small muted setup-hint">{modeSummary(template, draft, shown)}{!readOnly && template !== groupChatMode.id && <button type="button" className="link-btn setup-link" onClick={onCustomFlow}>自定义流程</button>}</p>
-      <div className="setup-members"><span className="setup-label">成员和模型</span>
-        {shown.length === 0 ? <p className="small muted setup-empty">{fixed ? '这个方式需要两位成员。' : '点上方加号添加成员。'}</p>
-          : <ol className="setup-list" aria-label="成员和模型">{memberRows.map(({ agent, value, busy, role, line, sight }) => (
-            <li key={agent.id} className="setup-row">
-              <Avatar name={agent.displayName} />
-              <div className="setup-who"><b>{agent.displayName}</b>{role && <> <Tag>{role}</Tag></>}
-                {sight && <small className="setup-vision">{sight === 'no' ? <ImageOff aria-hidden size={12} /> : <Image aria-hidden size={12} />}{imageSupportLabels[sight]}</small>}</div>
-              <select className="select input setup-model" aria-label={`${agent.displayName} 的模型`} value={value} disabled={busy || disabled}
-                onChange={event => void change(agent, modelChoice(event.target.value))}>
-                <ModelOptions options={options} value={value} emptyLabel={agent.builtInDemo ? '内置演示（不联网）' : undefined} />
-              </select>
-              <IconButton size="sm" icon={Pencil} label={`编辑「${agent.displayName}」`} disabled={busy || disabled} onClick={() => setEditor(agent)} />
-              {errors[agent.id] ? <p className="setup-note field-error" role="alert">{errors[agent.id]}</p>
-                : line.warn && <p className="setup-note small warn-text"><CircleAlert aria-hidden size={13} className="inline-icon" />{line.text}</p>}
-            </li>
-          ))}</ol>}
-      </div>
-      {!standalone && projectArtifacts && <fieldset className="setup-artifacts"><legend>带入项目成果</legend>
-        {projectArtifacts.length === 0 ? <p className="small muted">当前项目暂无有效成果。</p> : <div className="setup-artifact-options">{projectArtifacts.map(artifact => <label key={artifact.versionId} className="setup-artifact-option">
-          <input type="checkbox" checked={selectedArtifactVersionIds.includes(artifact.versionId)} disabled={disabled} onChange={event => {
-            const next = new Set(selectedArtifactVersionIds); if (event.target.checked) next.add(artifact.versionId); else next.delete(artifact.versionId); onArtifactSelectionChange?.([...next]);
-          }} />
-          <span><b>{artifact.title}</b><small>{artifactKindLabels[artifact.kind]} · {artifact.sourceDiscussion.task || artifact.sourceDiscussion.name}</small></span>
-        </label>)}</div>}
-      </fieldset>}
-      {error && <p className="field-error setup-message" role="alert">{error}</p>}
-      {notice && <p className="small muted setup-message" role="status">{notice}</p>}
-      <p className="small muted setup-foot">{standalone ? <>{activeScenarioTitle ? `当前为「${activeScenarioTitle}」阵容，改动仅用于本场。` : '成员来自常用阵容，这里的改动只用于这一场。'}{onOpenLineup && <button type="button" className="link-btn setup-link setup-link-first" onClick={onOpenLineup}>修改常用阵容</button>}</>
-        : '每位成员可以用不同的模型。这里改的是项目的成员和默认讨论方式，对这场和之后的讨论生效，已有讨论不变。'}
-        {!readOnly && realServices <= 1 && <button type="button" className="link-btn setup-link" onClick={onConnectMore}>连接更多模型服务</button>}</p>
-    </div>}
+    <SpringPresence>
+      {expanded && (
+        <CollapseMotion key="setup-body" className="setup-body" id={bodyId}>
+          <div className="setup-toolbar">
+            <LayoutGroup id={`setup-modes-${bodyId}`}>
+              <div className="setup-modes" role="group" aria-label="讨论方式">
+                <div className="seg has-sliding setup-seg">
+                  <button type="button" aria-pressed={template === groupChatMode.id} disabled={disabled} onClick={() => chooseMode(groupChatMode.id)}>
+                    {template === groupChatMode.id && <SlidingPill layoutId="setup-mode-pill" className="seg-pill" />}
+                    <span className="seg-inner">{groupChatMode.label}</span>
+                  </button>
+                </div>
+                <span className="setup-strict">
+                  <span className="setup-strict-label" id="setup-strict">更严格的流程</span>
+                  <span className="seg has-sliding setup-seg" role="group" aria-labelledby="setup-strict">
+                    {templates.map(item => (
+                      <button key={item.id} type="button" aria-pressed={template === item.id} disabled={disabled} onClick={() => chooseMode(item.id)}>
+                        {template === item.id && <SlidingPill layoutId="setup-mode-pill" className="seg-pill" />}
+                        <span className="seg-inner">{item.label}</span>
+                      </button>
+                    ))}
+                  </span>
+                </span>
+              </div>
+            </LayoutGroup>
+            <div className="setup-count-wrap">
+              {fixed ? <span className="setup-fixed">固定 2 人</span>
+                : <span className="member-count" role="group" aria-label="几位成员">
+                  <IconButton size="sm" icon={Minus} label="减少一位成员" disabled={disabled || count <= MIN_PARTICIPANTS} onClick={() => void arrange(template, count - 1)} />
+                  <output className="member-count-value tabular" aria-live="polite">{count}</output>
+                  <IconButton size="sm" icon={Plus} label="增加一位成员" disabled={disabled || count >= MAX_PARTICIPANTS} onClick={() => void arrange(template, count + 1)} /></span>}
+            </div>
+          </div>
+          <p className="small muted setup-hint">{modeSummary(template, draft, shown)}{!readOnly && template !== groupChatMode.id && <button type="button" className="link-btn setup-link" onClick={onCustomFlow}>自定义流程</button>}</p>
+          <div className="setup-members"><span className="setup-label">成员和模型</span>
+            {shown.length === 0 ? <p className="small muted setup-empty">{fixed ? '这个方式需要两位成员。' : '点上方加号添加成员。'}</p>
+              : <ol className="setup-list" aria-label="成员和模型">{memberRows.map(({ agent, value, busy, role, line, sight }) => (
+                <li key={agent.id} className="setup-row">
+                  <Avatar name={agent.displayName} />
+                  <div className="setup-who"><b>{agent.displayName}</b>{role && <> <Tag>{role}</Tag></>}
+                    {sight && <small className="setup-vision">{sight === 'no' ? <ImageOff aria-hidden size={12} /> : <Image aria-hidden size={12} />}{imageSupportLabels[sight]}</small>}</div>
+                  <select className="select input setup-model" aria-label={`${agent.displayName} 的模型`} value={value} disabled={busy || disabled}
+                    onChange={event => void change(agent, modelChoice(event.target.value))}>
+                    <ModelOptions options={options} value={value} emptyLabel={agent.builtInDemo ? '内置演示（不联网）' : undefined} />
+                  </select>
+                  <IconButton size="sm" icon={Pencil} label={`编辑「${agent.displayName}」`} disabled={busy || disabled} onClick={() => setEditor(agent)} />
+                  {errors[agent.id] ? <p className="setup-note field-error" role="alert">{errors[agent.id]}</p>
+                    : line.warn && <p className="setup-note small warn-text"><CircleAlert aria-hidden size={13} className="inline-icon" />{line.text}</p>}
+                </li>
+              ))}</ol>}
+          </div>
+          {!standalone && projectArtifacts && <fieldset className="setup-artifacts"><legend>带入项目成果</legend>
+            {projectArtifacts.length === 0 ? <p className="small muted">当前项目暂无有效成果。</p> : <div className="setup-artifact-options">{projectArtifacts.map(artifact => <label key={artifact.versionId} className="setup-artifact-option">
+              <input type="checkbox" checked={selectedArtifactVersionIds.includes(artifact.versionId)} disabled={disabled} onChange={event => {
+                const next = new Set(selectedArtifactVersionIds); if (event.target.checked) next.add(artifact.versionId); else next.delete(artifact.versionId); onArtifactSelectionChange?.([...next]);
+              }} />
+              <span><b>{artifact.title}</b><small>{artifactKindLabels[artifact.kind]} · {artifact.sourceDiscussion.task || artifact.sourceDiscussion.name}</small></span>
+            </label>)}</div>}
+          </fieldset>}
+          {error && <p className="field-error setup-message" role="alert">{error}</p>}
+          {notice && <p className="small muted setup-message" role="status">{notice}</p>}
+          <p className="small muted setup-foot">{standalone ? <>{activeScenarioTitle ? `当前为「${activeScenarioTitle}」阵容，改动仅用于本场。` : '成员来自常用阵容，这里的改动只用于这一场。'}{onOpenLineup && <button type="button" className="link-btn setup-link setup-link-first" onClick={onOpenLineup}>修改常用阵容</button>}</>
+            : '每位成员可以用不同的模型。这里改的是项目的成员和默认讨论方式，对这场和之后的讨论生效，已有讨论不变。'}
+            {!readOnly && realServices <= 1 && <button type="button" className="link-btn setup-link" onClick={onConnectMore}>连接更多模型服务</button>}</p>
+        </CollapseMotion>
+      )}
+    </SpringPresence>
     {editor && <MemberDialog key={editor.id} agent={editor} roomId={roomId} order={editor.displayOrder} providers={providers} readiness={readiness} onOpenSettings={onOpenSettings} onRefreshModels={onRefreshModels}
       onClose={() => setEditor(undefined)} onSave={async (input: CreateAgentInput) => {
         await api.updateAgent({ ...input, id: editor.id });

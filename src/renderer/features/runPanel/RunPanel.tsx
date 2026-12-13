@@ -4,7 +4,7 @@ import { networkPhaseText, upstreamText } from '../../../shared/schemas/error';
 import { documentKindLabels, type DocumentAttachment } from '../../../shared/schemas/document';
 import type { RunSnapshot } from '../../../shared/types/run';
 import { DocumentKindIcon, DocumentPreviewModal, formatDocTokens } from '../attachments/documents';
-import { Avatar, Button, IconButton, Pill, Tabs, cx } from '../../components/ui';
+import { Avatar, Button, IconButton, Pill, Tabs, Tooltip, cx } from '../../components/ui';
 import { durationStopText, runStatusLabel } from '../../locales/zhCN';
 import { HostTextArea } from '../host/HostTextArea';
 import { canContinueRun, canDirectRun, isContinuationTurn, nextSpeaker, nextSpeakerText, overrideCandidates, planTurnCount, scheduledNext, summaryWritable, timelineSlots, usedSummary } from '../host/model';
@@ -112,23 +112,24 @@ function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow, o
         <ul className="ctx-doc-list">
           {referenceDocs.map(({ doc, sourceLabel }) => (
             <li key={`${sourceLabel}:${doc.id}`}>
-              <button
-                type="button"
-                className="ctx-doc-item"
-                title={`点击预览：${doc.fileName}`}
-                onClick={() => preview(doc)}
-              >
-                <DocumentKindIcon kind={doc.kind} size={15} />
-                <span className="ctx-doc-info">
-                  <b>{doc.fileName}</b>
-                  <small>
-                    {sourceLabel} · {documentKindLabels[doc.kind]}
-                    {doc.pageCount ? ` · ${doc.pageCount} 页` : ''}
-                    {` · 约 ${formatDocTokens(doc.estimatedTokens)}`}
-                    {doc.truncated ? ' · 已截断' : ''}
-                  </small>
-                </span>
-              </button>
+              <Tooltip content={`点击预览：${doc.fileName}`}>
+                <button
+                  type="button"
+                  className="ctx-doc-item"
+                  onClick={() => preview(doc)}
+                >
+                  <DocumentKindIcon kind={doc.kind} size={15} />
+                  <span className="ctx-doc-info">
+                    <b>{doc.fileName}</b>
+                    <small>
+                      {sourceLabel} · {documentKindLabels[doc.kind]}
+                      {doc.pageCount ? ` · ${doc.pageCount} 页` : ''}
+                      {` · 约 ${formatDocTokens(doc.estimatedTokens)}`}
+                      {doc.truncated ? ' · 已截断' : ''}
+                    </small>
+                  </span>
+                </button>
+              </Tooltip>
             </li>
           ))}
         </ul>
@@ -143,18 +144,34 @@ function ProgressTab({ snapshot, onSummarize, onChooseSummary, onOpenWorkflow, o
             <span><span className="t">{stage.label}</span><span className="s">{stage.status} · {stage.completedTurns}/{stage.totalTurns} 回合</span></span></li>;
         })}</ol>
         <p className="small muted">下一步：{progress.nextStep}</p>
-      </> : snapshot.groupChat ? <p className="small muted ctx-lead">群聊 · {snapshot.groupChat.round ? `最新这条消息已有 ${snapshot.groupChat.round.turnsUsed} 次发言（上限 ${GROUP_CHAT_MAX_TURNS}），问过 ${snapshot.groupChat.round.scheduleCalls} 次调度（上限 ${GROUP_CHAT_MAX_SCHEDULES}）` : '等主持人发言'}{snapshot.execution?.elapsedExecutionMs ? ` · 用时 ${duration(snapshot.execution.elapsedExecutionMs)}` : ''}</p>
+      </> : snapshot.groupChat ? (
+        <dl className="ctx-kv">
+          <div>
+            <dt>模式</dt>
+            <dd>群聊{snapshot.groupChat.round ? ` · ${snapshot.groupChat.round.turnsUsed} 条发言 · ${snapshot.groupChat.round.scheduleCalls} 次调度` : ' · 等待主持人发言'}</dd>
+          </div>
+          {snapshot.execution?.elapsedExecutionMs ? (
+            <div>
+              <dt>用时</dt>
+              <dd>{duration(snapshot.execution.elapsedExecutionMs)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      )
       : <p className="small muted ctx-lead">成员按顺序轮流发言 · 计划 {Math.min(planTurnCount(snapshot), snapshot.execution?.maxTurns ?? 0)} / {snapshot.execution?.maxTurns ?? '—'} 回合{insertedText(snapshot)}{snapshot.execution?.elapsedExecutionMs ? ` · 用时 ${duration(snapshot.execution.elapsedExecutionMs)}` : ''}</p>}
       {snapshot.reasoningEffort && snapshot.reasoningEffort !== 'auto' && (
         <p className="small muted ctx-effort">当前思考强度：{reasoningEffortShortLabel(snapshot.reasoningEffort)}</p>
       )}
     </section>
     {onSummarize && <section className="ctx-sec"><h3>讨论摘要</h3>
-      <p className="small muted">{used ? `已用摘要替代第 1–${used.lastNumber} 条原文，可在此基础上续写。`
-        : `讨论较长时可手动整理摘要（${demoOnly ? '演示成员仅生成示例' : '发送 1 次请求，不自动触发'}）。`}</p>
-      <div className="inline-fields"><Button size="sm" disabled={!writable || numbered < 2} onClick={onSummarize}>生成讨论摘要</Button>
-        {onChooseSummary && <button type="button" className="link-btn small" disabled={!writable || numbered < 2} onClick={onChooseSummary}>选择范围和成员…</button>}</div>
-      {!writable && <p className="small muted">暂停或等当前请求结束后可生成。</p>}
+      {used && <p className="small muted">已用摘要替代第 1–{used.lastNumber} 条原文，可在此基础上续写。</p>}
+      <div className="inline-fields">
+        <Tooltip content={demoOnly ? '演示成员仅生成示例' : '发送 1 次请求整理上下文，不自动触发'}>
+          <Button size="sm" disabled={!writable || numbered < 2} onClick={onSummarize}>生成摘要</Button>
+        </Tooltip>
+        {onChooseSummary && <button type="button" className="link-btn small" disabled={!writable || numbered < 2} onClick={onChooseSummary}>选择范围和成员…</button>}
+      </div>
+      {!writable && <p className="small muted ctx-note">暂停或等当前请求结束后可生成。</p>}
     </section>}
     {internalPreview && <DocumentPreviewModal document={internalPreview} onClose={() => setInternalPreview(undefined)} />}
   </>;

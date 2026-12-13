@@ -147,17 +147,21 @@
   font-weight: 450;
   white-space: nowrap;
   box-shadow: var(--shadow-1);
-  transition: border-color .12s ease, background-color .12s ease, color .12s ease;
+  transition: border-color .14s ease, background-color .14s ease, color .14s ease, transform .14s cubic-bezier(.16, 1, .3, 1);
 }
 .scenario-card svg {
   flex: none;
   color: var(--text-3);
-  transition: color .12s ease;
+  transition: color .14s ease;
 }
 .scenario-card:hover:enabled {
   border-color: var(--hairline-hover);
   background: var(--surface-2);
   color: var(--text);
+  transform: translateY(-1px);
+}
+.scenario-card:active:enabled {
+  transform: scale(.97);
 }
 .scenario-card:hover:enabled svg {
   color: var(--text-2);

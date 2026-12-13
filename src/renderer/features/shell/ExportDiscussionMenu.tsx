@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy, Download, FileDown, TriangleAlert } from 'lucide-react';
 import type { ExportRunMarkdownInput, ExportRunMarkdownResult } from '../../../shared/contracts/run';
-import { Button, IconButton, copyText, cx, useDismiss } from '../../components/ui';
+import { Button, IconButton, PopoverMotion, SpringPresence, copyText, cx, useDismiss } from '../../components/ui';
 
 export type ExportDiscussionMenuProps = {
   runId: string;
@@ -113,7 +113,8 @@ export function ExportDiscussionMenu({
         ref={triggerRef}
         icon={Download}
         label="导出讨论"
-        title="导出讨论为 Markdown"
+        tooltip="导出为 Markdown"
+        tooltipSide="bottom"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => {
@@ -121,60 +122,62 @@ export function ExportDiscussionMenu({
           setOpen(value => !value);
         }}
       />
-      {open && (
-        <div id={menuId} className="popover export-menu" role="dialog" aria-label="导出为 Markdown">
-          <div className="export-menu-head">
-            <h4>导出为 Markdown</h4>
-          </div>
-          <div className="export-options">
-            <div className={cx('export-option', !hasReasoning && 'is-disabled')}>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={hasReasoning && includeReasoning}
-                  disabled={!hasReasoning || busy}
-                  onChange={event => setIncludeReasoning(event.target.checked)}
-                />
-                <span>包含思考过程</span>
-              </label>
-              {!hasReasoning && <span className="export-option-hint">本场暂无思考记录</span>}
+      <SpringPresence>
+        {open && (
+          <PopoverMotion id={menuId} origin="top" className="popover export-menu" role="dialog" aria-label="导出为 Markdown">
+            <div className="export-menu-head">
+              <h4>导出为 Markdown</h4>
             </div>
-            <div className={cx('export-option', effectiveArtifactCount === 0 && 'is-disabled')}>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={effectiveArtifactCount > 0 && includeArtifacts}
-                  disabled={effectiveArtifactCount === 0 || busy}
-                  onChange={event => setIncludeArtifacts(event.target.checked)}
-                />
-                <span>附带本场产物</span>
-              </label>
-              <span className="export-option-hint">
-                {effectiveArtifactCount > 0 ? `将附带 ${effectiveArtifactCount} 份有效产物` : '本场暂无有效产物'}
-              </span>
+            <div className="export-options">
+              <div className={cx('export-option', !hasReasoning && 'is-disabled')}>
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={hasReasoning && includeReasoning}
+                    disabled={!hasReasoning || busy}
+                    onChange={event => setIncludeReasoning(event.target.checked)}
+                  />
+                  <span>包含思考过程</span>
+                </label>
+                {!hasReasoning && <span className="export-option-hint">本场暂无思考记录</span>}
+              </div>
+              <div className={cx('export-option', effectiveArtifactCount === 0 && 'is-disabled')}>
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={effectiveArtifactCount > 0 && includeArtifacts}
+                    disabled={effectiveArtifactCount === 0 || busy}
+                    onChange={event => setIncludeArtifacts(event.target.checked)}
+                  />
+                  <span>附带本场产物</span>
+                </label>
+                <span className="export-option-hint">
+                  {effectiveArtifactCount > 0 ? `将附带 ${effectiveArtifactCount} 份有效产物` : '本场暂无有效产物'}
+                </span>
+              </div>
             </div>
-          </div>
-          <div className="export-menu-actions">
-            <Button size="sm" variant="primary" icon={Copy} disabled={busy} onClick={() => void handleExport('clipboard')}>
-              复制 Markdown
-            </Button>
-            <Button size="sm" icon={FileDown} disabled={busy} onClick={() => void handleExport('file')}>
-              保存为 .md 文件
-            </Button>
-          </div>
-          {feedback && (
-            <p
-              className={cx('export-menu-feedback', feedback.tone === 'ok' ? 'is-ok' : 'is-error')}
-              role={feedback.tone === 'error' ? 'alert' : 'status'}
-            >
-              {feedback.tone === 'ok'
-                ? <Check aria-hidden size={14} strokeWidth={2.2} />
-                : <TriangleAlert aria-hidden size={14} strokeWidth={2} />}
-              <span>{feedback.text}</span>
-            </p>
-          )}
-        </div>
-      )}
+            <div className="export-menu-actions">
+              <Button size="sm" variant="primary" icon={Copy} disabled={busy} onClick={() => void handleExport('clipboard')}>
+                复制 Markdown
+              </Button>
+              <Button size="sm" icon={FileDown} disabled={busy} onClick={() => void handleExport('file')}>
+                保存为 .md 文件
+              </Button>
+            </div>
+            {feedback && (
+              <p
+                className={cx('export-menu-feedback', feedback.tone === 'ok' ? 'is-ok' : 'is-error')}
+                role={feedback.tone === 'error' ? 'alert' : 'status'}
+              >
+                {feedback.tone === 'ok'
+                  ? <Check aria-hidden size={14} strokeWidth={2.2} />
+                  : <TriangleAlert aria-hidden size={14} strokeWidth={2} />}
+                <span>{feedback.text}</span>
+              </p>
+            )}
+          </PopoverMotion>
+        )}
+      </SpringPresence>
     </div>
   );
 }

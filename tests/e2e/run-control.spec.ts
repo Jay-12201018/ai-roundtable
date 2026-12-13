@@ -59,7 +59,7 @@ test('the host names the next speaker with @, through the IME, and that member s
   await page.getByRole('button', { name: '开始讨论' }).click();
   await streamed(page, 0, '起草者');
 
-  await page.locator('.chip', { hasText: '点名' }).click();
+  await page.getByRole('button', { name: '点名' }).click();
   await expect(page.getByRole('listbox', { name: '点名下一位' })).toBeVisible();
   const box = page.getByRole('textbox', { name: '主持人插话' });
   await expect(box, 'The chip hands the caret to the box, as a person would see it').toBeFocused();

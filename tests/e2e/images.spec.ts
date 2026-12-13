@@ -39,8 +39,9 @@ const drawn = async (page: Page, type: 'image/png' | 'image/jpeg' | 'image/webp'
 const fileIn = (harness: Harness, name: string, bytes: Buffer) => { const path = join(harness.profile, name); writeFileSync(path, bytes); return path; };
 
 async function attachWithPaperclip(page: Page, ...paths: string[]) {
+  await page.locator('.composer-plus-btn').click();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '添加附件' }).click();
+  await page.getByRole('button', { name: /添加图片/u }).click();
   await (await chooser).setFiles(paths);
 }
 /** The clipboard's own image and the app's own paste command. What was on the clipboard goes back afterwards. */

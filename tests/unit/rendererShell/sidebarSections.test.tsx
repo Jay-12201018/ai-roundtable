@@ -21,10 +21,13 @@ function show(extra: Partial<Parameters<typeof Sidebar>[0]> = {}) {
 }
 
 describe('the sidebar: 新讨论, 项目, 最近讨论 (D167)', () => {
-  it('starts a discussion from the top without a project, and says so', () => {
+  it('starts a discussion from the top without a project, and says so', async () => {
     const on = show();
     const button = screen.getByRole('button', { name: '新讨论' });
-    expect(button.getAttribute('title')).toContain('不用先建项目');
+    fireEvent.mouseEnter(button);
+    const tip = await screen.findByRole('tooltip');
+    expect(tip.textContent).toContain('直接开始新讨论');
+    fireEvent.mouseLeave(button);
     fireEvent.click(button);
     expect(on.onNewDiscussion).toHaveBeenCalledTimes(1);
     // On the 新讨论 page itself the button reads as where the host is.

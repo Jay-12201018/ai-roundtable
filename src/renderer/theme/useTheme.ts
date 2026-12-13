@@ -4,6 +4,16 @@ export type Theme = 'system' | 'light' | 'dark';
 export const themeLabels: Record<Theme, string> = { system: '跟随系统', light: '浅色', dark: '深色' };
 const key = 'roundtable.theme';
 
+/** Detects desktop macOS (excluding jsdom test environments) for hiddenInset titlebar framing. */
+export function isMacPlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/jsdom/iu.test(ua)) return false;
+  const navWithUaData = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const platform = navWithUaData.userAgentData?.platform || navigator.platform || ua;
+  return /mac/iu.test(platform);
+}
+
 /** Follow the system / light / dark: applied at once on the document and remembered on this computer. */
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(() => {
@@ -12,6 +22,8 @@ export function useTheme() {
   });
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    if (isMacPlatform()) document.documentElement.dataset.platform = 'mac';
+    else delete document.documentElement.dataset.platform;
     try { localStorage.setItem(key, theme); } catch { /* Appearance still applies for this window. */ }
   }, [theme]);
   return [theme, setTheme] as const;

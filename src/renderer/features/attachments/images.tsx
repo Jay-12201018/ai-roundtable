@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { ImageOff, LoaderCircle, Paperclip, X } from 'lucide-react';
 import { imageMediaTypeValues, imageUrl, MAX_IMAGES_PER_MESSAGE, type ImageAttachment } from '../../../shared/schemas/attachment';
 import { DOCUMENT_ACCEPT_ATTR } from '../../../shared/schemas/document';
 import { MAX_REQUEST_IMAGE_BYTES } from '../../../shared/schemas/provider';
-import { Button, IconButton, Modal, cx } from '../../components/ui';
+import { Button, IconButton, Modal, Tooltip, cx } from '../../components/ui';
 import { isImageFileCandidate, type DocumentDraft } from './useDocumentDraft';
 import type { ImageDraft } from './useImageDraft';
 import './images.css';
@@ -65,42 +65,68 @@ export function ImageTray({ draft, notes }: { draft: ImageDraft; notes?: ReactNo
   </div>;
 }
 
-/** Opens the system's file dialog; when document attachments are supported, routes selected files cleanly between images and documents. */
+export type AttachmentPickerHandle = { open: () => void };
+
+/** Hidden file input routing selected files cleanly between images and documents; kept mounted for paste/drop/tests. */
+export const AttachmentFilePicker = forwardRef<AttachmentPickerHandle, { draft: ImageDraft; documentDraft?: DocumentDraft }>(
+  function AttachmentFilePicker({ draft, documentDraft }, ref) {
+    const input = useRef<HTMLInputElement>(null);
+    const canDocs = Boolean(documentDraft?.available);
+    useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), []);
+    if (!draft.available && !canDocs) return null;
+    const accept = canDocs && draft.available
+      ? `${imageMediaTypeValues.join(',')},${DOCUMENT_ACCEPT_ATTR}`
+      : canDocs
+        ? DOCUMENT_ACCEPT_ATTR
+        : imageMediaTypeValues.join(',');
+    const handleFiles = (files: File[]) => {
+      if (!files.length) return;
+      if (!canDocs) {
+        draft.addFiles(files);
+        return;
+      }
+      const imgs: File[] = [];
+      const docs: File[] = [];
+      for (const file of files) {
+        if (isImageFileCandidate(file) && draft.available) imgs.push(file);
+        else docs.push(file);
+      }
+      if (imgs.length) draft.addFiles(imgs);
+      if (docs.length) documentDraft!.addFiles(docs);
+    };
+    return (
+      <input
+        ref={input}
+        className="image-file-input"
+        type="file"
+        tabIndex={-1}
+        aria-hidden
+        accept={accept}
+        multiple
+        onChange={event => { handleFiles([...event.target.files ?? []]); event.target.value = ''; }}
+      />
+    );
+  },
+);
+
+/** Standalone paperclip icon trigger delegating to AttachmentFilePicker. */
 export function AttachImageButton({ draft, documentDraft }: { draft: ImageDraft; documentDraft?: DocumentDraft }) {
-  const input = useRef<HTMLInputElement>(null);
+  const picker = useRef<AttachmentPickerHandle>(null);
   const canDocs = Boolean(documentDraft?.available);
   if (!draft.available && !canDocs) return null;
-  const accept = canDocs && draft.available
-    ? `${imageMediaTypeValues.join(',')},${DOCUMENT_ACCEPT_ATTR}`
-    : canDocs
-      ? DOCUMENT_ACCEPT_ATTR
-      : imageMediaTypeValues.join(',');
-  const handleFiles = (files: File[]) => {
-    if (!files.length) return;
-    if (!canDocs) {
-      draft.addFiles(files);
-      return;
-    }
-    const imgs: File[] = [];
-    const docs: File[] = [];
-    for (const file of files) {
-      if (isImageFileCandidate(file) && draft.available) imgs.push(file);
-      else docs.push(file);
-    }
-    if (imgs.length) draft.addFiles(imgs);
-    if (docs.length) documentDraft!.addFiles(docs);
-  };
+  const tip = canDocs
+    ? `添加图片或文档（支持拖拽或粘贴，最多 ${MAX_IMAGES_PER_MESSAGE} 张图 / 4 份文档）`
+    : `添加图片（支持拖拽或粘贴，每张 ≤ 10 MB，最多 ${MAX_IMAGES_PER_MESSAGE} 张）`;
   return <>
-    <input ref={input} className="image-file-input" type="file" tabIndex={-1} aria-hidden accept={accept} multiple
-      onChange={event => { handleFiles([...event.target.files ?? []]); event.target.value = ''; }} />
-    <IconButton
-      icon={Paperclip}
-      label={canDocs ? '添加附件' : '添加图片'}
-      className="chip-icon"
-      title={canDocs
-        ? `添加图片或文档，也可以粘贴或拖进来。图片支持 PNG/JPEG/WebP（最多 ${MAX_IMAGES_PER_MESSAGE} 张）；文档支持 PDF/Markdown/TXT/CSV/JSON 及常见代码文件（每条最多 4 份，单文件不超过 10 MB）`
-        : `添加图片，也可以粘贴或拖进来。支持 PNG、JPEG、WebP，每张不超过 10 MB，每条最多 ${MAX_IMAGES_PER_MESSAGE} 张`}
-      onClick={() => input.current?.click()}
-    />
+    <AttachmentFilePicker ref={picker} draft={draft} documentDraft={documentDraft} />
+    <Tooltip content={tip}>
+      <IconButton
+        icon={Paperclip}
+        label={canDocs ? '添加附件' : '添加图片'}
+        tooltip={false}
+        className="chip-icon"
+        onClick={() => picker.current?.open()}
+      />
+    </Tooltip>
   </>;
 }

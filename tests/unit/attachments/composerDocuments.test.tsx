@@ -131,7 +131,9 @@ describe('document & mixed attachment composer UX (D184)', () => {
 
     render(<TaskHarness api={api} />);
     const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(screen.getByRole('button', { name: '添加附件' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+    expect(screen.getByRole('button', { name: /添加图片或文档/u })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(picker.accept).toContain('image/png');
     expect(picker.accept).toContain('.pdf');
     expect(picker.accept).toContain('.ts');

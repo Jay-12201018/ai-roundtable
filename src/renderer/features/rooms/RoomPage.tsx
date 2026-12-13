@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { LayoutGroup } from 'motion/react';
 import { Archive, ArchiveRestore, CircleAlert, Ellipsis, GitBranch, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { AgentConfiguration, CreateAgentInput, ProviderReadiness, ProviderSummary, RoomConfiguration, RoomManagementApiContract, RunSummary } from '../../../shared/contracts/configuration';
 import type { AttachmentApiContract } from '../../../shared/contracts/app';
@@ -6,7 +7,7 @@ import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { artifactKindLabels, type ProjectArtifact } from '../../../shared/schemas/artifact';
 import type { DocumentAttachment } from '../../../shared/schemas/document';
 import { PROJECT_BRIEF_MAX_CHARS, createRoomInputSchema } from '../../../shared/schemas/configuration';
-import { Avatar, Button, Field, IconButton, Modal, Pill, Switch, Tag, cx, useDismiss } from '../../components/ui';
+import { Avatar, Button, Field, IconButton, Modal, Pill, SlidingPill, Switch, Tag, cx, useDismiss } from '../../components/ui';
 import { runStatusLabel } from '../../locales/zhCN';
 import { delistedText, modelBlockText } from '../settings/model';
 import { groupChatMode, templates, type DiscussionMode } from '../workflows/model';
@@ -210,12 +211,27 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
     {!lineup && mode && <section className="section" aria-labelledby="room-mode"><h2 id="room-mode"><span className="grow">默认讨论方式</span></h2>
       <p className="lead">这个项目里的新讨论默认用它；开始某一场之前，还可以在新讨论页改。已经开始的讨论不变。</p>
       <div className="card mode-card">
-        <div className="setup-modes" role="group" aria-labelledby="room-mode">
-          <div className="seg setup-seg"><button type="button" aria-pressed={mode.value === groupChatMode.id} disabled={busy || archivedRoom} onClick={() => mode.onPick(groupChatMode.id)}>{groupChatMode.label}</button></div>
-          <span className="setup-strict"><span className="setup-strict-label" id="room-mode-strict">更严格的流程</span>
-            <span className="seg setup-seg" role="group" aria-labelledby="room-mode-strict">{templates.map(item =>
-              <button key={item.id} type="button" aria-pressed={mode.value === item.id} disabled={busy || archivedRoom} onClick={() => mode.onPick(item.id)}>{item.label}</button>)}</span></span>
-        </div>
+        <LayoutGroup id={`room-modes-${room.id}`}>
+          <div className="setup-modes" role="group" aria-labelledby="room-mode">
+            <div className="seg has-sliding setup-seg">
+              <button type="button" aria-pressed={mode.value === groupChatMode.id} disabled={busy || archivedRoom} onClick={() => mode.onPick(groupChatMode.id)}>
+                {mode.value === groupChatMode.id && <SlidingPill layoutId="room-mode-pill" className="seg-pill" />}
+                <span className="seg-inner">{groupChatMode.label}</span>
+              </button>
+            </div>
+            <span className="setup-strict">
+              <span className="setup-strict-label" id="room-mode-strict">更严格的流程</span>
+              <span className="seg has-sliding setup-seg" role="group" aria-labelledby="room-mode-strict">
+                {templates.map(item => (
+                  <button key={item.id} type="button" aria-pressed={mode.value === item.id} disabled={busy || archivedRoom} onClick={() => mode.onPick(item.id)}>
+                    {mode.value === item.id && <SlidingPill layoutId="room-mode-pill" className="seg-pill" />}
+                    <span className="seg-inner">{item.label}</span>
+                  </button>
+                ))}
+              </span>
+            </span>
+          </div>
+        </LayoutGroup>
         <p className="small muted mode-detail"><GitBranch aria-hidden size={14} className="inline-icon" />{mode.detail}
           {!archivedRoom && mode.value !== groupChatMode.id && <button type="button" className="link-btn setup-link" onClick={mode.onCustomize}>自定义流程</button>}</p>
       </div></section>}

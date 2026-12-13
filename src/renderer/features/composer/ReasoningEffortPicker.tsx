@@ -3,7 +3,7 @@ import { Brain, Check, ChevronDown } from 'lucide-react';
 import type { ProviderReadiness, ProviderSummary } from '../../../shared/contracts/configuration';
 import { reasoningEffortSchema, type ReasoningEffort } from '../../../shared/schemas/provider';
 import { catalogServiceAt, reasoningBodyOf, serviceCatalog, type CatalogService } from '../../../shared/serviceCatalog';
-import { cx, useDismiss } from '../../components/ui';
+import { cx, PopoverMotion, SpringPresence, Tooltip, useDismiss } from '../../components/ui';
 
 export const REASONING_EFFORT_STORAGE_KEY = 'roundtable.reasoningEffort';
 
@@ -216,55 +216,58 @@ export function ReasoningEffortPicker({
 
   return (
     <div ref={rootRef} className="effort-picker" onKeyDown={onRootKeyDown}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={cx('chip', 'effort-trigger', value !== 'auto' && 'is-on', selectedHint.warn && value !== 'auto' && 'is-warn')}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-label={`思考强度：${current.shortLabel}`}
-        title={selectedHint.text}
-        disabled={disabled}
-        onClick={() => setOpen(prev => !prev)}
-      >
-        <Brain aria-hidden size={15} />
-        <span>思考：{current.shortLabel}</span>
-        <ChevronDown aria-hidden size={13} />
-      </button>
-      {open && (
-        <div id={menuId} className="popover effort-pop" role="listbox" aria-label="思考强度">
-          <h4>思考强度</h4>
-          <div className="effort-list">
-            {REASONING_EFFORT_OPTIONS.map((option, index) => {
-              const selected = option.value === value;
-              const active = index === activeIndex;
-              return (
-                <button
-                  key={option.value}
-                  ref={node => { optionRefs.current[index] = node; }}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  tabIndex={active ? 0 : -1}
-                  className={cx('effort-item', active && 'is-active', selected && 'is-selected')}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => commit(option.value)}
-                >
-                  <span className="effort-item-main">
-                    <span className="effort-item-title">{option.label}</span>
-                    <small className="effort-item-note">{option.note}</small>
-                  </span>
-                  {selected && <Check aria-hidden size={14} className="effort-check" />}
-                </button>
-              );
-            })}
-          </div>
-          <p className={cx('pop-foot', 'effort-foot', hint.warn && 'is-warn')} aria-live="polite">
-            {hint.text}
-          </p>
-        </div>
-      )}
+      <Tooltip content={`思考深度：${selectedHint.text}`}>
+        <button
+          ref={triggerRef}
+          type="button"
+          className={cx('chip', 'effort-trigger', value !== 'auto' && 'is-on', selectedHint.warn && value !== 'auto' && 'is-warn')}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          aria-label={`思考强度：${current.shortLabel}`}
+          disabled={disabled}
+          onClick={() => setOpen(prev => !prev)}
+        >
+          <Brain aria-hidden size={15} />
+          <span>{current.shortLabel}</span>
+          <ChevronDown aria-hidden size={12} />
+        </button>
+      </Tooltip>
+      <SpringPresence>
+        {open && (
+          <PopoverMotion id={menuId} className="popover effort-pop" role="listbox" aria-label="思考强度">
+            <h4>思考强度</h4>
+            <div className="effort-list">
+              {REASONING_EFFORT_OPTIONS.map((option, index) => {
+                const selected = option.value === value;
+                const active = index === activeIndex;
+                return (
+                  <button
+                    key={option.value}
+                    ref={node => { optionRefs.current[index] = node; }}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    tabIndex={active ? 0 : -1}
+                    className={cx('effort-item', active && 'is-active', selected && 'is-selected')}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => commit(option.value)}
+                  >
+                    <span className="effort-item-main">
+                      <span className="effort-item-title">{option.label}</span>
+                      <small className="effort-item-note">{option.note}</small>
+                    </span>
+                    {selected && <Check aria-hidden size={14} className="effort-check" />}
+                  </button>
+                );
+              })}
+            </div>
+            <p className={cx('pop-foot', 'effort-foot', hint.warn && 'is-warn')} aria-live="polite">
+              {hint.text}
+            </p>
+          </PopoverMotion>
+        )}
+      </SpringPresence>
     </div>
   );
 }

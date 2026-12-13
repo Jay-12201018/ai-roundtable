@@ -120,10 +120,12 @@ describe('讨论页记忆摘要', () => {
     expect(api.list).toHaveBeenCalledWith({ scope: 'project', projectRoomId: 'room-1' });
   });
 
-  it('shows zero when global memory is disabled', async () => {
+  it('stays hidden when global memory is disabled or unused', async () => {
     const { api } = fixture({ getSettings: vi.fn(async () => ({ enabled: false })) });
-    render(<MemoryUsage api={api} roomId="room-1" roomKind="project" />);
-    expect(await screen.findByText('本场当前没有使用记忆')).toBeTruthy();
+    const { container } = render(<MemoryUsage api={api} roomId="room-1" roomKind="project" />);
+    await waitFor(() => expect(api.getSettings).toHaveBeenCalledTimes(1));
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByText('本场当前没有使用记忆')).toBeNull();
     expect(api.list).not.toHaveBeenCalled();
   });
 });
