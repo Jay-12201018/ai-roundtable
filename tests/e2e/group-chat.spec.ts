@@ -45,7 +45,7 @@ test('群聊 is the default; the four stricter ways are one click away and still
   await open(running);
   await expandSetup(page);
   await expect(page.locator('.setup-seg [aria-pressed="true"]')).toHaveText('群聊');
-  await expect(page.locator('.setup-strict')).toContainText('更严格的流程');
+  await expect(page.locator('.setup-strict-label')).toContainText('更多方式');
   await expect(page.getByRole('button', { name: '自定义流程' })).toHaveCount(0);
   await expect(page.getByText('每回合后暂停')).toHaveCount(0);
   await capture(running, 'default-group-chat');

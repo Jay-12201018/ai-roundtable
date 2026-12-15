@@ -99,6 +99,13 @@ async function addMember(running: RunningApp, role: RegExp, name: string, option
 const discussionRequests = <T extends { maxTokens: number }>(fixture: { requests: T[] }) => fixture.requests.filter(request => request.maxTokens !== 8);
 
 const noSideScroll = (running: RunningApp) => running.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+async function closeSettings(page: Page) {
+  const closeBtn = page.getByRole('button', { name: '关闭设置' });
+  if (await closeBtn.isVisible()) {
+    await closeBtn.click();
+    await expect(closeBtn).toHaveCount(0);
+  }
+}
 
 test('paste a Key, start a discussion, then mix several services: name, pause, summarize, revoke, write an artifact, read the usage', async ({ harness }) => {
   test.setTimeout(240_000);
@@ -163,6 +170,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
 
   // The wizard made the first room, every member on DeepSeek. Give the others their own service.
   const roomName = (await starterProject(running)).name;
+  await closeSettings(page);
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
   await changeMember(running, '阿哲', { service: 'Kimi', id: 'kimi-k3.1-pro' });
   await changeMember(running, '小雨', { service: '智谱 GLM', id: 'glm-5.3' });
@@ -278,6 +286,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   await page.locator('dialog[open]').getByRole('button', { name: /^DeepSeek/u }).click();
   await capture(running, 'wizard-key-800', '800 宽、浅色：贴 Key 表单。');
   await page.locator('dialog[open]').getByRole('button', { name: '关闭' }).first().click();
+  await closeSettings(page);
   await page.getByRole('button', { name: '打开导航' }).click();
   await page.locator('.sb-item', { hasText: '用量' }).click();
   await capture(running, 'usage-800', '800 宽、浅色：用量页。');
@@ -329,6 +338,7 @@ test('D143 what an older version left behind: a service outside the catalog stay
   await capture(running, 'stopped-service-dark', '深色主题：旧版本留下的服务。');
   await theme(running, 'light');
 
+  await closeSettings(page);
   await page.locator('.sidebar .sb-item', { hasText: 'E2E 讨论' }).first().click();
   await expect(page.getByText('这个服务已不再支持，请换一个模型')).toBeVisible();
   await expect(page.getByText('这个模型已不再支持，请换一个')).toBeVisible();
@@ -414,6 +424,7 @@ test('D143 the host picks the model: every model of a service is offered, nothin
   await card.locator('.model-row', { hasText: 'qwen3.8-max' }).getByRole('button', { name: '设为默认' }).click();
   await expect(card.locator('.model-row', { hasText: 'qwen3.8-max' })).toContainText('默认');
   await capture(running, 'picked-default', '设置 › 模型服务：随时可以改默认模型，已有成员不变。');
+  await closeSettings(page);
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
   await expect(page.locator('.room-page').getByText('Qwen3.8 Flash · 可以使用')).toHaveCount(2);
   await expect(page.locator('.room-page').getByText('Qwen3.7 Max · 可以使用')).toHaveCount(1);
@@ -660,7 +671,7 @@ test('D146 a discussion that reaches its duration limit says so and carries on i
   await expect(page.getByText('阿哲的发言。').first()).toBeVisible({ timeout: 30_000 });
   await capture(running, 'limit-continued', '继续后没说完的这位成员重新回复，没有另开一场。');
   await expect(page.getByText(/讨论已完成/u).first()).toBeVisible({ timeout: 30_000 });
-  expect(await page.getByText('这场讨论达到了时长上限').count()).toBe(0);
+  await expect(page.getByText('这场讨论达到了时长上限')).toHaveCount(0);
   expect(attempts(), 'The stopped attempt stays beside the new one').toBeGreaterThan(before);
   await capture(running, 'limit-finished', '讨论完成：之前的发言都在，也没有再被上限掐断。');
 
@@ -695,6 +706,7 @@ test('when a service refuses: the page says what the service said in its own cod
   await theme(running, 'light');
 
   // The same in a discussion, and in 运行详情.
+  await closeSettings(page);
   const roomName = (await starterProject(running)).name;
   await newDiscussion(running, roomName, '试点方案。');
   await page.getByRole('button', { name: '开始讨论' }).click();
@@ -852,6 +864,7 @@ test('D143 a service\'s own list adds its new model: only its own, picked by the
   await expect(card.locator('.model-row', { hasText: 'deepseek-v4-pro' })).toContainText('服务商列表里已经没有这个模型，可能已下线');
   await expect(card.locator('.model-row', { hasText: 'deepseek-v9' })).toHaveCount(0);
   expect(fixture.modelListRequests.length, 'One press, one request').toBe(asked + 1);
+  await closeSettings(page);
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
   await expect(page.locator('.room-page').getByText('deepseek-v9 · 服务商列表里已经没有这个模型，可能已下线，请换一个')).toHaveCount(3);
   await capture(running, 'discover-delisted', '模型从服务商列表消失：成员的选择不变，写明可能已下线，由主持人决定。');
@@ -925,6 +938,7 @@ test('a member that thinks: the block stays out of the discussion, the wait says
   await card.getByLabel('最大输出（token）').fill('16000');
   await card.getByRole('button', { name: '保存' }).click();
   await expect(card).toContainText('最大输出 16,000');
+  await closeSettings(page);
   await (await projectRuns(running)).first().click();
   await note.getByRole('button', { name: '重新生成' }).click();
   await expect(page.getByText('综合者的结论。')).toBeVisible();

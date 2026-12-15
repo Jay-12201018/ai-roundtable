@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberOrb, memberOrbTone } from '../../../src/renderer/components/ui/MemberOrb';
-import { SettingsPage } from '../../../src/renderer/features/settings';
+import { ContextRing } from '../../../src/renderer/features/composer/ContextRing';
+import { SettingsModal, SettingsPage } from '../../../src/renderer/features/settings';
 import { RoundtableSeats, Topbar } from '../../../src/renderer/features/shell/Topbar';
+import { NextStepBar } from '../../../src/renderer/features/timeline';
 import {
   DEFAULT_ACCENT,
   DEFAULT_SURFACE,
@@ -249,5 +251,141 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
       />,
     );
     expect(screen.getByText('+2')).toBeTruthy();
+  });
+
+  it('renders ContextRing only when pressure is present, reflects ok/near/over tones, and toggles panel', () => {
+    const onToggle = vi.fn();
+    const { container, rerender } = render(<ContextRing onTogglePanel={onToggle} />);
+    expect(container.querySelector('.context-ring-btn')).toBeNull();
+
+    rerender(
+      <ContextRing
+        pressure={{
+          agentId: 'a1',
+          usedTokens: 3700,
+          inputBudgetTokens: 120000,
+          level: 'ok',
+          omittedMessages: 0,
+          summarizedMessages: 0,
+        }}
+        panelOpen={false}
+        onTogglePanel={onToggle}
+      />,
+    );
+    const okBtn = screen.getByRole('button', { name: '上下文水位 3%' });
+    expect(okBtn.className).toContain('is-ok');
+    expect(okBtn.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(okBtn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ContextRing
+        pressure={{
+          agentId: 'a1',
+          usedTokens: 96000,
+          inputBudgetTokens: 120000,
+          level: 'near',
+          omittedMessages: 0,
+          summarizedMessages: 0,
+        }}
+        panelOpen
+        onTogglePanel={onToggle}
+      />,
+    );
+    const nearBtn = screen.getByRole('button', { name: '上下文水位 80%' });
+    expect(nearBtn.className).toContain('is-near');
+    expect(nearBtn.className).toContain('is-open');
+
+    rerender(
+      <ContextRing
+        pressure={{
+          agentId: 'a1',
+          usedTokens: 114000,
+          inputBudgetTokens: 120000,
+          level: 'over',
+          omittedMessages: 1,
+          summarizedMessages: 0,
+        }}
+        onTogglePanel={onToggle}
+      />,
+    );
+    expect(screen.getByRole('button', { name: '上下文水位 95%' }).className).toContain('is-over');
+  });
+
+  it('opens SettingsModal centered over context, exposes token ceiling under 常用阵容, and closes via Escape or close button', async () => {
+    const onClose = vi.fn();
+    const onLimitChange = vi.fn();
+    const api = makeSettingsApi();
+    const lineupRooms = {
+      getLineup: vi.fn(async () => ({
+        id: 'lineup',
+        name: '常用阵容',
+        kind: 'lineup' as const,
+        objective: '',
+        createdAt: at,
+        updatedAt: at,
+      })),
+      listAgentConfigurations: vi.fn(async () => []),
+      listRooms: vi.fn(async () => []),
+    };
+
+    render(
+      <SettingsModal
+        open
+        onClose={onClose}
+        api={api}
+        providers={[mockSummary]}
+        providerLoadState="ready"
+        onProvidersChanged={vi.fn()}
+        theme="light"
+        setTheme={vi.fn()}
+        section="lineup"
+        onSection={vi.fn()}
+        rooms={lineupRooms as never}
+        outputLimit={{ value: '8192', valid: true, onChange: onLimitChange, onReset: vi.fn() }}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: '设置' });
+    expect(dialog.className).toContain('settings-modal');
+    const limitInput = await within(dialog).findByLabelText('单次输出上限（token）') as HTMLInputElement;
+    expect(limitInput.value).toBe('8192');
+    fireEvent.change(limitInput, { target: { value: '4096' } });
+    expect(onLimitChange).toHaveBeenCalledWith('4096');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭设置' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('consolidates NextStepBar synthesis, cross-examination, and 请某人拍板 actions into one toolbar', () => {
+    const onAnalyze = vi.fn();
+    const onPrefillChallenge = vi.fn();
+    const onPrefillDecision = vi.fn();
+    render(
+      <NextStepBar
+        mode="blind-pre"
+        canAnalyze
+        canPrefill
+        onAnalyze={onAnalyze}
+        onPrefillDefaultChallenge={onPrefillChallenge}
+        onPrefillDecision={onPrefillDecision}
+        decisionCandidates={[
+          { agentId: 'a', displayName: '林舟', roleTemplateId: '架构师' },
+          { agentId: 'b', displayName: '小雨', roleTemplateId: '批评者' },
+        ]}
+      />,
+    );
+
+    const toolbar = screen.getByRole('toolbar', { name: '下一步' });
+    fireEvent.click(within(toolbar).getByRole('button', { name: '提炼分歧' }));
+    expect(onAnalyze).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(toolbar).getByRole('button', { name: '交叉质疑' }));
+    expect(onPrefillChallenge).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(toolbar).getByRole('button', { name: '请某人拍板' }));
+    fireEvent.click(within(toolbar).getByRole('button', { name: '指定小雨做最终拍板' }));
+    expect(onPrefillDecision).toHaveBeenCalledWith('@小雨 请综合以上各位的观点，明确取舍并给出最终拍板结论。');
   });
 });

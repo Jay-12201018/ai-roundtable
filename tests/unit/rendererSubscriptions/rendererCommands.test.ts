@@ -186,7 +186,7 @@ describe('R13A start refusals', () => {
     state().setDraft('目标');
     await session.startRun(undefined, { outputTokenLimit: 40_000, mode: 'step' });
     expect(api.run.start).toHaveBeenCalledWith(expect.objectContaining({ outputTokenLimit: 40_000, mode: 'step' }));
-    expect(state().error).toBe('启动失败：单次输出上限超过了成员所用模型允许的最大值，请在“更多设置”里调小后再开始。');
+    expect(state().error).toBe('启动失败：单次输出上限超过了成员所用模型允许的最大值，请在“设置 › 常用阵容”里调小后再开始。');
     dispose();
   });
 });

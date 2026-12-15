@@ -78,7 +78,7 @@ type Props = {
   rooms?: RoomConfiguration[]; archived?: RoomConfiguration[]; counts?: ReadonlyMap<string, number>; runs: RunSummary[]; failed: boolean; runsFailed?: boolean; onRetry: () => void;
   recent?: StandaloneDiscussion[]; archivedRecent?: StandaloneDiscussion[]; recentFailed?: boolean;
   /** The room now open, and whether it is a 独立讨论 that has not started (the 新讨论 page). */
-  roomId?: string; composing?: boolean; runId?: string; page: string; ready: boolean; monthTokens?: string; noRealProvider?: boolean; emptyText?: string;
+  roomId?: string; composing?: boolean; runId?: string; page: string; settingsOpen?: boolean; ready: boolean; monthTokens?: string; noRealProvider?: boolean; emptyText?: string;
   onOpenRoom: (id: string) => void; onSelectRun: (id: string) => void; onNewDiscussion: () => void; onNewRoom: () => void; onNewInRoom?: (id: string) => void;
   onOpenPalette?: () => void;
   onArchiveDiscussion?: (roomId: string, archived: boolean) => void;
@@ -103,17 +103,18 @@ function Faces({ names }: { names: readonly string[] }) {
  * Left navigation (D189 frosted sidebar): zero dividing lines, MemberOrb stack for recent talks,
  * and motion layoutId floating pill highlight on active selection.
  */
-export function Sidebar({ rooms, archived = [], counts: _counts, runs, failed, runsFailed, onRetry, recent, archivedRecent = [], recentFailed, roomId, composing, runId, page, ready, monthTokens, noRealProvider, emptyText,
+export function Sidebar({ rooms, archived = [], counts: _counts, runs, failed, runsFailed, onRetry, recent, archivedRecent = [], recentFailed, roomId, composing, runId, page, settingsOpen = false, ready, monthTokens, noRealProvider, emptyText,
   onOpenRoom, onSelectRun, onNewDiscussion, onNewRoom, onNewInRoom, onOpenPalette, onArchiveDiscussion, onOpenUsage, onOpenSettings, onHome, onCollapse, onClose }: Props) {
   const [showAll, setShowAll] = useState(false);
   const [showAllRecent, setShowAllRecent] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [folded, setFolded] = useState<string | undefined>();
   useEffect(() => { setShowAll(false); setFolded(undefined); }, [roomId]);
+  const activeNav = settingsOpen ? 'settings' : page;
   const shown = showAll ? runs : runs.slice(0, RUNS_SHOWN);
   const runItem = (run: RunSummary) => {
     const title = titleOf(run);
-    const active = run.id === runId && page === 'discussion';
+    const active = run.id === runId && activeNav === 'discussion';
     const forkTitle = run.forkedFromRunId ? `分叉自另一场讨论的第 #${run.forkedAtMessageNumber ?? '?'} 条` : undefined;
     return <li key={run.id}>
       <button type="button" className="sb-item" aria-current={active ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
@@ -125,7 +126,7 @@ export function Sidebar({ rooms, archived = [], counts: _counts, runs, failed, r
     </li>;
   };
   const roomItem = (room: RoomConfiguration) => {
-    const current = room.id === roomId; const active = current && page === 'rooms';
+    const current = room.id === roomId; const active = current && activeNav === 'rooms';
     const open = current && !room.archivedAt && folded !== room.id;
     const Icon = open ? FolderOpen : Folder;
     return <li key={room.id} className={cx('sb-project', open && onNewInRoom && 'has-act')}>
@@ -145,7 +146,7 @@ export function Sidebar({ rooms, archived = [], counts: _counts, runs, failed, r
   };
   const recentItem = ({ room, run, members }: StandaloneDiscussion) => {
     const live = liveStatuses.includes(run.status); const title = titleOf(run); const archivedRow = Boolean(room.archivedAt);
-    const active = run.id === runId && page === 'discussion';
+    const active = run.id === runId && activeNav === 'discussion';
     const forkTitle = run.forkedFromRunId ? `分叉自另一场讨论的第 #${run.forkedAtMessageNumber ?? '?'} 条` : undefined;
     return <li key={run.id} className="sb-recent">
       <button type="button" className="sb-item" aria-current={active ? 'page' : undefined} onClick={() => onSelectRun(run.id)}
@@ -161,7 +162,7 @@ export function Sidebar({ rooms, archived = [], counts: _counts, runs, failed, r
   };
   const recentShown = showAllRecent ? recent ?? [] : (recent ?? []).slice(0, RECENT_SHOWN);
   const archivedCount = archived.length + archivedRecent.length;
-  const newActive = Boolean(composing && page === 'discussion');
+  const newActive = Boolean(composing && activeNav === 'discussion');
   return (
     <LayoutGroup id={onClose ? 'sidebar-drawer-nav' : 'sidebar-nav'}>
       <nav className="sidebar" aria-label="应用导航">
@@ -202,12 +203,12 @@ export function Sidebar({ rooms, archived = [], counts: _counts, runs, failed, r
           </div>}
         </div>
         <div className="sb-foot">
-          <button type="button" className="sb-item" aria-current={page === 'usage' ? 'page' : undefined} aria-label="用量" aria-describedby={monthTokens ? 'sb-month' : undefined} onClick={onOpenUsage}>
-            {page === 'usage' && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
+          <button type="button" className="sb-item" aria-current={activeNav === 'usage' ? 'page' : undefined} aria-label="用量" aria-describedby={monthTokens ? 'sb-month' : undefined} onClick={onOpenUsage}>
+            {activeNav === 'usage' && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
             <ChartColumn aria-hidden size={16} /><span className="t">用量</span>{monthTokens && <span className="meta" id="sb-month" aria-hidden>本月 {monthTokens}</span>}
           </button>
-          <button type="button" className="sb-item" aria-current={page === 'settings' ? 'page' : undefined} aria-label="设置" aria-describedby={noRealProvider ? 'sb-no-model' : undefined} onClick={onOpenSettings}>
-            {page === 'settings' && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
+          <button type="button" className="sb-item" aria-current={activeNav === 'settings' ? 'page' : undefined} aria-label="设置" aria-describedby={noRealProvider ? 'sb-no-model' : undefined} onClick={onOpenSettings}>
+            {activeNav === 'settings' && <SlidingPill layoutId="sidebar-nav-pill" className="sb-active-pill" />}
             <Settings2 aria-hidden size={16} /><span className="t">设置</span>{noRealProvider && <span className="meta warn-text" id="sb-no-model" aria-hidden>未连接模型</span>}
           </button>
         </div>

@@ -178,7 +178,7 @@ describe('D149 群聊 is how a room talks unless it chose otherwise', () => {
   });
   it('the four stricter ways are one click away under their own label, and go on working', async () => {
     const f = fixture([], { mode: 'group-chat' }); localStorage.clear(); await open();
-    expect(document.querySelector('.setup-strict-label')?.textContent).toBe('更严格的流程');
+    expect(document.querySelector('.setup-strict-label')?.textContent).toBe('更多方式');
     for (const name of ['自由讨论', '双人对话', '审查修订链', '深度辩论']) expect(screen.getByRole('button', { name })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '自由讨论' }));
     await waitFor(() => expect(chosen()).toBe('自由讨论'));

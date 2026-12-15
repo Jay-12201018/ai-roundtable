@@ -4,8 +4,14 @@
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
 }
 .dock:not(.is-centered)::before {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: -32px;
-  background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--island-bg) 78%, transparent) 46%, var(--island-bg) 96%);
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: -54px;
+  background: linear-gradient(
+    to top,
+    var(--island-bg) 0%,
+    var(--island-bg) 58%,
+    color-mix(in srgb, var(--island-bg) 88%, transparent) 78%,
+    transparent 100%
+  );
   pointer-events: none; z-index: 0;
 }
 .dock-inner { position: relative; z-index: 1; max-width: var(--reading-width); margin: 0 auto; }
@@ -34,13 +40,15 @@
 .dock.is-centered .tools-pop,
 .dock.is-centered .mention-pop,
 .dock.is-centered .effort-pop { top: calc(100% + 6px); bottom: auto; max-height: min(440px, 60dvh); }
-.next-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 4px 8px; font-size: 13px; line-height: 20px; color: var(--text-2); }
-.next-strip svg { flex: none; align-self: flex-start; margin-top: 3px; color: var(--text-3); }
-.next-strip > span { flex: 1 1 0; min-width: 0; }
+.next-strip { display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; margin: 0 4px 8px; font-size: 12.5px; line-height: 19px; color: var(--text-2); text-align: center; }
+.next-strip.chat-status > span.strip-mark { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--accent); }
+.next-strip > span:not(.strip-mark):not(.decision-label) { flex: 0 1 auto; min-width: 0; }
+.next-strip svg { flex: none; color: var(--text-3); }
 .next-strip b { color: var(--text); font-weight: 600; }
 .next-strip .strip-warn { display: block; color: var(--warn); }
 .next-strip .strip-note { display: block; color: var(--text-3, var(--muted)); }
 .next-strip.decision-strip { gap: 6px 8px; }
+.next-strip.next-strip-decision { justify-content: center; margin-bottom: 10px; }
 .next-strip > .decision-label { flex: 0 1 auto; font-size: 12px; font-weight: 500; color: var(--text-3); cursor: default; }
 .decision-pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .strip-pill {
@@ -182,3 +190,23 @@
 .composer-blocked .link-btn { margin-left: 6px; }
 .composer-target { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 13px; line-height: 20px; color: var(--text-2); overflow-wrap: anywhere; }
 .composer-target svg { flex: none; margin-top: 3px; }
+
+/* D189 stage-2: embedded Claude-Code-style context pressure ring next to the send button. */
+.context-ring-btn {
+  display: inline-grid; place-items: center;
+  width: 28px; height: 28px; padding: 0; flex: none;
+  border: 0; border-radius: 999px;
+  background: transparent; cursor: pointer;
+  transition: background-color .15s ease, transform .12s cubic-bezier(.16, 1, .3, 1);
+}
+.context-ring-btn:hover { background: var(--surface-2); }
+.context-ring-btn.is-open { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+.context-ring-btn:active { transform: scale(0.94); }
+.context-ring-svg { display: block; overflow: visible; }
+.context-ring-track { stroke: color-mix(in srgb, var(--text-3) 26%, transparent); }
+.context-ring-arc {
+  stroke: var(--accent);
+  transition: stroke-dashoffset .36s cubic-bezier(.16, 1, .3, 1), stroke .2s ease;
+}
+.context-ring-btn.is-near .context-ring-arc { stroke: var(--warn); }
+.context-ring-btn.is-over .context-ring-arc { stroke: var(--danger); }

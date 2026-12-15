@@ -212,10 +212,8 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   }
   expect(new Set(reqByMember.keys())).toEqual(new Set(['林舟', '阿哲', '小雨']));
 
-  // Live streaming UI must display all 3 members simultaneously with blind indicator.
-  await expect(page.getByRole('status', { name: '谁在说话' })).toContainText(
-    '林舟、阿哲、小雨 正在并行盲答（彼此不可见）',
-  );
+  // Live streaming UI must display all 3 members simultaneously with blind indicator in Topbar (zero duplicate bottom banner).
+  await expect(page.getByRole('status', { name: '谁在说话' })).toHaveCount(0);
   await expect(page.locator('.topbar')).toContainText('林舟、阿哲、小雨 正在并行盲答（彼此不可见）');
   await expect(page.locator('.blind-group')).toContainText('并行盲答中');
   await expect(page.locator('.blind-group .thread-item article.msg:not(.is-host)')).toHaveCount(3);

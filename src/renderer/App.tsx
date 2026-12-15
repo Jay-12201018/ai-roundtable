@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MotionConfig } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import { useStore } from 'zustand';
 import { ArchiveRestore, Check, GitBranch, Plus } from 'lucide-react';
 import type { AgentConfiguration, ProviderSettingsApiContract, ProviderSummary, RoomConfiguration } from '../shared/contracts/configuration';
@@ -8,7 +8,7 @@ import { findScenarioPreset, type ScenarioPreset } from '../shared/scenarios';
 import { claimLegacyModes, createWorkflowDraft, defaultModeLabel, WorkflowDialog, draftProblems, groupChatMode, legacyRoomMode, nextDraft, readRoomWorkflow, speakersOf, stageLabels, templateLabel, workflowConfigFromDraft, workflowPlanSummary, workflowTemplateLabels,
   writeRoomWorkflow, type DiscussionMode, type WorkflowCheck, type WorkflowDraft, type WorkflowMember } from './features/workflows';
 import { errorCodeSchema } from '../shared/schemas/error';
-import { ConnectWizard, SettingsPage, useReadiness, type ConnectedRoom, type SettingsSection } from './features/settings';
+import { ConnectWizard, SettingsModal, useReadiness, type ConnectedRoom, type SettingsSection } from './features/settings';
 import { readNotifyOnComplete, writeNotifyOnComplete } from './features/settings/SettingsPage';
 import { refreshStaleModels } from './features/settings/model';
 import { Welcome, startDemo } from './features/onboarding';
@@ -29,7 +29,8 @@ import { Sidebar, useRoomDirectory } from './features/shell/Sidebar';
 import { Topbar, type RoundtableSeat } from './features/shell/Topbar';
 import { CommandPalette } from './features/shell/CommandPalette';
 import { ExportDiscussionMenu } from './features/shell/ExportDiscussionMenu';
-import { Button, Drawer, MemberOrb, Pill, Tooltip, copyText } from './components/ui';
+import { Button, Drawer, MemberOrb, Pill, SPRING_POP, SpringPresence, Tooltip, copyText } from './components/ui';
+import { EASE_EMIL, isJsdomEnv } from './components/ui/Motion';
 import type { SearchHit } from '../shared/schemas/search';
 
 function resolveTimelineRevealKey(
@@ -71,8 +72,8 @@ export function parseOutputLimit(text: string): number | undefined {
   return Number.isSafeInteger(value) && value >= 1 && value <= 65536 ? value : undefined;
 }
 
-type Page = 'discussion' | 'rooms' | 'settings' | 'usage';
-const pageTitles: Record<Exclude<Page, 'discussion'>, string> = { rooms: '项目', usage: '用量', settings: '设置' };
+type Page = 'discussion' | 'rooms' | 'usage';
+const pageTitles: Record<Exclude<Page, 'discussion'>, string> = { rooms: '项目', usage: '用量' };
 const codeOf = (error: unknown) => { const value = error && typeof error === 'object' ? error as { code?: unknown; detail?: { code?: unknown } } : undefined; const parsed = errorCodeSchema.safeParse(value?.detail?.code ?? value?.code); return parsed.success ? parsed.data : 'internal_error'; };
 /** Why Main would not compile a discussion mode for the current members, in words (D116). */
 const workflowRefusal = (error: unknown) => {
@@ -124,6 +125,8 @@ export function App() {
   const [page, setPage] = useState<Page>('discussion');
   // Read after an await, when the render that captured `page` may be stale.
   const pageRef = useRef<Page>(page); pageRef.current = page;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsOpenRef = useRef(settingsOpen); settingsOpenRef.current = settingsOpen;
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('services');
   const [bootReady, setBootReady] = useState(false);
   const [roomDialog, setRoomDialog] = useState(false);
@@ -145,7 +148,22 @@ export function App() {
   // D099: a remembered per-viewer preference; the Run's own mode stays authoritative in Main.
   const [stepMode, setStepModeState] = useState(() => remembered('roundtable.stepMode', false));
   const setStepMode = (value: boolean) => { setStepModeState(value); remember('roundtable.stepMode', value); };
-  const [outputLimitText, setOutputLimitText] = useState(String(DEFAULT_OUTPUT_TOKEN_LIMIT));
+  const [outputLimitText, setOutputLimitTextState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('roundtable.outputTokenLimit');
+      return saved && parseOutputLimit(saved) !== undefined ? saved : String(DEFAULT_OUTPUT_TOKEN_LIMIT);
+    } catch {
+      return String(DEFAULT_OUTPUT_TOKEN_LIMIT);
+    }
+  });
+  const setOutputLimitText = useCallback((value: string) => {
+    setOutputLimitTextState(value);
+    try {
+      if (parseOutputLimit(value) !== undefined) localStorage.setItem('roundtable.outputTokenLimit', value.trim());
+    } catch {
+      // Ignore storage errors in restricted WebViews.
+    }
+  }, []);
   const outputTokenLimit = parseOutputLimit(outputLimitText);
   const [providers, setProviders] = useState<ProviderSummary[]>([]);
   const [providerLoadState, setProviderLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -388,8 +406,8 @@ export function App() {
     );
   };
 
-  const goDiscussion = useCallback(() => { setPage('discussion'); setNavOpen(false); }, []);
-  const openSettings = useCallback((section: SettingsSection = 'services') => { setSettingsSection(section); setPage('settings'); setNavOpen(false); }, []);
+  const goDiscussion = useCallback(() => { setPage('discussion'); setSettingsOpen(false); setNavOpen(false); }, []);
+  const openSettings = useCallback((section: SettingsSection = 'services') => { setSettingsSection(section); setSettingsOpen(true); setNavOpen(false); setPaletteOpen(false); }, []);
   const providerNames = useMemo(() => providerNamesFrom(providers, providerLoadState), [providers, providerLoadState]);
   // D114: what Main would decide for each configured model now; D113: where each confirmed Key goes.
   const readiness = useReadiness(settingsApi, providers);
@@ -401,6 +419,7 @@ export function App() {
     setScenarioError(undefined);
     if (id !== roomId || snapshot) session.selectRoom(id);
     setPage('rooms');
+    setSettingsOpen(false);
     setNavOpen(false);
   };
   /** D167: a 独立讨论 on its own copy of the 常用阵容 (or of the people in `fromRoomId`). Members with no model get the default one. */
@@ -423,10 +442,12 @@ export function App() {
     landing.current = true; setLandingFailed(false);
     try {
       const fallback = await resolveFallbackModel(model);
+      const preState = session.store.getState();
+      if (opening && (preState.roomId || preState.runId || pageRef.current !== 'discussion' || settingsOpenRef.current)) return undefined;
       const made = await api.rooms.createStandalone({ ...(fromRoomId ? { fromRoomId } : {}), ...(fallback ? { fallbackModel: fallback } : {}) });
       const state = session.store.getState();
-      if (opening && (state.roomId || state.runId || pageRef.current !== 'discussion')) return undefined;
-      if (!opening) { setPendingArtifactJump(undefined); setPendingMessageJump(undefined); setActiveScenario(undefined); setScenarioError(undefined); }
+      if (opening && (state.roomId || state.runId || pageRef.current !== 'discussion' || settingsOpenRef.current)) return undefined;
+      if (!opening) { setPendingArtifactJump(undefined); setPendingMessageJump(undefined); setActiveScenario(undefined); setScenarioError(undefined); setSettingsOpen(false); }
       setMadeRoom(made); session.selectRoom(made.id); setPage('discussion');
       void directory.reload();
       return made;
@@ -500,7 +521,7 @@ export function App() {
         return next;
       });
     }
-    setPage('discussion'); setNavOpen(false);
+    setPage('discussion'); setSettingsOpen(false); setNavOpen(false);
   };
 
   const synchronizeHost = useCallback(() => { void session.synchronize(); }, [session]);
@@ -545,6 +566,7 @@ export function App() {
     setPendingArtifactJump(undefined);
     setPendingMessageJump(undefined);
     setPage('discussion');
+    setSettingsOpen(false);
     setNavOpen(false);
     void session.selectRun(id);
   }, [session]);
@@ -760,10 +782,18 @@ export function App() {
   }, [api, settledKey]);
 
   // Hide the empty right-hand 本场信息 panel on the new-discussion landing screen so the centered hero canvas has breathing room.
-  // Yield inline 本场信息 and medium sidebar to the split artifact workbench so panes never crowd.
+  // Yield floating 本场信息 and medium sidebar to the split artifact workbench so panes never crowd.
   const panelAvailable = page === 'discussion' && Boolean(snapshot);
   const panelInline = layout === 'wide' && panelPinned && panelAvailable && !canSplitArtifact;
   const panelOpen = layout === 'wide' ? panelInline : panelDrawer && panelAvailable && !canSplitArtifact;
+  const closePanel = useCallback(() => {
+    if (layout === 'wide') {
+      setPanelPinned(false);
+      remember('roundtable.panelOpen', false);
+    } else {
+      setPanelDrawer(false);
+    }
+  }, [layout]);
   const togglePanel = () => {
     if (canSplitArtifact) {
       closeReader();
@@ -790,8 +820,32 @@ export function App() {
     if (sidebarAsDrawer) setNavOpen(value => !value);
     else setSidebarCollapsed(value => { const next = !value; remember('roundtable.sidebarCollapsed', next); return next; });
   }, [sidebarAsDrawer]);
-  const anyDrawer = navOpen && sidebarAsDrawer || panelDrawer && panelAvailable && layout !== 'wide' && !canSplitArtifact;
+  const anyDrawer = navOpen && sidebarAsDrawer;
   const anyOverlay = anyDrawer || paletteOpen;
+  const panelPopoverRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (document.querySelector('dialog[open]') || settingsOpen || paletteOpen) return;
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (panelPopoverRef.current?.contains(target)) return;
+      if (target.closest('[data-run-panel-toggle="true"]')) return;
+      if (target.closest('.popover, [role="menu"], [role="listbox"]')) return;
+      closePanel();
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('dialog[open]') || settingsOpen || paletteOpen) return;
+      closePanel();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [panelOpen, closePanel, settingsOpen, paletteOpen]);
 
   // First use: no service, no project and no discussion yet. Projects without a service (an older demo) still open normally.
   const firstUse = providerLoadState === 'ready' && providers.length === 0 && directory.rooms?.length === 0 && directory.archived.length === 0
@@ -846,7 +900,7 @@ export function App() {
   const rawExecutionTask = snapshot?.execution?.task?.trim();
   const titleTooltip = snapshot && rawExecutionTask && rawExecutionTask !== title ? `${title}\n原目标：${rawExecutionTask}` : undefined;
 
-  const hasAppModal = roomDialog || connectOpen || workflowOpen || Boolean(generateTarget) || Boolean(summaryTarget) || Boolean(previewDoc) || Boolean(readerTarget && !canSplitArtifact);
+  const hasAppModal = settingsOpen || roomDialog || connectOpen || workflowOpen || Boolean(generateTarget) || Boolean(summaryTarget) || Boolean(previewDoc) || Boolean(readerTarget && !canSplitArtifact);
   const shortcutRef = useRef({
     firstUse,
     hasAppModal,
@@ -905,7 +959,7 @@ export function App() {
   }, []);
   // D167: with nothing open, the app opens a new 独立讨论, the way a chat app opens on a new chat.
   // Not while 开始试玩 or the connect wizard is at work: each of them opens its own discussion when it is done.
-  const landingDue = bootReady && !runId && !roomId && page === 'discussion' && !connectOpen && !demo.busy && !landingFailed && providerLoadState === 'ready'
+  const landingDue = bootReady && !runId && !roomId && page === 'discussion' && !settingsOpen && !connectOpen && !demo.busy && !landingFailed && providerLoadState === 'ready'
     && Boolean(directory.rooms) && Boolean(directory.recent) && !firstUse;
   useEffect(() => {
     if (landingDue) void newStandalone(undefined, undefined, true);
@@ -1096,6 +1150,8 @@ export function App() {
       blind={{ value: blindMode, onChange: setBlindMode }}
       externalPrefill={hostPrefill?.runId === snapshot.runId ? { text: hostPrefill.text, nonce: hostPrefill.nonce } : undefined}
       externalMention={hostMention?.runId === snapshot.runId ? { name: hostMention.name, nonce: hostMention.nonce } : undefined}
+      panelOpen={panelOpen}
+      onTogglePanel={panelAvailable ? togglePanel : undefined}
       settledSlot={!snapshot.groupChat ? <Button className="slot" icon={Plus} disabled={!bootReady} title={standalone ? '用同一批成员再开一场讨论' : '在这个项目里再开一场讨论'}
         onClick={() => { if (standalone) void newStandalone(snapshot.roomId); else newDiscussion(snapshot.roomId); }}>新讨论</Button> : undefined} />;
     return renderTaskComposer(false);
@@ -1230,7 +1286,7 @@ export function App() {
     const limit = `最多 ${stored.draft.turnLimit} 回合 · ${stored.draft.durationMinutes} 分钟`;
     return `${stored.draft.phases.map(phase => `${phase.title}：${names(phase.participants)}`).join(' → ')} · ${limit}`;
   })() : chatting ? groupChatMode.description : `参与讨论的成员按顺序轮流发言，共 ${Math.max(3, enabledMembers?.length ?? 0)} 回合。`;
-  const pageBody: Record<Exclude<Page, 'discussion' | 'settings'>, () => ReactNode> = {
+  const pageBody: Record<Exclude<Page, 'discussion'>, () => ReactNode> = {
     rooms: () => room ? <RoomPage key={room.id} onEditMember={() => refreshStaleModels(settingsApi, providers)} api={api.rooms} memory={api.memory} room={room} providers={providers} readiness={readiness.rows} runs={directory.runs}
       attachment={api.attachment}
       onProjectDocumentsChanged={() => {
@@ -1256,14 +1312,14 @@ export function App() {
 
   const sidebar = (drawer: boolean) => <Sidebar rooms={directory.rooms} archived={directory.archived} counts={directory.counts} runs={room?.kind === 'project' ? directory.runs : []} failed={directory.failed} runsFailed={directory.runsFailed} onRetry={() => void directory.reload()}
     recent={directory.recent} archivedRecent={directory.archivedRecent} recentFailed={directory.recentFailed} onArchiveDiscussion={archiveDiscussion} onNewInRoom={id => newDiscussion(id)}
-    roomId={roomId} composing={standalone && !snapshot && !runId} runId={snapshot?.runId ?? runId} page={page} ready={bootReady} monthTokens={monthTokens}
+    roomId={roomId} composing={standalone && !snapshot && !runId} runId={snapshot?.runId ?? runId} page={page} settingsOpen={settingsOpen} ready={bootReady} monthTokens={monthTokens}
     noRealProvider={providerLoadState === 'ready' && !providers.some(provider => provider.kind !== 'mock' && provider.kind !== null && provider.enabled)}
     onOpenRoom={openRoom} onSelectRun={selectRun} onNewDiscussion={() => { setNavOpen(false); void newStandalone(); }} onNewRoom={() => { setNavOpen(false); setRoomDialog(true); }}
     onOpenPalette={() => { setNavOpen(false); setPaletteOpen(true); }}
-    onOpenUsage={() => { setPage('usage'); setNavOpen(false); }} onOpenSettings={() => openSettings()} onHome={goDiscussion}
+    onOpenUsage={() => { setPage('usage'); setSettingsOpen(false); setNavOpen(false); }} onOpenSettings={() => openSettings()} onHome={goDiscussion}
     onCollapse={drawer ? undefined : () => collapseSidebar(true)} onClose={drawer ? () => setNavOpen(false) : undefined} />;
   const panel = <RunPanel snapshot={snapshot} commands={hostCommands} providers={providerNames} tab={panelTab} onTab={setPanelTab}
-    onClose={() => { if (layout === 'wide') { setPanelPinned(false); remember('roundtable.panelOpen', false); } else setPanelDrawer(false); }}
+    onClose={closePanel}
     onSummarize={() => void summarizeNow()} onChooseSummary={() => openSummary()} onOpenWorkflow={roomId && !snapshot?.groupChat ? () => { setPanelDrawer(false); setWorkflowOpen(true); } : undefined} onPreviewDocument={setPreviewDoc} syncLabel={syncStatus === 'ready' ? '主进程快照 · 已同步' : syncStatus === 'syncing' ? '正在同步' : syncStatus === 'error' ? '同步失败' : '未同步'}
     artifactCount={artifactCommands.artifacts?.length}
     artifacts={snapshot && artifactCommands.available ? <ArtifactsPanel snapshot={snapshot} commands={artifactCommands}
@@ -1304,7 +1360,7 @@ export function App() {
 
   return <MotionConfig reducedMotion="user"><div className="app app-shell" data-layout={layout} data-sidebar={sidebarInline ? 'open' : 'collapsed'}>
     {sidebarInline && <div className="app-side" inert={anyOverlay || undefined}>{sidebar(false)}</div>}
-    <main className="app-main" inert={anyOverlay || undefined}>
+    <main className="app-main" inert={anyOverlay || settingsOpen || undefined}>
       {firstUse ? <>
         {layout === 'narrow' && <Topbar title="AI 圆桌" onMenu={() => setNavOpen(true)} />}
         <Welcome onConnect={() => setConnectOpen(true)} onDemo={() => void tryDemo()} demoBusy={demo.busy} demoError={demo.error} />
@@ -1347,23 +1403,39 @@ export function App() {
         )}
         {discussionBody}
         {!centeredNewDiscussion && composer}
-      </> : page === 'settings' ? <>
-        {(layout === 'narrow' || sidebarCollapsed) && pageTopbar('settings')}
-        <SettingsPage api={settingsApi} memory={api.memory} providers={providers} providerLoadState={providerLoadState} onProvidersChanged={() => { void reloadProviders(); void readiness.reload(); }}
-          theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} surface={surface} setSurface={setSurface}
-          section={settingsSection} onSection={setSettingsSection} onConnected={createFirstRoom} rooms={api.rooms}
-          notifyOnComplete={notifyOnComplete} onNotifyOnCompleteChange={setNotifyOnComplete}
-          onStart={made => { const target = made ?? roomId; if (target) newDiscussion(target); else goDiscussion(); }} />
       </> : page === 'rooms' ? <>
         <Topbar title={room?.name ?? '项目'} detail={room ? `项目 · ${directory.counts.get(room.id) ?? 0} 位成员参与讨论 · ${directory.runs.length} 场讨论` : undefined}
           members={layout === 'narrow' ? undefined : modeMembers.filter(member => member.enabled).map(member => member.name)}
           onMenu={layout === 'narrow' ? () => setNavOpen(true) : undefined} onExpandSidebar={layout !== 'narrow' && sidebarCollapsed ? () => collapseSidebar(false) : undefined} />
         {pageBody.rooms()}
       </> : <>{(layout === 'narrow' || sidebarCollapsed) && pageTopbar(page)}{pageBody[page]()}</>}
+      <SpringPresence>
+        {panelOpen && (
+          <motion.div
+            ref={panelPopoverRef}
+            className="app-context run-panel-popover"
+            id="run-panel"
+            role="dialog"
+            aria-modal="false"
+            aria-label="本场信息"
+            tabIndex={-1}
+            initial={isJsdomEnv ? false : { opacity: 0, scale: 0.96, y: -6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={isJsdomEnv ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -4, transition: { duration: 0.12, ease: EASE_EMIL } }}
+            transition={SPRING_POP}
+            onKeyDown={event => {
+              if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
+                event.stopPropagation();
+                closePanel();
+              }
+            }}
+          >
+            {panel}
+          </motion.div>
+        )}
+      </SpringPresence>
     </main>
-    {panelInline && <div className="app-context" id="run-panel" inert={anyOverlay || undefined}>{panel}</div>}
     <Drawer side="left" label="应用导航" open={navOpen && sidebarAsDrawer} onClose={() => setNavOpen(false)}>{sidebar(true)}</Drawer>
-    <Drawer side="right" label="本场信息" open={panelDrawer && panelAvailable && layout !== 'wide' && !canSplitArtifact} onClose={() => setPanelDrawer(false)}><div id="run-panel" style={{ height: '100%' }}>{panel}</div></Drawer>
     {workflowOpen && roomId && <WorkflowDialog key={`${roomId}:${workflowVersion}`} roomName={roomName ?? '这里'} members={modeMembers} initial={stored.draft}
       onCheck={checkWorkflow} onSave={value => saveWorkflow(value)} onClose={() => setWorkflowOpen(false)} />}
     {connectOpen && <ConnectWizard api={settingsApi} providers={providers} onClose={() => { setConnectOpen(false); setConnectKeepsRoom(false); void reloadProviders(); void readiness.reload(); }}
@@ -1372,12 +1444,40 @@ export function App() {
       const created = await createStarterRoom(api.rooms, value, defaultModelFor(providers, readiness.rows));
       setRoomDialog(false); void directory.reload(); openRoom(created.id);
     }} />}
-    {artifactNode && <div className={canSplitArtifact ? 'app-artifact' : 'app-artifact-modal'} inert={(canSplitArtifact && anyOverlay) ? true : undefined}>{artifactNode}</div>}
+    {artifactNode && <div className={canSplitArtifact ? 'app-artifact' : 'app-artifact-modal'} inert={(canSplitArtifact && (anyOverlay || settingsOpen)) ? true : undefined}>{artifactNode}</div>}
     {snapshot && generateTarget && <GenerateDialog key={`${generateTarget.kind}:${generateTarget.artifactId ?? 'new'}`} snapshot={snapshot} kind={generateTarget.kind}
       artifactId={generateTarget.artifactId} commands={artifactCommands} onClose={() => setGenerateTarget(undefined)}
       onStarted={result => { setGenerateTarget(undefined); setPanelDrawer(false); setReaderTarget({ artifactId: result.artifactId, versionId: result.versionId }); }} />}
     {snapshot && summaryTarget && <SummaryDialog key={summaryTarget.summaryId ?? 'new'} snapshot={snapshot} summaries={summaryCommands} summaryId={summaryTarget.summaryId} onClose={() => setSummaryTarget(undefined)} />}
     {previewDoc && <DocumentPreviewModal document={previewDoc} api={api.attachment} onClose={() => setPreviewDoc(undefined)} />}
+    <SettingsModal
+      open={settingsOpen}
+      onClose={() => setSettingsOpen(false)}
+      api={settingsApi}
+      memory={api.memory}
+      providers={providers}
+      providerLoadState={providerLoadState}
+      onProvidersChanged={() => { void reloadProviders(); void readiness.reload(); }}
+      theme={theme}
+      setTheme={setTheme}
+      accent={accent}
+      setAccent={setAccent}
+      surface={surface}
+      setSurface={setSurface}
+      section={settingsSection}
+      onSection={setSettingsSection}
+      onConnected={createFirstRoom}
+      rooms={api.rooms}
+      notifyOnComplete={notifyOnComplete}
+      onNotifyOnCompleteChange={setNotifyOnComplete}
+      outputLimit={{
+        value: outputLimitText,
+        valid: outputTokenLimit !== undefined,
+        onChange: setOutputLimitText,
+        onReset: () => setOutputLimitText(String(DEFAULT_OUTPUT_TOKEN_LIMIT)),
+      }}
+      onStart={made => { setSettingsOpen(false); const target = made ?? roomId; if (target) newDiscussion(target); else goDiscussion(); }}
+    />
     <CommandPalette
       open={paletteOpen}
       onClose={() => setPaletteOpen(false)}
@@ -1397,7 +1497,7 @@ export function App() {
       onNewRoom={() => { setNavOpen(false); setRoomDialog(true); }}
       onSetTheme={setTheme}
       onOpenSettings={() => openSettings()}
-      onOpenUsage={() => { setPage('usage'); setNavOpen(false); }}
+      onOpenUsage={() => { setPage('usage'); setSettingsOpen(false); setNavOpen(false); }}
       onToggleSidebar={toggleSidebar}
       onTogglePanel={panelAvailable ? togglePanel : undefined}
       onCopyMarkdown={snapshot && api.run.exportMarkdown ? () => void copyCurrentMarkdown() : undefined}

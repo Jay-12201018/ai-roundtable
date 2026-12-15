@@ -87,9 +87,11 @@ test('路径 A：开放提问全员独立表态后，通过原地胶囊指定最
   await expect(page.getByRole('region', { name: '本轮协作分工' })).toHaveCount(0);
   await expect(page.getByRole('status', { name: '这条消息由谁回应' })).toHaveCount(0);
 
+  const decisionBtn = page.getByRole('button', { name: '请某人拍板' });
+  await expect(decisionBtn).toBeVisible();
+  await decisionBtn.click();
   const decisionStrip = page.getByRole('group', { name: '指定最终拍板' });
   await expect(decisionStrip).toBeVisible();
-  await expect(decisionStrip).toContainText('拍板');
   await expect(decisionStrip.getByRole('button')).toHaveCount(3);
   await capture(running, '01-opinion-decision-strip');
 
@@ -108,6 +110,7 @@ test('路径 A：开放提问全员独立表态后，通过原地胶囊指定最
   await expect(finalReply.locator('.msg-head .tag.is-accent')).toHaveText('最终拍板');
   await expect(finalReply).toContainText('最终拍板结论');
   await expect(page.getByRole('group', { name: '指定最终拍板' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '请某人拍板' })).toHaveCount(0);
   await capture(running, '02-final-decision-reply');
 
   await running.quit();
@@ -185,8 +188,11 @@ test('路径 B：复杂交付任务呈现协作分工卡片、阶段脉搏与消
   await expect(replies(page).nth(1).locator('.msg-head .tag')).toHaveText('质疑把关');
   await expect(replies(page).nth(2).locator('.msg-head .tag')).toHaveText('融合收敛');
 
-  // Decision strip is also available at the bottom after the multi-member task settles.
+  // Unified decision trigger is available at the bottom after the multi-member task settles.
+  await expect(page.getByRole('button', { name: '请某人拍板' })).toBeVisible();
+  await page.getByRole('button', { name: '请某人拍板' }).click();
   await expect(page.getByRole('group', { name: '指定最终拍板' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Scroll to the top of the thread so the opening prompt, collaboration plan card, and tagged replies are all framed together.
   await page.locator('.timeline-scroll').evaluate(node => { node.scrollTop = 0; });

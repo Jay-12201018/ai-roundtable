@@ -10,11 +10,11 @@
 
 /* The reading column (D189): calm centred prose, borderless host bubbles, soft mist blind compare & fluid aura. */
 .timeline-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.timeline-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overflow-anchor: auto; scroll-padding-bottom: 168px; outline: none; }
+.timeline-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overflow-anchor: auto; scroll-padding-bottom: 184px; outline: none; }
 /* The column and the input dock under it share their edges: the same width, the same 24px gutter. */
-.thread { max-width: calc(var(--reading-width) + 48px); margin: 0 auto; padding: 30px 24px 174px; }
+.thread { max-width: calc(var(--reading-width) + 48px); margin: 0 auto; padding: 30px 24px 196px; }
 .thread-item { padding-bottom: 28px; }
-.jump-latest { position: absolute; left: 50%; bottom: 178px; transform: translateX(-50%); z-index: 14; display: inline-flex; gap: 6px; align-items: center; height: 32px; padding: 0 12px;
+.jump-latest { position: absolute; left: 50%; bottom: 164px; transform: translateX(-50%); z-index: 14; display: inline-flex; gap: 6px; align-items: center; height: 32px; padding: 0 12px;
   border-radius: var(--r-pill); border: 1px solid var(--hairline); background: var(--surface); box-shadow: var(--shadow-pop); font-size: 13px; color: var(--text); }
 .sys-line { display: flex; align-items: center; gap: 12px; margin: 4px 0 22px; color: var(--text-3); font-size: 12.5px; line-height: 18px; text-align: center; }
 .sys-line::before, .sys-line::after { content: ""; flex: 1; min-width: 24px; height: 1px; background: linear-gradient(to right, transparent, var(--line), transparent); opacity: .7; }
@@ -128,7 +128,7 @@
 .codeblock pre code { font: inherit; padding: 0; background: none; white-space: pre; }
 
 @media (max-width: 1023px) {
-  .thread { padding: 20px 20px 160px; }
+  .thread { padding: 20px 20px 180px; }
 }
 
 /* D149: a chat is many short lines. What a reply offers appears on the reply being looked at, in a row that keeps its place; keyboard focus shows it too. */
@@ -674,15 +674,140 @@
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
-.blind-analysis-foot {
+.next-step-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--hairline) 90%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+[data-theme="dark"] .next-step-bar {
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+.next-bar-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.next-bar-btn:hover:enabled {
+  background: var(--hover);
+  color: var(--text);
+}
+.next-bar-btn.is-active {
+  background: var(--active);
+  color: var(--text);
+}
+.next-bar-btn.is-synth {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.next-bar-btn.is-synth:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.next-bar-btn.is-synth:hover:enabled .blind-synth-sparkle { transform: rotate(22deg) scale(1.1); }
+.next-bar-btn.is-synth:hover:enabled .blind-synth-sweep { transform: translateX(120%); }
+.next-bar-btn.is-primary {
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.next-bar-btn.is-primary:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 17%, var(--surface));
+}
+.next-decision-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.next-decision-chevron { transition: transform .18s var(--ease); }
+.next-decision-chevron.is-open { transform: rotate(180deg); }
+.decision-pop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: 248px;
+  max-width: min(300px, calc(100vw - 48px));
+  padding: 8px;
+  z-index: 28;
+}
+.decision-pop.is-up {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.decision-pop > h4 {
+  margin: 2px 6px 6px;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.decision-pop-list {
+  display: grid;
+  gap: 2px;
+}
+.decision-pop-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-top: 4px;
-  border-top: 0;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background .14s;
 }
+.decision-pop-item:hover:enabled { background: var(--hover); }
+.decision-pop-item.is-picked { background: var(--accent-soft); }
+.decision-pop-name {
+  font-weight: 500;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.decision-pop-role {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+@keyframes next-spin {
+  to { transform: rotate(360deg); }
+}
+.is-spinning { animation: next-spin 0.9s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .blind-dot { animation: none; }
   .blind-grid > .blind-item > .msg.is-live::after { animation: none; }
+  .is-spinning { animation: none; }
 }

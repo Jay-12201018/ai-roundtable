@@ -213,15 +213,14 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
       <div className="card mode-card">
         <LayoutGroup id={`room-modes-${room.id}`}>
           <div className="setup-modes" role="group" aria-labelledby="room-mode">
-            <div className="seg has-sliding setup-seg">
+            <div className="seg has-sliding setup-seg setup-seg-unified">
               <button type="button" aria-pressed={mode.value === groupChatMode.id} disabled={busy || archivedRoom} onClick={() => mode.onPick(groupChatMode.id)}>
                 {mode.value === groupChatMode.id && <SlidingPill layoutId="room-mode-pill" className="seg-pill" />}
                 <span className="seg-inner">{groupChatMode.label}</span>
               </button>
-            </div>
-            <span className="setup-strict">
-              <span className="setup-strict-label" id="room-mode-strict">更严格的流程</span>
-              <span className="seg has-sliding setup-seg" role="group" aria-labelledby="room-mode-strict">
+              <span className="setup-seg-sep" aria-hidden />
+              <span className="setup-strict-label" id="room-mode-strict">更多方式</span>
+              <span className="setup-strict" role="group" aria-labelledby="room-mode-strict">
                 {templates.map(item => (
                   <button key={item.id} type="button" aria-pressed={mode.value === item.id} disabled={busy || archivedRoom} onClick={() => mode.onPick(item.id)}>
                     {mode.value === item.id && <SlidingPill layoutId="room-mode-pill" className="seg-pill" />}
@@ -229,7 +228,7 @@ export function RoomPage({ api, memory, room, providers, readiness, runs, mode, 
                   </button>
                 ))}
               </span>
-            </span>
+            </div>
           </div>
         </LayoutGroup>
         <p className="small muted mode-detail"><GitBranch aria-hidden size={14} className="inline-icon" />{mode.detail}

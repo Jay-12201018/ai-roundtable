@@ -218,7 +218,7 @@ export function createRendererSession(api: RunSessionApiContract, storage?: Iden
     } catch (error) {
       const parsedError = apiErrorSchema.safeParse(error).data; const code = parsedError?.code;
       const reason = code === 'invalid_input' && parsedError?.field === 'outputTokenLimit'
-        ? '启动失败：单次输出上限超过了成员所用模型允许的最大值，请在“更多设置”里调小后再开始。' : code && startFailures[code];
+        ? '启动失败：单次输出上限超过了成员所用模型允许的最大值，请在“设置 › 常用阵容”里调小后再开始。' : code && startFailures[code];
       if (ownsCommand(token, generation)) store.getState().setError(reason ?? '启动协作失败，请检查当前任务状态。', generation);
     } finally { store.getState().endCommand(token); }
   }

@@ -183,18 +183,19 @@ test('常用阵容 is changed in 设置; new discussions get it and earlier ones
   // Rename the first member with an IME, and add a fourth from a role template.
   await page.getByRole('button', { name: '「林舟」：编辑、排序、归档、删除' }).click();
   await page.getByRole('menuitem', { name: '编辑…' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('dialog[open]');
   const nameBox = dialog.getByRole('textbox').first();
   await nameBox.click(); await page.keyboard.press('Meta+A');
   await running.ime('laolin', '老林');
   await dialog.getByRole('button', { name: '保存' }).click();
   await expect(page.locator('.member-list .card-row').first()).toContainText('老林');
   await page.getByRole('button', { name: '添加成员' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /^审查/u }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /^(保存|添加)$/u }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: /^审查/u }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: /^(保存|添加)$/u }).click();
   await expect(page.locator('.member-list .card-row')).toHaveCount(4);
   await capture(running, 'settings-lineup-edited', '改名并加了一位成员之后的常用阵容。');
 
+  await page.getByRole('button', { name: '关闭设置' }).click();
   await page.locator('.sidebar .sb-new').click();
   await expandSetup(page);
   await expect(page.locator('.setup-list .setup-who b')).toHaveText(['老林', '阿哲', '小雨', '老陆']);

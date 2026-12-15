@@ -40,7 +40,7 @@ test('记忆管理: 设置、项目和讨论页都使用同一套 typed memory A
   await expect(page.getByText('主持人偏好短句。')).toBeVisible();
   await capture(running, 'settings-memory');
   await page.getByRole('button', { name: '删除「这条会被删除。」' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: '删除' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: '删除', exact: true }).click();
   await expect(page.getByText('这条会被删除。')).toHaveCount(0);
 
   const project = await running.api('rooms.createRoom', { name: '记忆项目', objective: '' });

@@ -24,6 +24,7 @@ export { RunNotices, ContextHint } from './RunNotices';
 export { SummaryDialog } from './SummaryDialog';
 export { requestFailureText } from './failure';
 export { BlindBatchGroup, buildDefaultChallengePrompt } from './BlindBatchGroup';
+export { NextStepBar, DecisionMenuButton, buildDecisionPrompt, settledDecisionCandidates, latestRoundHasSettledBlindBatch } from './NextStepBar';
 export { GroupChatPlanCard, GROUP_CHAT_INTENT_LABELS, activeTaskSteps, groupChatMessageTag } from './GroupChatPlanCard';
 export { SummaryCard } from './SummaryCard';
 export { AgentMessage, HostMessage, SlotItem } from './MessageItem';

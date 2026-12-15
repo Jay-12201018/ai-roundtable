@@ -245,6 +245,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
 
     // MemberDialog grouped <optgroup> + in-place refresh button in dark theme.
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await page.getByRole('button', { name: '关闭设置' }).click();
     await page.locator('.sidebar .sb-new').click();
     await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
     const expandAgain = page.getByRole('button', { name: '调整' });

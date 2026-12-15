@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { LayoutGroup, motion } from 'motion/react';
-import { Check, Columns2, EyeOff, List, MessageSquarePlus, RefreshCw, Sparkles, Square, TriangleAlert } from 'lucide-react';
+import { Check, Columns2, EyeOff, List, Sparkles, Square, TriangleAlert } from 'lucide-react';
 import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { BlindBatch } from '../../../shared/schemas/groupChat';
 import type { ContextSummary } from '../../../shared/schemas/summary';
 import type { RunSnapshot } from '../../../shared/types/run';
-import { EASE_EMIL, SPRING_GENTLE, SPRING_SNAPPY, isJsdomEnv } from '../../components/ui/Motion';
-import { Button, MemberOrb, ShimmerText, SlidingPill, SpringPresence, Tooltip, cx } from '../../components/ui';
+import { EASE_EMIL, SPRING_GENTLE, isJsdomEnv } from '../../components/ui/Motion';
+import { MemberOrb, ShimmerText, SlidingPill, SpringPresence, cx } from '../../components/ui';
 import type { TimelineSlot } from '../host/model';
 import type { HostCommands } from '../host/useHostCommands';
 import { SlotItem } from './MessageItem';
 import { memberOf, type ProviderNames } from './model';
+import { NextStepBar, settledDecisionCandidates } from './NextStepBar';
 
 export function buildDefaultChallengePrompt(speakers: readonly string[]): string {
   const unique = [...new Set(speakers.map(name => name.trim()).filter(Boolean))];
@@ -37,7 +38,7 @@ type Props = {
   onPrefillChallenge?: (promptText: string) => void;
 };
 
-/** D186 / D187: borderless parallel blind-answer group with Compare/Timeline switch and clean single-layer synthesis. */
+/** D186 / D189: borderless parallel blind-answer group with Compare/Timeline switch, editorial synthesis, and unified NextStepBar. */
 export function BlindBatchGroup({
   batch,
   slots,
@@ -71,6 +72,11 @@ export function BlindBatchGroup({
   });
   const defaultChallenge = buildDefaultChallengePrompt(speakerNames);
   const suggestedChallenge = batch.analysis?.suggestedQuestion?.trim() || defaultChallenge;
+
+  const isLatestSettledRound = snapshot.groupChat?.round?.roundId === batch.roundId
+    && !['running', 'pausing', 'cancelling'].includes(snapshot.status);
+  const decisionCandidates = isLatestSettledRound ? settledDecisionCandidates(snapshot) : [];
+  const hasCompletedAnalysis = batch.analysisStatus === 'completed' && Boolean(batch.analysis);
 
   return (
     <section
@@ -174,7 +180,7 @@ export function BlindBatchGroup({
       {canSynthesize && (
         <div className="blind-foot">
           <SpringPresence mode="wait">
-            {batch.analysisStatus === 'completed' && batch.analysis ? (
+            {hasCompletedAnalysis && batch.analysis && (
               <motion.section
                 key="blind-analysis-card"
                 initial={{ opacity: 0, y: 8, scale: 0.99 }}
@@ -190,17 +196,6 @@ export function BlindBatchGroup({
                     <b>共识与分歧提炼</b>
                     <span className="blind-analysis-badge">· {completedCount} 份盲答</span>
                   </div>
-                  <Tooltip content="发送 1 次轻量请求重新提炼本轮共识与分歧">
-                    <Button
-                      size="sm"
-                      variant="quiet"
-                      icon={RefreshCw}
-                      disabled={isGenerating || !onAnalyzeBlindBatch}
-                      onClick={() => onAnalyzeBlindBatch?.(batch.batchId)}
-                    >
-                      重新提炼
-                    </Button>
-                  </Tooltip>
                 </div>
 
                 {batch.analysis.summary && (
@@ -261,75 +256,32 @@ export function BlindBatchGroup({
                     )}
                   </div>
                 </div>
-
-                {onPrefillChallenge && (
-                  <div className="blind-analysis-foot">
-                    <Tooltip content="仅填入下方输入框，确认后再发送">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        icon={MessageSquarePlus}
-                        onClick={() => onPrefillChallenge(suggestedChallenge)}
-                      >
-                        基于分歧交叉质疑
-                      </Button>
-                    </Tooltip>
-                  </div>
-                )}
               </motion.section>
-            ) : (
-              <div key="blind-actions-wrap" className="blind-actions-wrap">
-                {batch.analysisStatus === 'failed' && (
-                  <p className="blind-analysis-error" role="alert">
-                    <TriangleAlert aria-hidden size={14} />
-                    <span>{batch.analysisError ?? '共识与分歧提炼失败，请重试'}</span>
-                  </p>
-                )}
-                <LayoutGroup id={`blind-synth-${batch.batchId}`}>
-                  <div className="blind-actions">
-                    {isGenerating ? (
-                      <motion.div
-                        layoutId="synth-morph"
-                        className="blind-generating blind-generating-pill"
-                        role="status"
-                        transition={SPRING_SNAPPY}
-                      >
-                        <span className="blind-dot" aria-hidden />
-                        <ShimmerText>正在提炼共识与分歧…</ShimmerText>
-                      </motion.div>
-                    ) : (
-                      <Tooltip content="发送 1 次轻量请求，提炼本轮共识与分歧">
-                        <motion.button
-                          type="button"
-                          layoutId="synth-morph"
-                          className="btn is-sm blind-synth-btn"
-                          disabled={!onAnalyzeBlindBatch}
-                          onClick={() => onAnalyzeBlindBatch?.(batch.batchId)}
-                          transition={SPRING_SNAPPY}
-                        >
-                          <span className="blind-synth-sweep" aria-hidden />
-                          <Sparkles aria-hidden size={14} className="blind-synth-sparkle" />
-                          <span>{batch.analysisStatus === 'failed' ? '重新提炼' : '提炼分歧'}</span>
-                        </motion.button>
-                      </Tooltip>
-                    )}
-                    {onPrefillChallenge && (
-                      <Tooltip content="仅填入下方输入框，确认后再发送">
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          icon={MessageSquarePlus}
-                          onClick={() => onPrefillChallenge(defaultChallenge)}
-                        >
-                          交叉质疑
-                        </Button>
-                      </Tooltip>
-                    )}
-                  </div>
-                </LayoutGroup>
-              </div>
             )}
           </SpringPresence>
+
+          {batch.analysisStatus === 'failed' && !hasCompletedAnalysis && (
+            <p className="blind-analysis-error" role="alert">
+              <TriangleAlert aria-hidden size={14} />
+              <span>{batch.analysisError ?? '共识与分歧提炼失败，请重试'}</span>
+            </p>
+          )}
+
+          <LayoutGroup id={`blind-synth-${batch.batchId}`}>
+            <NextStepBar
+              mode={hasCompletedAnalysis ? 'blind-post' : 'blind-pre'}
+              isGenerating={isGenerating}
+              canAnalyze={Boolean(onAnalyzeBlindBatch)}
+              canPrefill={Boolean(onPrefillChallenge)}
+              hasFailedAnalysis={batch.analysisStatus === 'failed'}
+              onAnalyze={() => onAnalyzeBlindBatch?.(batch.batchId)}
+              onPrefillChallenge={() => onPrefillChallenge?.(suggestedChallenge)}
+              onPrefillDefaultChallenge={() => onPrefillChallenge?.(defaultChallenge)}
+              onPrefillDecision={onPrefillChallenge}
+              decisionCandidates={decisionCandidates}
+              popoverOrigin="bottom"
+            />
+          </LayoutGroup>
         </div>
       )}
     </section>

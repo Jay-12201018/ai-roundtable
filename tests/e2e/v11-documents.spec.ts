@@ -209,7 +209,7 @@ test('任务 7C：文档与代码附件、项目参考文档库、按场勾选�
   await refSection.getByRole('button', { name: /router\.ts/u }).click();
   await expect(page.locator('.doc-preview-pre')).toContainText('export const endpoint = "/v1/docs";');
   await capturePng(running, '04-doc-preview-modal-light.png');
-  await page.getByRole('dialog').getByRole('button', { name: '关闭' }).last().click();
+  await page.locator('dialog[open]').getByRole('button', { name: '关闭' }).last().click();
 
   // 3. Doc-only continuation interjection (empty text box).
   const hotfixPath = writeFixtureFile(harness, 'hotfix.md', '# 热修复说明\n关键修复：URGENT_FIX_TOKEN。\n');
@@ -234,10 +234,13 @@ test('任务 7C：文档与代码附件、项目参考文档库、按场勾选�
 
   await capturePng(running, '05-discussion-timeline-dark.png');
 
+  const panelToggle = page.getByRole('button', { name: '本场信息', exact: true });
+  if ((await panelToggle.getAttribute('aria-expanded')) !== 'true') await panelToggle.click();
+  await expect(refSection).toBeVisible();
   await refSection.getByRole('button', { name: /prd-brief\.md/u }).click();
   await expect(page.locator('.doc-preview-pre')).toContainText('PROJECT_DOC_999');
   await capturePng(running, '06-doc-preview-modal-dark.png');
-  await page.getByRole('dialog').getByRole('button', { name: '关闭' }).last().click();
+  await page.locator('dialog[open]').getByRole('button', { name: '关闭' }).last().click();
 
   await page.locator('.sidebar .sb-item', { hasText: '材料试点项目' }).first().click();
   await expect(page.getByRole('heading', { name: '项目参考文档' })).toBeVisible();

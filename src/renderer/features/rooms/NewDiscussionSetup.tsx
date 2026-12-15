@@ -182,15 +182,14 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
           <div className="setup-toolbar">
             <LayoutGroup id={`setup-modes-${bodyId}`}>
               <div className="setup-modes" role="group" aria-label="讨论方式">
-                <div className="seg has-sliding setup-seg">
+                <div className="seg has-sliding setup-seg setup-seg-unified">
                   <button type="button" aria-pressed={template === groupChatMode.id} disabled={disabled} onClick={() => chooseMode(groupChatMode.id)}>
                     {template === groupChatMode.id && <SlidingPill layoutId="setup-mode-pill" className="seg-pill" />}
                     <span className="seg-inner">{groupChatMode.label}</span>
                   </button>
-                </div>
-                <span className="setup-strict">
-                  <span className="setup-strict-label" id="setup-strict">更严格的流程</span>
-                  <span className="seg has-sliding setup-seg" role="group" aria-labelledby="setup-strict">
+                  <span className="setup-seg-sep" aria-hidden />
+                  <span className="setup-strict-label" id="setup-strict">更多方式</span>
+                  <span className="setup-strict" role="group" aria-labelledby="setup-strict">
                     {templates.map(item => (
                       <button key={item.id} type="button" aria-pressed={template === item.id} disabled={disabled} onClick={() => chooseMode(item.id)}>
                         {template === item.id && <SlidingPill layoutId="setup-mode-pill" className="seg-pill" />}
@@ -198,7 +197,7 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
                       </button>
                     ))}
                   </span>
-                </span>
+                </div>
               </div>
             </LayoutGroup>
             <div className="setup-count-wrap">

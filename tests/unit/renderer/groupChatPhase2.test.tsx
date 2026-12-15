@@ -117,15 +117,19 @@ describe('D179 ChatStatus & HostComposer decision strip and clickable mention pi
     // All members spoke -> D163 quiet status must stay hidden.
     expect(screen.queryByRole('status', { name: '这条消息由谁回应' })).toBeNull();
 
-    const strip = screen.getByRole('group', { name: '指定最终拍板' });
-    expect(strip.textContent).toContain('拍板');
-    const pills = within(strip).getAllByRole('button');
-    expect(pills.map(item => item.textContent)).toEqual(['林舟', '阿哲', '小雨']);
-
-    // Open @ menu first to verify clicking a pill closes it cleanly.
+    // Open @ menu first to verify picking a decision member replaces the draft cleanly and closes both menus.
     const box = screen.getByRole('textbox', { name: '发消息' }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: '@', selectionStart: 1 } });
     expect(screen.getByRole('listbox', { name: '点名成员' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '请某人拍板' }));
+    const strip = screen.getByRole('group', { name: '指定最终拍板' });
+    const pills = within(strip).getAllByRole('button');
+    expect(pills.map(item => item.getAttribute('aria-label'))).toEqual([
+      '指定林舟做最终拍板',
+      '指定阿哲做最终拍板',
+      '指定小雨做最终拍板',
+    ]);
 
     fireEvent.click(screen.getByRole('button', { name: '指定小雨做最终拍板' }));
     const expected = '@小雨 请综合以上各位的观点，明确取舍并给出最终拍板结论。';
@@ -133,6 +137,7 @@ describe('D179 ChatStatus & HostComposer decision strip and clickable mention pi
     expect(document.activeElement).toBe(box);
     expect(box.selectionStart).toBe(expected.length);
     expect(box.selectionEnd).toBe(expected.length);
+    expect(screen.queryByRole('group', { name: '指定最终拍板' })).toBeNull();
     expect(screen.queryByRole('listbox', { name: '点名成员' })).toBeNull();
     expect(api.command).not.toHaveBeenCalled();
     raf.mockRestore();
@@ -148,6 +153,7 @@ describe('D179 ChatStatus & HostComposer decision strip and clickable mention pi
       steps: [{ position: 0, agentId: 'c', intent: 'propose_merge', length: 'medium', source: 'mention', state: 'started', turnId: 't4' }],
     });
     const { rerender } = render(<ChatStatus snapshot={decisionSnap} onPrefill={onPrefill} />);
+    expect(screen.queryByRole('button', { name: '请某人拍板' })).toBeNull();
     expect(screen.queryByRole('group', { name: '指定最终拍板' })).toBeNull();
 
     const allShortSnap = chatSnapshot({
@@ -161,7 +167,7 @@ describe('D179 ChatStatus & HostComposer decision strip and clickable mention pi
       ],
     });
     rerender(<ChatStatus snapshot={allShortSnap} onPrefill={onPrefill} />);
-    expect(screen.queryByRole('group', { name: '指定最终拍板' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '请某人拍板' })).toBeNull();
 
     const gatherSnap = chatSnapshot({
       mode: 'direct',
@@ -170,14 +176,14 @@ describe('D179 ChatStatus & HostComposer decision strip and clickable mention pi
       spoke: ['a', 'b', 'c'],
     });
     rerender(<ChatStatus snapshot={gatherSnap} onPrefill={onPrefill} />);
-    expect(screen.queryByRole('group', { name: '指定最终拍板' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '请某人拍板' })).toBeNull();
 
     const activeSnap = chatSnapshot(
       { mode: 'opinion', state: 'open', spoke: ['a', 'b'], queue: [{ agentId: 'c', intent: 'reply', length: 'medium', source: 'schedule' }] },
       { status: 'running' },
     );
     rerender(<ChatStatus snapshot={activeSnap} onPrefill={onPrefill} />);
-    expect(screen.queryByRole('group', { name: '指定最终拍板' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '请某人拍板' })).toBeNull();
   });
 
   it('upgrades quiet member mention to a clickable pill that prefills @name with a trailing space', () => {

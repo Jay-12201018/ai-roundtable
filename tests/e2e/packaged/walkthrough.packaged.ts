@@ -160,6 +160,7 @@ test('first launch, one demo discussion, quit and reopen in the installed form',
   await page.getByRole('button', { name: '外观' }).click();
   await page.locator('.choice', { hasText: '深色' }).click();
   await expect.poll(() => theme(page)).toBe('dark');
+  await page.getByRole('button', { name: '关闭设置' }).click();
   await (await projectRuns(running)).first().click();
   await capture(running, 'completed-dark', '切到深色主题后的同一场讨论。');
   await page.locator('.sidebar .sb-item', { hasText: '设置' }).click();

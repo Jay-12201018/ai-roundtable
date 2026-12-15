@@ -22,6 +22,8 @@ import type { AttachmentApiContract } from '../../../shared/contracts/app';
 import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { ImageSupport } from '../../../shared/serviceCatalog';
 import { ReasoningEffortPicker, catalogServiceForMember, type ReasoningEffortTarget } from './ReasoningEffortPicker';
+import { ContextRing } from './ContextRing';
+import { DecisionMenuButton, latestRoundHasSettledBlindBatch, settledDecisionCandidates } from '../timeline';
 import './composer.css';
 
 /**
@@ -198,8 +200,10 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
   const attachPicker = useRef<AttachmentPickerHandle>(null);
   const canAttach = Boolean(images?.available || documents?.available);
   const invalid = !settings.outputLimitValid;
+  const showInlineOutputLimit = !chat || invalid;
+  const hasMoreControl = canAttach || showInlineOutputLimit;
   // An invalid value keeps its field open, so the reason the start button is disabled stays visible.
-  const open = moreOpen || invalid;
+  const open = hasMoreControl && (moreOpen || invalid);
   const close = useCallback(() => setMoreOpen(false), []);
   useDismiss(moreOpen && !invalid, close, [popover, trigger]);
   useAutosize(area, draft, centered ? 56 : 48);
@@ -264,15 +268,17 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
                     <span className="pop-menu-label">{documents?.available ? '添加图片或文档' : '添加图片'}</span>
                     <small className="pop-menu-hint">拖拽或粘贴</small>
                   </button>
-                  <hr className="pop-divider" />
+                  {showInlineOutputLimit && <hr className="pop-divider" />}
                 </>
               )}
-              <label className="field"><span>单次发言上限</span>
-                <span className="inline-field"><input className="input" style={{ width: 110 }} aria-label="单次输出上限（token）" inputMode="numeric" value={settings.outputLimitText}
-                  aria-invalid={!settings.outputLimitValid} aria-describedby="output-limit-help" onChange={event => settings.setOutputLimitText(event.target.value)} /><span className="muted small">tokens</span></span>
-                {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员单次最多输出 tokens（模型的思考也算在内），超限时可续写。</span>
-                  : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
-              </label>
+              {showInlineOutputLimit && (
+                <label className="field"><span>单次发言上限</span>
+                  <span className="inline-field"><input className="input" style={{ width: 110 }} aria-label="单次输出上限（token）" inputMode="numeric" value={settings.outputLimitText}
+                    aria-invalid={!settings.outputLimitValid} aria-describedby="output-limit-help" onChange={event => settings.setOutputLimitText(event.target.value)} /><span className="muted small">tokens</span></span>
+                  {settings.outputLimitValid ? <span id="output-limit-help" className="field-help">每位成员单次最多输出 tokens（模型的思考也算在内），超限时可续写。</span>
+                    : <span id="output-limit-help" className="field-error" role="alert">单次输出上限请输入 1 到 65536 之间的整数。</span>}
+                </label>
+              )}
             </PopoverMotion>
           )}
         </SpringPresence>
@@ -297,7 +303,17 @@ export function TaskComposer({ draft, setDraft, canStart, starting, onStart, set
           </div>
           <div className="composer-row">
             <div className="chips" ref={trigger}>
-              <IconButton icon={Plus} label="更多设置" tooltip="添加附件与讨论设置" className="chip-icon composer-plus-btn" aria-expanded={open} aria-controls={panelId} onClick={() => setMoreOpen(value => !value)} />
+              {hasMoreControl && (
+                <IconButton
+                  icon={Plus}
+                  label="更多设置"
+                  tooltip={showInlineOutputLimit ? '添加附件与讨论设置' : (documents?.available ? '添加图片或文档' : '添加图片')}
+                  className="chip-icon composer-plus-btn"
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  onClick={() => setMoreOpen(value => !value)}
+                />
+              )}
               {chat && (
                 <Tooltip content="点名成员 (@)">
                   <button type="button" className="chip chip-icon" aria-label="点名" aria-expanded={mentions.menu !== undefined} onClick={() => mentions.toggle()}>
@@ -477,12 +493,10 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
   const turn = snapshot.turns.find(item => item.turnId === snapshot.currentTurnId);
   const queue = round?.state === 'open' ? round.queue : [];
   if (runningBlindNames.length >= 2) {
+    if (!queue.length) return null;
     return <div className="next-strip chat-status" role="status" aria-label="谁在说话">
-      <span className="strip-mark"><Logo size={14} /></span>
-      <span>
-        <b>{runningBlindNames.join('、')}</b> 正在并行盲答（彼此不可见）
-        {queue.length > 0 && <> · 接着：<b>{queue.map(item => name(item.agentId)).join('、')}</b></>}
-      </span>
+      <Clock aria-hidden size={14} />
+      <span>接着：<b>{queue.map(item => name(item.agentId)).join('、')}</b></span>
     </div>;
   }
   if (!turn && !round?.scheduling && !(queue.length && ['running', 'pausing'].includes(snapshot.status))) {
@@ -490,14 +504,10 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
     const settledRound = round && (round.state === 'done' || round.state === 'limit') ? round : undefined;
     const quiet = settledRound && settledRound.spoke.length > 0 ? members.filter(member => !settledRound.spoke.includes(member.agentId)) : [];
     const showStatus = quiet.length > 0 || Boolean(round?.readFailed);
-    // D179: after a multi-member opinion or task round settles, offer one-click member pills to prefill a final-decision prompt.
-    const showDecision = Boolean(
-      settledRound
-      && members.length > 0
-      && (settledRound.mode === 'opinion' || settledRound.mode === 'task')
-      && settledRound.spoke.length >= 2
-      && (settledRound.steps?.some(step => step.state === 'started' && step.length !== 'short') ?? true),
-    );
+    // D189: settled non-blind multi-member rounds show a single centered "请某人拍板 ▾" capsule button;
+    // settled blind batches already render it unified inside NextStepBar below the batch.
+    const decisionCandidates = settledDecisionCandidates(snapshot);
+    const showDecision = decisionCandidates.length > 0 && !latestRoundHasSettledBlindBatch(snapshot);
     if (!showStatus && !showDecision) return null;
     return <>
       {showStatus && <div className="next-strip chat-status" role="status" aria-label="这条消息由谁回应">
@@ -505,26 +515,17 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
         <span>{quiet.length > 0 && <>这条由 <b>{settledRound!.spoke.map(name).join('、')}</b> 回应，{quiet.map(member => member.displayName).join('、')}没被安排发言。想听 TA 的，发 <button type="button" className="strip-pill" disabled={disabled} onClick={() => onPrefill(`@${quiet[0]!.displayName} `)}>@{quiet[0]!.displayName}</button> 就行。</>}
           {round?.readFailed && <span className="strip-note">{readFailedNote(round.readFailure)}</span>}</span>
       </div>}
-      {showDecision && <div className="next-strip decision-strip" role="group" aria-label="指定最终拍板">
-        <Tooltip content="点选一位成员给出最终拍板">
-          <span className="decision-label">拍板</span>
-        </Tooltip>
-        <div className="decision-pills">
-          {members.map(member => (
-            <Tooltip key={member.agentId} content={`请 ${member.displayName} 综合以上观点给出最终拍板`}>
-              <button
-                type="button"
-                className={cx('strip-pill', draft.trimStart().startsWith(`@${member.displayName} `) && 'is-picked')}
-                disabled={disabled}
-                aria-label={`指定${member.displayName}做最终拍板`}
-                onClick={() => onPrefill(`@${member.displayName} 请综合以上各位的观点，明确取舍并给出最终拍板结论。`)}
-              >
-                {member.displayName}
-              </button>
-            </Tooltip>
-          ))}
+      {showDecision && (
+        <div className="next-strip decision-strip next-strip-decision">
+          <DecisionMenuButton
+            candidates={decisionCandidates}
+            disabled={disabled}
+            draft={draft}
+            origin="bottom"
+            onPick={onPrefill}
+          />
         </div>
-      </div>}
+      )}
     </>;
   }
   // Whoever is typing says so in their own message, once. Here is only what the thread cannot show: who comes after them, and the moment
@@ -540,7 +541,7 @@ export function ChatStatus({ snapshot, disabled = false, draft = '', onPrefill }
  * 运行中: the box is the interjection box. Enter sends, Shift+Enter adds a line, `@` names the next speaker (D4),
  * and 设为持续指令 turns the text into a standing instruction. The run controls sit at its right.
  */
-export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument, focusNonce = 0, blind, externalPrefill, externalMention }: {
+export function HostComposer({ snapshot, commands, controls, settledSlot, notices, instructionsWritable, continueApi, onContinued, attachmentApi, imageSupport, reasoningTargets, readinessKnown, onPreviewDocument, focusNonce = 0, blind, externalPrefill, externalMention, panelOpen, onTogglePanel }: {
   snapshot: RunSnapshot; commands: HostCommands; controls?: RunControls;
   /** For a Run that is no longer live: what sits in the primary slot instead of the run controls. */
   settledSlot?: ReactNode; notices?: ReactNode; instructionsWritable: boolean;
@@ -558,6 +559,9 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
   externalPrefill?: { text: string; nonce: number };
   /** D189: clicked roundtable seat capsule inserts @Name and focuses composer. */
   externalMention?: { name: string; nonce: number };
+  /** D189 stage-2: embedded context ring toggles floating RunPanel overlay. */
+  panelOpen?: boolean;
+  onTogglePanel?: () => void;
 }) {
   const key = snapshot.runId;
   const [rememberedImages] = useState(() => ({ initial: interjectionImages.get(key) ?? [], save: (items: readonly DraftImage[]) => { if (items.length) interjectionImages.set(key, items); else interjectionImages.delete(key); } }));
@@ -845,6 +849,7 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
             </div>
             {chat ? (
               <div className="controls" role={controls ? 'group' : undefined} aria-label={controls ? '运行控制' : undefined}>
+                <ContextRing pressure={snapshot.contextPressure} panelOpen={panelOpen} onTogglePanel={onTogglePanel} />
                 {controls && !hasContent ? (
                   <CircularActionButton
                     mode="stop"
@@ -873,7 +878,10 @@ export function HostComposer({ snapshot, commands, controls, settledSlot, notice
                 )}
               </div>
             ) : (
-              controls ? <LiveControls controls={controls} /> : <div className="controls">{settledSlot}</div>
+              <>
+                <ContextRing pressure={snapshot.contextPressure} panelOpen={panelOpen} onTogglePanel={onTogglePanel} />
+                {controls ? <LiveControls controls={controls} /> : <div className="controls">{settledSlot}</div>}
+              </>
             )}
           </div>
         </div>

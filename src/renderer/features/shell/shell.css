@@ -4,8 +4,7 @@
 
 .app-side {
   grid-column: 1; width: 248px; min-height: 0; display: flex; flex-direction: column;
-  border-right: 0; background: transparent;
-  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  border-right: 0; background: var(--sidebar);
 }
 .app-main {
   grid-column: 2; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -20,14 +19,34 @@
   margin: 10px;
 }
 
-.app-context {
-  grid-column: 3; width: 320px; min-height: 0;
-  margin: 10px 10px 10px 0;
-  border-left: 0;
+/* Floating frosted-glass 本场信息 popover inside .app-main (zero column squeeze). */
+.app-context.run-panel-popover {
+  position: absolute;
+  top: 62px;
+  right: 14px;
+  z-index: 35;
+  width: min(352px, calc(100% - 28px));
+  max-height: min(610px, calc(100% - 76px));
+  display: flex;
+  flex-direction: column;
   border-radius: 20px;
-  background: var(--island-bg);
-  box-shadow: var(--island-shadow);
+  border: 1px solid color-mix(in srgb, var(--hairline) 90%, transparent);
+  background: color-mix(in srgb, var(--island-bg) 93%, transparent);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: 0 20px 52px rgba(15, 23, 42, 0.14), 0 4px 16px rgba(15, 23, 42, 0.06);
   overflow: hidden;
+  outline: none;
+}
+[data-theme="dark"] .app-context.run-panel-popover {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.48);
+}
+.app-context.run-panel-popover .run-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  background: transparent;
 }
 .app-artifact {
   grid-column: 3; width: clamp(440px, 42vw, 640px); min-width: 0; min-height: 0;
@@ -54,7 +73,7 @@
 .brand { display: flex; align-items: center; gap: 8px; flex: 1; font-weight: 600; font-size: 14.5px; letter-spacing: .01em; }
 .brand .logo { color: var(--accent); }
 .brand-home { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; border-radius: 10px; color: var(--text); text-align: left; }
-.brand-home:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.brand-home:hover { background: color-mix(in srgb, var(--surface) 60%, var(--sidebar)); }
 
 /* Frosted sidebar items with motion layoutId floating pill highlight */
 .sidebar :is(.sb-new, .sb-item) { position: relative; }
@@ -78,34 +97,35 @@
 .sb-new {
   margin: 2px 10px 4px; padding: 0 10px; min-height: 34px;
   justify-content: flex-start; gap: 8px;
-  border: 0; border-radius: 10px; background: transparent; color: var(--text);
+  border: 0; border-radius: 10px; background: var(--sidebar); color: var(--text);
   font-size: 13.5px; font-weight: 500; box-shadow: none;
 }
-.sb-new:hover:enabled { background: color-mix(in srgb, var(--surface) 60%, transparent); border-color: transparent; }
+.sb-new:hover:enabled { background: color-mix(in srgb, var(--surface) 60%, var(--sidebar)); border-color: transparent; }
 .sb-new[aria-current] { background: transparent; border-color: transparent; font-weight: 600; }
 .sb-new svg { color: var(--text-2); }
 
 .sb-search {
   display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0 10px 8px; padding: 0 10px;
-  border: 0; border-radius: 10px; background: color-mix(in srgb, var(--surface) 74%, transparent); color: var(--text-2);
+  border: 0; border-radius: 10px; background: color-mix(in srgb, var(--surface) 76%, var(--sidebar)); color: var(--text-2);
   font-size: 13px; text-align: left; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   transition: background-color .14s ease, color .14s ease, box-shadow .14s ease;
 }
 [data-theme="dark"] .sb-search {
-  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 86%, var(--sidebar));
   box-shadow: none;
 }
-.sb-search:hover { background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text); }
+.sb-search:hover { background: var(--surface); color: var(--text); }
+[data-theme="dark"] .sb-search:hover { background: var(--surface-2); color: var(--text); }
 .sb-search svg { flex: none; color: var(--text-3); }
 .sb-search:hover svg { color: var(--text-2); }
 .sb-search-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-search-kbd { flex: none; font-size: 11px; line-height: 15px; padding: 1px 5px; }
 
-.sb-scroll { flex: 1; overflow: auto; padding: 4px 10px 12px; }
+.sb-scroll { flex: 1; overflow: auto; padding: 4px 10px 12px; background: var(--sidebar); }
 .sb-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 2px 4px 8px; font-size: 11.5px; color: var(--text-3); font-weight: 500; letter-spacing: .02em; }
 .sb-rooms, .sb-runs { list-style: none; margin: 0; padding: 0; }
 .sb-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 33px; padding: 5px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; color: var(--text); font-size: 13.5px; transition: background-color .12s ease; }
-.sb-item:hover:enabled { background: color-mix(in srgb, var(--surface) 58%, transparent); }
+.sb-item:hover:enabled { background: color-mix(in srgb, var(--surface) 60%, var(--sidebar)); }
 .sb-item[aria-current]:hover:enabled { background: transparent; }
 .sb-item[aria-current] { background: transparent; font-weight: 600; }
 .sb-item:disabled { color: var(--text-3); }
@@ -213,6 +233,35 @@
 }
 .tb-seat-name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-seat-extra { font-size: 11.5px; color: var(--text-3); font-weight: 500; padding: 0 4px; }
+.app:has(.app-artifact) .topbar,
+.app[data-layout="medium"] .topbar {
+  padding: 10px 14px 8px 16px;
+  gap: 8px;
+}
+.app:has(.app-artifact) .tb-actions,
+.app[data-layout="medium"] .tb-actions {
+  gap: 4px;
+}
+.app:has(.app-artifact) .tb-seat,
+.app[data-layout="medium"] .tb-seat {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+}
+.app:has(.app-artifact) .tb-seat + .tb-seat,
+.app[data-layout="medium"] .tb-seat + .tb-seat {
+  margin-left: -4px;
+}
+.app:has(.app-artifact) .tb-seat.is-speaking,
+.app[data-layout="medium"] .tb-seat.is-speaking {
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--accent), 0 2px 8px -2px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.app:has(.app-artifact) .tb-seat-name,
+.app[data-layout="medium"] .tb-seat-name {
+  display: none;
+}
 
 .sb-fork-badge {
   display: inline-flex; align-items: center; justify-content: center; flex: none;

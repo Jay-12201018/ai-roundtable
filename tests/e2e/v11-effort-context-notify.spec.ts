@@ -106,6 +106,7 @@ test('v1.1 7A: 多档思考强度、请求详情与兼容提示、上下文水�
   await setMemberModel(page, 2, { service: '通义千问', id: 'qwen3.8-max' });
 
   // 2. 回到新讨论，打开 7 档思考强度选择器并校验诚实兼容提示（截图 01 - 浅色）
+  await page.getByRole('button', { name: '关闭设置' }).click();
   await page.locator('.sidebar button.sb-new').click();
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
 
@@ -238,6 +239,7 @@ test('v1.1 7A: 多档思考强度、请求详情与兼容提示、上下文水�
   await page.getByRole('button', { name: '深色' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
 
+  await page.getByRole('button', { name: '关闭设置' }).click();
   await page.locator('.sidebar button.sb-new').click();
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
   await page.getByRole('button', { name: /^思考强度：/u }).click();

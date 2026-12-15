@@ -259,6 +259,7 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
   await expect(page.locator('.blind-grid')).toContainText('产品与体验结论');
   await expect(page.locator('.blind-grid')).toContainText('工程骨架建议');
   await expect(page.locator('.blind-grid')).toContainText('正在核对本地密钥存储');
+  await expect(page.getByRole('status', { name: '谁在说话' })).toHaveCount(0);
   await page.waitForTimeout(380);
   await capturePng(running, '03-blind-streaming-pure-white.png');
 
@@ -274,48 +275,59 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
   const synthCard = page.getByRole('region', { name: '共识与分歧提炼' });
   await expect(synthCard).toBeVisible();
   await expect(synthCard).toContainText('本地 SQLite WAL 作为主运行状态');
-  // Scroll cleanly so the synthesis card & its header sit crisply framed above the floating dock
+  await expect(page.locator('.next-step-bar')).toBeVisible();
+  await expect(page.locator('.context-ring-btn')).toBeVisible();
+  // Scroll cleanly so the synthesis card & unified NextStepBar sit framed above the floating dock
   await page.locator('.timeline-scroll').evaluate(el => {
-    const card = el.querySelector('.blind-analysis-card') as HTMLElement | null;
-    if (card) el.scrollTop = Math.max(0, card.offsetTop - 22);
-    else el.scrollTop = el.scrollHeight;
+    const bar = el.querySelector('.next-step-bar') as HTMLElement | null;
+    if (bar) {
+      el.scrollTop = Math.max(0, bar.offsetTop + bar.offsetHeight + 172 - el.clientHeight);
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
   });
   await page.waitForTimeout(320);
   await capturePng(running, '04-blind-synthesis-pure-white.png');
 
-  // 5. Appearance customizer (default pure white + terracotta)
+  // 5. Centered glass Settings modal floating over active blind discussion
   await page.locator('.sidebar .sb-item', { hasText: '设置' }).click();
+  await expect(page.getByRole('dialog', { name: '设置' })).toBeVisible();
   await page.getByRole('button', { name: '外观' }).first().click();
   await expect(page.getByText('当前为默认纯白配色')).toBeVisible();
   await page.mouse.move(10, 10);
   await page.waitForTimeout(260);
   await capturePng(running, '05-appearance-customizer-light.png');
 
-  // 6. Custom theme: switch Accent -> 靛蓝 & Surface -> 冷灰, open the blind discussion to prove full-app customization
+  // 6. Switch Accent -> 靛蓝 & Surface -> 冷灰, close Settings back to exact discussion, open ContextRing floating RunPanel!
   await page.getByRole('group', { name: '强调色' }).getByRole('button', { name: '靛蓝' }).click();
   await page.getByRole('region', { name: '界面底色设置' }).getByRole('button', { name: '冷灰' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.accent)).toBe('indigo');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.surface)).toBe('cool');
 
-  await page.getByRole('list', { name: '最近讨论' }).locator('.sb-item').first().click();
+  await page.getByRole('button', { name: '关闭设置' }).click();
+  await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '共识与分歧提炼' })).toBeVisible();
   await page.locator('.timeline-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.locator('.context-ring-btn').click();
+  await expect(page.locator('.app-context.run-panel-popover')).toBeVisible();
   await page.mouse.move(10, 10);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(320);
   await capturePng(running, '06-custom-indigo-cool.png');
 
-  // 7. Reset back to default Pure White, return to discussion, generate & open PRD artifact -> Twin Floating Islands!
+  // 7. Reset back to default Pure White, generate & open PRD artifact -> Twin Floating Islands (zero overlap, crisp narrow topbar)
   await page.locator('.sidebar .sb-item', { hasText: '设置' }).click();
   await page.getByRole('button', { name: '外观' }).first().click();
   await page.getByRole('button', { name: '恢复默认' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.accent)).toBe('terracotta');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.surface)).toBe('pure');
+  await page.getByRole('button', { name: '关闭设置' }).click();
+  await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0);
 
-  await page.getByRole('list', { name: '最近讨论' }).locator('.sb-item').first().click();
   await openArtifacts(page);
   const reader = await generateArtifact(page, 0);
   await expect(reader).toContainText('桌面本地优先架构与同步演进 PRD');
   await expect(page.locator('aside.artifact-pane')).toBeVisible();
+  await page.locator('.timeline-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
   await page.mouse.move(10, 10);
   await page.waitForTimeout(320);
   await capturePng(running, '07-twin-islands-artifact.png');

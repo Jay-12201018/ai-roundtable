@@ -183,7 +183,9 @@ export const streamed = (page: Page, index: number, words: string) => expect(mem
 
 /** 本场信息 › 产物. */
 export async function openArtifacts(page: Page) {
-  if (!(await page.locator('.run-panel').isVisible())) await page.getByRole('button', { name: '本场信息' }).click();
+  const toggle = page.getByRole('button', { name: '本场信息', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(page.locator('.run-panel')).toBeVisible();
   await page.getByRole('tab', { name: /^产物/u }).click();
   await expect(page.locator('.art-panel')).toBeVisible();
 }

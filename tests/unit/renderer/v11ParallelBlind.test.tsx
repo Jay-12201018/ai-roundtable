@@ -238,11 +238,17 @@ describe('D186 Renderer parallel blind turns & divergence matrix UI', () => {
     });
   });
 
-  it('shows all concurrent blind speakers in ChatStatus while running', () => {
+  it('avoids duplicate blind-speaker banner in ChatStatus when Topbar shows it, and only lists queued next speaker', () => {
     const runningSnap = blindSnapshot({ status: 'running' });
-    render(<ChatStatus snapshot={runningSnap} onPrefill={vi.fn()} />);
+    const { rerender } = render(<ChatStatus snapshot={runningSnap} onPrefill={vi.fn()} />);
+    expect(screen.queryByRole('status', { name: '谁在说话' })).toBeNull();
+
+    const withQueue = blindSnapshot({ status: 'running' });
+    withQueue.groupChat!.round!.queue = [{ agentId: 'a3', intent: 'reply', length: 'medium', source: 'schedule' }];
+    rerender(<ChatStatus snapshot={withQueue} onPrefill={vi.fn()} />);
     const status = screen.getByRole('status', { name: '谁在说话' });
-    expect(status.textContent).toContain('林舟、阿哲、小雨 正在并行盲答（彼此不可见）');
+    expect(status.textContent).toContain('接着：小雨');
+    expect(status.textContent).not.toContain('正在并行盲答');
   });
 
   it('switches between 并排对比 and 时间线 views while keeping .thread-item article.msg DOM order, triggers synthesis, renders matrix, and prefills challenge without sending', () => {

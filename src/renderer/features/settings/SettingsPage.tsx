@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LayoutGroup, motion } from 'motion/react';
-import { ArrowUp, Brain, Check, Plug, RotateCcw, ShieldCheck, Sun, Users, type LucideIcon } from 'lucide-react';
+import { ArrowUp, Brain, Check, Plug, RotateCcw, ShieldCheck, Sun, Users, X, type LucideIcon } from 'lucide-react';
 import type { ProviderConfiguration, ProviderReadiness, ProviderSettingsApiContract, ProviderSummary, RoomConfiguration, RoomManagementApiContract } from '../../../shared/contracts/configuration';
 import type { MemoryApiContract } from '../../../shared/contracts/memory';
 import { RoomPage } from '../rooms/RoomPage';
 import { defaultModelFor } from '../rooms/templates';
-import { Button, MemberOrb, SlidingPill, SPRING_SNAPPY, Switch, cx } from '../../components/ui';
-import { isJsdomEnv } from '../../components/ui/Motion';
+import { Button, IconButton, MemberOrb, SlidingPill, SPRING_POP, SPRING_SNAPPY, SpringPresence, Switch, cx, trapTab, useReturnFocus } from '../../components/ui';
+import { EASE_EMIL, isJsdomEnv } from '../../components/ui/Motion';
 import {
   DEFAULT_ACCENT,
   DEFAULT_SURFACE,
@@ -63,6 +63,13 @@ export function writeNotifyOnComplete(value: boolean): void {
   }
 }
 
+export type OutputLimitSetting = {
+  value: string;
+  valid: boolean;
+  onChange: (value: string) => void;
+  onReset?: () => void;
+};
+
 export type SettingsPageProps = {
   api: ProviderSettingsApiContract;
   memory?: MemoryApiContract;
@@ -77,6 +84,8 @@ export type SettingsPageProps = {
   /** D182: whether to notify when a background discussion finishes. */
   notifyOnComplete?: boolean;
   onNotifyOnCompleteChange?: (value: boolean) => void;
+  /** D189 stage-2: relocated developer token ceiling setting under 常用阵容 › 高级讨论参数. */
+  outputLimit?: OutputLimitSetting;
 };
 
 function ModePreviewThumb({ mode }: { mode: Theme }) {
@@ -112,7 +121,7 @@ function ModePreviewThumb({ mode }: { mode: Theme }) {
 export function SettingsPage({
   api, memory, providers, providerLoadState, onProvidersChanged,
   theme, setTheme, accent, setAccent, surface, setSurface,
-  section, onSection, onConnected, onStart, rooms, notifyOnComplete, onNotifyOnCompleteChange,
+  section, onSection, onConnected, onStart, rooms, notifyOnComplete, onNotifyOnCompleteChange, outputLimit,
 }: SettingsPageProps) {
   const [wizard, setWizard] = useState<{ rekey?: ProviderConfiguration }>();
   const [localNotify, setLocalNotify] = useState<boolean>(() => readNotifyOnComplete());
@@ -156,6 +165,7 @@ export function SettingsPage({
       {section === 'services' && <ServicesPanel api={api} providers={providers} loadState={providerLoadState} readiness={readiness.rows} onChanged={changed}
         onAdd={() => setWizard({})} onRekey={provider => setWizard({ rekey: provider })} />}
       {section === 'lineup' && <LineupPanel rooms={rooms} providers={providers} readiness={readiness.rows} onOpenServices={() => onSection('services')}
+        outputLimit={outputLimit}
         onRefreshModels={api.refreshModels ? async providerId => { await api.refreshModels!({ providerId, force: true }); changed(); } : undefined} />}
       {section === 'memory' && (memory ? <GlobalMemoryPanel api={memory} /> : <p role="alert" className="field-error">记忆服务暂时不可用。</p>)}
       {section === 'appearance' && (
@@ -323,19 +333,142 @@ export function SettingsPage({
   </div>;
 }
 
+/**
+ * Centered frosted-glass Settings modal overlay (D189 stage-2): floats cleanly over active
+ * discussion or home workspace without tearing away user context.
+ */
+export function SettingsModal({ open, onClose, ...props }: { open: boolean; onClose: () => void } & SettingsPageProps) {
+  useReturnFocus(open);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const scrimPointerDown = useRef(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const raf = requestAnimationFrame(() => {
+      modalRef.current?.focus({ preventScroll: true });
+    });
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onWindowKeyDown, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onWindowKeyDown, true);
+    };
+  }, [open, onClose]);
+
+  return (
+    <SpringPresence>
+      {open && (
+        <motion.div
+          className="settings-scrim"
+          initial={isJsdomEnv ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_EMIL } }}
+          transition={{ duration: 0.16 }}
+          onPointerDown={event => { scrimPointerDown.current = event.target === event.currentTarget; }}
+          onClick={event => {
+            if (scrimPointerDown.current && event.target === event.currentTarget && !document.querySelector('dialog[open]')) {
+              onClose();
+            }
+            scrimPointerDown.current = false;
+          }}
+        >
+          <motion.div
+            ref={modalRef}
+            className="settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="设置"
+            tabIndex={-1}
+            initial={isJsdomEnv ? false : { opacity: 0, scale: 0.965, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={isJsdomEnv ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.12, ease: EASE_EMIL } }}
+            transition={SPRING_POP}
+            onKeyDown={event => {
+              if (document.querySelector('dialog[open]')) return;
+              if (event.key === 'Tab') trapTab(event, modalRef.current);
+            }}
+          >
+            <IconButton
+              icon={X}
+              label="关闭设置"
+              shortcut="Esc"
+              tooltipSide="bottom"
+              className="settings-close-btn"
+              onClick={onClose}
+            />
+            <SettingsPage {...props} />
+          </motion.div>
+        </motion.div>
+      )}
+    </SpringPresence>
+  );
+}
+
 /** 常用阵容 (D167): the members a new 独立讨论 starts with. The same member list a project has, with nothing else around it. */
-function LineupPanel({ rooms, providers, readiness, onOpenServices, onRefreshModels }: { rooms?: RoomManagementApiContract; providers: readonly ProviderSummary[]; readiness: readonly ProviderReadiness[] | undefined; onOpenServices: () => void; onRefreshModels?: (providerId: string) => Promise<void> }) {
+function LineupPanel({ rooms, providers, readiness, onOpenServices, onRefreshModels, outputLimit }: {
+  rooms?: RoomManagementApiContract;
+  providers: readonly ProviderSummary[];
+  readiness: readonly ProviderReadiness[] | undefined;
+  onOpenServices: () => void;
+  onRefreshModels?: (providerId: string) => Promise<void>;
+  outputLimit?: OutputLimitSetting;
+}) {
   const [lineup, setLineup] = useState<RoomConfiguration>(); const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     if (!rooms) { setFailed(true); return; }
     try { setLineup(await rooms.getLineup()); setFailed(false); } catch { setFailed(true); }
   }, [rooms]);
   useEffect(() => { void load(); }, [load]);
+  const outputLimitCard = outputLimit ? (
+    <section className="section lineup-advanced-section" aria-labelledby="lineup-advanced-head">
+      <h2 id="lineup-advanced-head">高级讨论参数</h2>
+      <p className="lead">平时不必改动；只有需要刻意压短或放长每位成员的发言篇幅时再调。</p>
+      <div className="card lineup-advanced-card">
+        <div className="card-row lineup-limit-row">
+          <div className="grow">
+            <b>单次发言上限</b>
+            <small>每位成员单次最多输出 tokens（模型的思考也算在内），超限时可续写。</small>
+          </div>
+          <div className="lineup-limit-controls">
+            <input
+              className="input lineup-limit-input"
+              aria-label="单次输出上限（token）"
+              inputMode="numeric"
+              value={outputLimit.value}
+              aria-invalid={!outputLimit.valid}
+              aria-describedby="lineup-output-limit-help"
+              onChange={event => outputLimit.onChange(event.target.value)}
+            />
+            <span className="muted small">tokens</span>
+            {outputLimit.onReset && outputLimit.value.trim() !== '8192' && (
+              <Button size="sm" variant="quiet" onClick={outputLimit.onReset}>恢复默认</Button>
+            )}
+          </div>
+        </div>
+        {!outputLimit.valid ? (
+          <p id="lineup-output-limit-help" className="field-error lineup-limit-note" role="alert">
+            单次输出上限请输入 1 到 65536 之间的整数。
+          </p>
+        ) : (
+          <p id="lineup-output-limit-help" className="field-help lineup-limit-note">默认 8192 tokens；会在开始下一场新讨论时生效。</p>
+        )}
+      </div>
+    </section>
+  ) : null;
   if (failed || !rooms) return <><div className="page-head"><div className="grow"><h1>常用阵容</h1></div></div>
-    <p role="alert" className="field-error">常用阵容没有读出来。<button type="button" className="link-btn" onClick={() => void load()}>重试</button></p></>;
+    <p role="alert" className="field-error">常用阵容没有读出来。<button type="button" className="link-btn" onClick={() => void load()}>重试</button></p>{outputLimitCard}</>;
   if (!lineup) return <p role="status" className="muted">正在读取常用阵容…</p>;
   const fallback = defaultModelFor(providers, readiness);
-  return <RoomPage variant="lineup" api={rooms} room={lineup} providers={providers} readiness={readiness} runs={[]}
-    unsetModelText={fallback ? `没有指定模型 · 新讨论时用默认模型（${fallback.label}）` : '没有指定模型 · 新讨论开始前再选'}
-    onNewDiscussion={() => {}} onOpenRun={() => {}} onOpenSettings={onOpenServices} onChanged={() => {}} onDeleted={() => {}} onRefreshModels={onRefreshModels} />;
+  return <>
+    <RoomPage variant="lineup" api={rooms} room={lineup} providers={providers} readiness={readiness} runs={[]}
+      unsetModelText={fallback ? `没有指定模型 · 新讨论时用默认模型（${fallback.label}）` : '没有指定模型 · 新讨论开始前再选'}
+      onNewDiscussion={() => {}} onOpenRun={() => {}} onOpenSettings={onOpenServices} onChanged={() => {}} onDeleted={() => {}} onRefreshModels={onRefreshModels} />
+    {outputLimitCard}
+  </>;
 }

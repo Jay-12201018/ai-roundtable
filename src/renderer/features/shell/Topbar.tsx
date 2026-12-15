@@ -218,7 +218,7 @@ export function Topbar({ title, titleTooltip, status, detail, members, seats, on
     <div className="tb-actions">
       {resolvedSeats && resolvedSeats.length > 0 && <RoundtableSeats seats={resolvedSeats} onPickSeat={onPickSeat} />}
       {actions}
-      {panel && <IconButton icon={PanelRight} label="本场信息" shortcut={`${modPrefix}.`} tooltipSide="bottom" aria-expanded={panel.open} aria-controls={panel.controls} onClick={panel.onToggle} />}
+      {panel && <IconButton data-run-panel-toggle="true" icon={PanelRight} label="本场信息" shortcut={`${modPrefix}.`} tooltipSide="bottom" aria-expanded={panel.open} aria-controls={panel.controls} onClick={panel.onToggle} />}
     </div>
   </header>;
 }
