@@ -607,3 +607,12 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `schemas/groupChat.ts`、`run.ts`、`host.ts`、`error.ts` | 新增 `blindBatchSchema`、`blindAnalysisSchema`、`analyzeBlindBatchInputSchema`、`analyzeBlindBatchResultSchema`；`startRunInputSchema` 与 `hostCommandSchema(interject)` 增加可选 `blindMode`；`runSnapshotSchema` 增加可选 `activeTurnIds`、`blindMode`；`groupChatStateSchema` 增加可选 `blindBatches`；`group_chat_updated` 事件增加可选 `batchId`；`ErrorField` 增加 `'batchId'` | 纯追加可选字段；未传 `blindMode` 时 100% 保留既有串行行为 |
 | IPC / Preload / Main | 新增受限通道 `'run.analyzeBlindBatch'`（校验 `runId` 与 `batchId` 一致并纳入关窗排空队列）；`RunApiContract.analyzeBlindBatch?` 可选，Preload 始终暴露 `window.roundtable.run.analyzeBlindBatch` | 新增 1 个 typed 方法，无通用 invoke/send |
 
+## v1.1 任务 7H · 方案 A1 全站去拟人假名与纯职能角色名（2026-12-16，总控冻结 migration 25 与场景预设）
+
+决策见 D191。新增纯数据条件更新 `migration 25`（零表结构变化、零新 IPC/Preload）并同步更新 `SCENARIO_PRESETS` 为纯职能角色名。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Database / migration 25 | 纯条件 `UPDATE`：`roundtable-lineup` 中仅当 `roundtable-lineup-member-1/2/3` 的 `display_name`/`role_template_id`/`system_prompt` 仍与 `migration 17` 原始假名（`林舟`/`阿哲`/`小雨`）完全一致时，升级为 `产品`/`工程`/`总结` 并同步去除 `system_prompt` 中的假名称呼（保留用户已配置的 `provider_id`/`model_id`） | migration 1–24 原文不变；任何用户自改名/改提示词及全部历史房间、讨论、消息零改动；`rehearse-upgrade.cjs` 既有 `room_id <> 'roundtable-lineup'` 校验天然兼容 |
+| Shared `scenarios.ts` | 4 套场景预设（`tech-review`/`business-debate`/`prd-polish`/`red-blue`）的 12 位成员 `displayName` 改为纯职能名（与 `roleTemplateId` 一致），去除 `systemPrompt` 中的“你叫XX”假名 | 纯静态默认值更新，数据结构与 IPC/Schema 零变化 |
+

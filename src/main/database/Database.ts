@@ -26,6 +26,7 @@ import { migration21 } from './migrations/v21';
 import { migration22 } from './migrations/v22';
 import { migration23 } from './migrations/v23';
 import { migration24 } from './migrations/v24';
+import { migration25 } from './migrations/v25';
 import {
   blindAnalysisSchema,
   blindBatchSchema,
@@ -301,6 +302,7 @@ const migrations = [
   migration22,
   migration23,
   migration24,
+  migration25,
 ];
 
 export type ModelDiscovery = { modelIds: string[]; outcome: 'listed' | 'unsupported' | 'authentication_failed' | 'failed'; checkedAt: string; listedAt: string | null };
