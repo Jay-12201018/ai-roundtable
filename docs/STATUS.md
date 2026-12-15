@@ -14,7 +14,8 @@
 
 ## 当前状态（2026-12-15）
 
-- **`v1.1.0 → v1.2` 最终路线图与工程约束已正式拍板（D190）；当前专注 `7G-2` / `7H` 收尾与 CI 提前跑绿。** 明确冻结本地向量/ONNX/Embedding、Tool Calling/MCP、应用内 Eval UI 与自动动态复审；`v1.1.0` 发版前按序完成 `7G-2`（刚提交 `codex/v11-7g` @ `a782ffa` 待总控门禁快审）→ `7H`（方案 A1 全站去拟人假名 + `migration 25`）→ 独立分支提前跑绿 GitHub Actions CI（补 `pnpm build`）→ 同步 `README.md` / `docs/ARCHITECTURE.md` 并发布 `v1.1.0`；`v1.2` 严格按「Facade 门面无行为重构（严禁改写现有测试 Mock 内部子模块）→ 外置 Ground-Truth Rubric Eval + ADR 第 5 类产物 + 上下文与缓存命中透视抽屉 → 按需评估只读采集器与超长文档召回」顺序推进。
+- **v1.1 · 任务 7F + 7G-1 + 7G-2（「纯白流光浮岛 · 圆桌」UI 全面重塑，D187–D189）：merged / verified。** 分支 `codex/v11-7g`（经零冲突变基后 `--ff-only` 合入 `main` @ `f261186`，涵盖 7F 去噪、macOS 原生毛玻璃 `vibrancy: 'under-window'`、`motion` 物理动效、100% 纯中性白零黄默认浮岛、3 模式 × 6 强调色 × 3 底色自定义外观、`MemberOrb` 柔雾光球席位、居中毛玻璃设置浮层、内嵌 `22px` 上下文水位圆环、悬浮本场信息浮层、统一「下一步」动作条及侧栏锐利/双岛渐隐修复，0 新增 SQLite migration）。分支已通过 68/68 Electron E2E 与 7 张 `2560×1600` 隔离截图审查（`docs/verification/v11-7g-screens/`），并经用户在 `pnpm trial` 隔离试用版亲自体验批准；合入后在 `main` 复跑 `typecheck`、`pnpm test`（170 文件 / 2,428 项）与 `pnpm build` 均退出码 0，已清理 `v11-7f` / `v11-7g` Worktree。
+- **`v1.1.0 → v1.2` 最终路线图与工程约束已正式拍板（D190）。** 明确冻结本地向量/ONNX/Embedding、Tool Calling/MCP、应用内 Eval UI 与自动动态复审；`v1.1.0` 发版前剩余顺序：**`7H`（方案 A1 全站去拟人假名 + `migration 25`）→ 独立分支提前跑绿 GitHub Actions CI（补 `pnpm build`）→ 同步 `README.md` / `docs/ARCHITECTURE.md` 并发布 `v1.1.0`**；`v1.2` 严格顺延至 `v1.1.0` 发布且 `main` 干净后按「Facade 门面无行为重构 → 外置 Ground-Truth Rubric Eval + ADR 第 5 类产物 + 上下文与缓存命中透视抽屉 → 按需评估只读采集器与超长文档召回」推进。
 
 ## 当前状态（2026-12-08）
 
