@@ -1,5 +1,5 @@
-# Same local check as `pnpm typecheck` and `pnpm test`. This file has not run on GitHub:
-# the repository has no remote yet. It does not start the app, open a user profile, or call a model.
+# Local equivalent: `pnpm typecheck`, `pnpm test`, and `pnpm build`.
+# Runs in CI without launching the desktop app, touching any user profile, or calling any model.
 name: check
 
 on:
@@ -23,3 +23,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
