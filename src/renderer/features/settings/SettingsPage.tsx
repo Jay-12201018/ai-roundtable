@@ -289,7 +289,7 @@ export function SettingsPage({
             <div className="appearance-preview-frame">
               <div className="appearance-preview-island">
                 <div className="appearance-preview-orbs">
-                  {['林舟', '阿哲', '小雨'].map((name, index) => (
+                  {['产品', '工程', '总结'].map((name, index) => (
                     <span key={name} className="appearance-preview-member">
                       <MemberOrb name={name} size="md" index={index} />
                       <span>{name}</span>

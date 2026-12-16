@@ -34,7 +34,7 @@ it('D6-A 开始试玩 adds the demo service and a 演示项目 with three demo m
   const [room] = f.db.listRooms();
   expect(room.name).toBe('演示项目');
   expect(f.db.listAgentConfigurations(room.id).map(agent => [agent.displayName, agent.providerId, agent.modelId])).toEqual([
-    ['林舟', provider.id, 'mock'], ['阿哲', provider.id, 'mock'], ['小雨', provider.id, 'mock']]);
+    ['产品', provider.id, 'mock'], ['工程', provider.id, 'mock'], ['总结', provider.id, 'mock']]);
   expect((screen.getByRole('textbox', { name: /第一条消息/u }) as HTMLTextAreaElement).value).toBe(DEMO_GOAL);
   expect(f.api.run.start).not.toHaveBeenCalled(); expect(f.network).not.toHaveBeenCalled();
   // D171: the page is the demo project's own new discussion. The app's opening move (a new 独立讨论 when nothing is open) stays
@@ -57,7 +57,7 @@ it('D6-A, D167 connecting the first real service opens a new 独立讨论 with t
   expect(f.db.listRooms()).toEqual([]);
   const rooms = (f.db as unknown as { db: { prepare(sql: string): { pluck(): { all(): string[] } } } }).db.prepare("SELECT id FROM rooms WHERE kind='standalone'").pluck().all();
   expect(rooms).toHaveLength(1);
-  expect(f.db.listAgentConfigurations(rooms[0]!).map(agent => [agent.displayName, agent.modelId])).toEqual([['林舟', 'deepseek-flash'], ['阿哲', 'deepseek-flash'], ['小雨', 'deepseek-flash']]);
+  expect(f.db.listAgentConfigurations(rooms[0]!).map(agent => [agent.displayName, agent.modelId])).toEqual([['产品', 'deepseek-flash'], ['工程', 'deepseek-flash'], ['总结', 'deepseek-flash']]);
   // The lineup itself is untouched: its members still have no model of their own.
   expect(f.db.listAgentConfigurations(f.db.getLineup().id).every(agent => agent.modelId === null)).toBe(true);
   await waitFor(() => expect(screen.getByRole('status', { name: '运行状态' }).textContent).toContain('独立讨论'));

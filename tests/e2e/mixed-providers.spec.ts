@@ -172,9 +172,9 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   const roomName = (await starterProject(running)).name;
   await closeSettings(page);
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
-  await changeMember(running, '阿哲', { service: 'Kimi', id: 'kimi-k3.1-pro' });
-  await changeMember(running, '小雨', { service: '智谱 GLM', id: 'glm-5.3' });
-  await addMember(running, /^反方/u, '阿成', { service: '豆包', id: 'doubao-seed-2-1-pro-260915' });
+  await changeMember(running, '工程', { service: 'Kimi', id: 'kimi-k3.1-pro' });
+  await changeMember(running, '总结', { service: '智谱 GLM', id: 'glm-5.3' });
+  await addMember(running, /^反方/u, '反方', { service: '豆包', id: 'doubao-seed-2-1-pro-260915' });
   await capture(running, 'room', '房间：四位成员各用一家服务，都写着“可以使用”。');
 
   // The first reply is held so 暂停 and 点名 happen as a person would do them.
@@ -183,7 +183,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   await capture(running, 'composer', '开始前：输入框没有预算项；底部只说一句费用由服务商收取、这里不估算。');
   fixture.mode = 'hang';
   await page.getByRole('button', { name: '开始讨论' }).click();
-  await expect(memberTexts(page).first()).toContainText('林舟');
+  await expect(memberTexts(page).first()).toContainText('产品');
   await page.getByRole('button', { name: '暂停' }).click();
   await statusHas(page, '正在暂停');
   fixture.mode = 'ok';
@@ -194,11 +194,11 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   await page.getByRole('button', { name: '点名' }).click();
   const box = page.getByRole('textbox', { name: '主持人插话' });
   await expect(page.getByRole('listbox', { name: '点名下一位' })).toBeVisible();
-  await page.getByRole('option', { name: /小雨/u }).click();
-  await expect(box).toHaveValue(/^@小雨 /u);
+  await page.getByRole('option', { name: /总结/u }).click();
+  await expect(box).toHaveValue(/^@总结 /u);
   await running.ime('heshi', '请核实上一位的说法。');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('已点名小雨并发送插话')).toBeVisible();
+  await expect(page.getByText('已点名总结并发送插话')).toBeVisible();
   await page.getByRole('button', { name: '继续' }).click();
   await statusHas(page, '已完成', 90_000);
   await capture(running, 'finished', '讨论结束：四个服务依次发言，都显示 token 用量，没有金额。');
@@ -232,7 +232,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
   expect(discussionRequests(fixture).length, 'One click, one request').toBe(before + 1);
   await page.getByRole('button', { name: /回到最新/u }).click();
   await expect(summary).toBeInViewport();
-  await capture(running, 'summary', '一键摘要：点了就生成，默认小雨来写，写完直接生效；旁边可以撤销、修改、换人。');
+  await capture(running, 'summary', '一键摘要：点了就生成，默认总结来写，写完直接生效；旁边可以撤销、修改、换人。');
   await summary.getByRole('button', { name: '撤销' }).click();
   await expect(summary).toContainText('已撤销 · 之后的发言使用原文');
   await capture(running, 'summary-revoked', '撤销之后：写明之后用原文；摘要留着，一键恢复。');
@@ -241,7 +241,7 @@ test('paste a Key, start a discussion, then mix several services: name, pause, s
 
   // One click makes an artifact too, and a valid one can be used right away (D139).
   await openArtifacts(page);
-  await capture(running, 'artifacts', '本场信息 › 产物：点“生成”就发送 1 次请求，默认小雨来写，“换人”放在旁边。');
+  await capture(running, 'artifacts', '本场信息 › 产物：点“生成”就发送 1 次请求，默认总结来写，“换人”放在旁边。');
   const reader = await generateArtifact(page, 2);
   await expect(reader).toContainText('有效', { timeout: 30_000 });
   await expect(reader.getByRole('button', { name: '复制 Markdown' })).toBeVisible();
@@ -398,7 +398,7 @@ test('D143 the host picks the model: every model of a service is offered, nothin
 
   // The three members made for this service use what was picked, and the page says so.
   await expandSetup(page);
-  for (const name of ['林舟', '阿哲', '小雨']) await expect(page.getByRole('combobox', { name: `${name} 的模型` }).locator('option:checked')).toContainText('Qwen3.8 Flash');
+  for (const name of ['产品', '工程', '总结']) await expect(page.getByRole('combobox', { name: `${name} 的模型` }).locator('option:checked')).toContainText('Qwen3.8 Flash');
   await capture(running, 'picked-discussion', '第一场讨论：三位成员的模型下拉框都显示 Qwen3.8 Flash，就在目标上方。');
   const roomName = (await starterProject(running)).name;
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
@@ -406,7 +406,7 @@ test('D143 the host picks the model: every model of a service is offered, nothin
   await capture(running, 'picked-members', '房间：三位成员都显示 Qwen3.8 Flash。');
 
   // One member takes another model of the same service, from the list grouped by service.
-  await page.getByRole('button', { name: '「阿哲」：编辑、排序、归档、删除' }).click();
+  await page.getByRole('button', { name: '「工程」：编辑、排序、归档、删除' }).click();
   await page.getByRole('menuitem', { name: /编辑/u }).click();
   await expect(page.locator('dialog[open] select optgroup[label="通义千问"] option')).toHaveCount(14);
   await pickModel(page, { service: '通义千问', id: 'qwen3.7-max' });
@@ -433,7 +433,7 @@ test('D143 the host picks the model: every model of a service is offered, nothin
   await theme(running, 'light');
 
   await newDiscussion(running, roomName, '试点方案。');
-  await expect(page.getByRole('combobox', { name: '阿哲 的模型' }).locator('option:checked')).toContainText('Qwen3.7 Max');
+  await expect(page.getByRole('combobox', { name: '工程 的模型' }).locator('option:checked')).toContainText('Qwen3.7 Max');
   await page.getByRole('button', { name: '开始讨论' }).click();
   await statusHas(page, '已完成');
   await capture(running, 'picked-finished', '讨论结束：服务收到的 model 就是所选的模型。');
@@ -475,7 +475,7 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   await mode('自由讨论').click();
   await expect(mode('自由讨论')).toHaveAttribute('aria-pressed', 'true');
   await expect(count).toHaveText('3');
-  expect(await rows()).toEqual(['林舟', '阿哲', '小雨']);
+  expect(await rows()).toEqual(['产品', '工程', '总结']);
   await expect(page.getByRole('switch')).toHaveCount(0);
   await capture(running, 'setup-first', '新讨论页：讨论方式、几位成员、成员和模型从上到下，输入框在最下面，打开就看得见。默认自由讨论、3 人。');
 
@@ -487,7 +487,7 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   await page.getByRole('button', { name: '连接更多模型服务' }).click();
   await connect(running, /^Kimi/u);
   await expect(box, 'The goal is still there').toHaveValue('校园跑腿的试点方案');
-  await expect(model('阿哲').locator('optgroup[label="Kimi"] option').first()).toBeAttached();
+  await expect(model('工程').locator('optgroup[label="Kimi"] option').first()).toBeAttached();
   await expect(page.getByRole('button', { name: '连接更多模型服务' })).toHaveCount(0);
 
   // Two-person dialogue: only two rows, each on its own service.
@@ -495,8 +495,8 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   await expect(page.locator('.setup-row')).toHaveCount(2);
   await expect(page.getByText('固定 2 人')).toBeVisible();
   await expect(page.getByRole('button', { name: '增加一位成员' })).toHaveCount(0);
-  await pick('林舟', 'DeepSeek', 'deepseek-v4-pro');
-  await pick('阿哲', 'Kimi', 'kimi-k3');
+  await pick('产品', 'DeepSeek', 'deepseek-v4-pro');
+  await pick('工程', 'Kimi', 'kimi-k3');
   await capture(running, 'setup-dialogue', '双人对话：固定 2 人，只有两行，分别选了不同服务的模型。');
   await theme(running, 'dark');
   await capture(running, 'setup-dialogue-dark', '深色主题：双人对话。');
@@ -506,7 +506,7 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   await expect(page.locator('.setup')).toHaveCount(0);
   await capture(running, 'setup-dialogue-finished', '讨论开始后这些控件收起，不占讨论区。');
   let sent = started();
-  expect(new Set(sent.map(request => `${memberOf(request as never)}|${request.service}|${request.raw.model}`))).toEqual(new Set(['林舟|deepseek|deepseek-v4-pro', '阿哲|kimi|kimi-k3']));
+  expect(new Set(sent.map(request => `${memberOf(request as never)}|${request.service}|${request.raw.model}`))).toEqual(new Set(['产品|deepseek|deepseek-v4-pro', '工程|kimi|kimi-k3']));
 
   // Free discussion with five: two more members are made from the role templates.
   await newDiscussion(running, roomName, '第二场：五个人讨论');
@@ -516,10 +516,10 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   await expect(count).toHaveText('4');
   await page.getByRole('button', { name: '增加一位成员' }).click();
   await expect(count).toHaveText('5');
-  expect(await rows()).toEqual(['林舟', '阿哲', '小雨', '阿成', '老陆']);
-  await pick('小雨', 'Kimi', 'kimi-k3.1-pro');
-  await pick('阿成', 'Kimi', 'kimi-k3');
-  await pick('老陆', 'DeepSeek', 'deepseek-flash');
+  expect(await rows()).toEqual(['产品', '工程', '总结', '起草', '审查']);
+  await pick('总结', 'Kimi', 'kimi-k3.1-pro');
+  await pick('起草', 'Kimi', 'kimi-k3');
+  await pick('审查', 'DeepSeek', 'deepseek-flash');
   await capture(running, 'setup-five', '自由讨论改成 5 人：多出来的两位按角色模板新建，模型各选各的。');
   const before = fixture.requests.length;
   await page.getByRole('button', { name: '开始讨论' }).click();
@@ -533,16 +533,16 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   await expect(count).toHaveText('4');
   await page.getByRole('button', { name: '减少一位成员' }).click();
   await expect(count).toHaveText('3');
-  expect(await rows()).toEqual(['林舟', '阿哲', '小雨']);
+  expect(await rows()).toEqual(['产品', '工程', '总结']);
   await capture(running, 'setup-three', '减回 3 人：只显示前三位，多出来的两位暂不参与，配置保留。');
-  const [kept] = harness.sql("SELECT display_name AS name, enabled, model_id AS model FROM agents WHERE display_name IN ('阿成','老陆') ORDER BY display_order");
-  expect(kept).toEqual([{ name: '阿成', enabled: 0, model: 'kimi-k3' }, { name: '老陆', enabled: 0, model: 'deepseek-flash' }]);
+  const [kept] = harness.sql("SELECT display_name AS name, enabled, model_id AS model FROM agents WHERE display_name IN ('起草','审查') ORDER BY display_order");
+  expect(kept).toEqual([{ name: '起草', enabled: 0, model: 'kimi-k3' }, { name: '审查', enabled: 0, model: 'deepseek-flash' }]);
   await page.getByRole('button', { name: '增加一位成员' }).click();
   await expect(count).toHaveText('4');
   await page.getByRole('button', { name: '增加一位成员' }).click();
   await expect(count).toHaveText('5');
-  await expect(model('阿成').locator('option:checked')).toContainText('kimi-k3');
-  await expect(model('老陆').locator('option:checked')).toContainText('deepseek-flash');
+  await expect(model('起草').locator('option:checked')).toContainText('kimi-k3');
+  await expect(model('审查').locator('option:checked')).toContainText('deepseek-flash');
 
   // The room remembers: reload, and it is still free discussion with five.
   await page.reload();
@@ -554,13 +554,13 @@ test('new discussion: choose how it runs and how many, give each one a model, an
   // The review chain: the writer and the reviewer by role, and the page names them.
   await mode('审查修订链').click();
   await expect(page.locator('.setup-row')).toHaveCount(2);
-  await expect(page.getByText('阿成写、老陆挑错', { exact: false })).toBeVisible();
+  await expect(page.getByText('起草写、审查挑错', { exact: false })).toBeVisible();
   await capture(running, 'setup-review', '审查修订链：固定 2 人，写明谁写、谁挑错，按实际发言的人显示。');
   const third = fixture.requests.length;
   await page.getByRole('button', { name: '开始讨论' }).click();
   await statusHas(page, '已完成', 60_000);
   sent = fixture.requests.slice(third);
-  expect(sent.map(request => [memberOf(request as never), request.raw.model])).toEqual([['阿成', 'kimi-k3'], ['老陆', 'deepseek-flash'], ['阿成', 'kimi-k3'], ['老陆', 'deepseek-flash'], ['阿成', 'kimi-k3']]);
+  expect(sent.map(request => [memberOf(request as never), request.raw.model])).toEqual([['起草', 'kimi-k3'], ['审查', 'deepseek-flash'], ['起草', 'kimi-k3'], ['审查', 'deepseek-flash'], ['起草', 'kimi-k3']]);
 
   // Every step of the flow can still be adjusted, behind one link.
   await newDiscussion(running, roomName, '第四场');
@@ -604,7 +604,7 @@ test('new discussion: choose how it runs and how many, give each one a model, an
     await expect(count).toHaveText(expected);
   }
   await expect(page.getByRole('button', { name: '增加一位成员' })).toBeDisabled();
-  expect(await rows()).toEqual(['林舟', '阿哲', '小雨', '阿成', '老陆', '老周', '小唐', '苏苏']);
+  expect(await rows()).toEqual(['产品', '工程', '总结', '起草', '审查', '反方', '事实核查', '体验']);
   expect(await inView(), 'The goal box stays on screen with eight members').toBe(true);
   expect(await allOnScreen(), 'Eight members scroll inside their own list').toBe(true);
   expect(await page.locator('.setup-list').evaluate(list => list.scrollHeight > list.clientHeight)).toBe(true);
@@ -624,7 +624,7 @@ test('D146 a discussion that reaches its duration limit says so and carries on i
   // The second member thinks past the limit and has not said a word; once continued, it answers.
   let holding = true;
   fixture.reasoning = () => '内部推演';
-  fixture.holdAfterReasoning = body => holding && memberOf(body) === '阿哲';
+  fixture.holdAfterReasoning = body => holding && memberOf(body) === '工程';
   const running = await harness.launch();
   const { page } = running;
   await theme(running, 'light');
@@ -668,7 +668,7 @@ test('D146 a discussion that reaches its duration limit says so and carries on i
   // Carrying on: asks the unfinished member again, keeps the record, and finishes.
   holding = false;
   await page.getByRole('button', { name: '继续讨论' }).click();
-  await expect(page.getByText('阿哲的发言。').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('工程的发言。').first()).toBeVisible({ timeout: 30_000 });
   await capture(running, 'limit-continued', '继续后没说完的这位成员重新回复，没有另开一场。');
   await expect(page.getByText(/讨论已完成/u).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('这场讨论达到了时长上限')).toHaveCount(0);
@@ -793,7 +793,7 @@ test('D143 a model that can read images takes part with text, and the page says 
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   const roomName = (await starterProject(running)).name;
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
-  await page.getByRole('button', { name: '「阿哲」：编辑、排序、归档、删除' }).click();
+  await page.getByRole('button', { name: '「工程」：编辑、排序、归档、删除' }).click();
   await page.getByRole('menuitem', { name: /编辑/u }).click();
   await expect(page.locator('dialog[open]')).toContainText('讨论里附的图片会发给它');
   await capture(running, 'multimodal-member', '编辑成员：选中多模态模型时同样写明。');
@@ -840,7 +840,7 @@ test('D143 a service\'s own list adds its new model: only its own, picked by the
   }
 
   await expandSetup(page);
-  await expect(page.getByRole('combobox', { name: '林舟 的模型' }).locator('option:checked')).toHaveText('deepseek-v9');
+  await expect(page.getByRole('combobox', { name: '产品 的模型' }).locator('option:checked')).toHaveText('deepseek-v9');
   const roomName = (await starterProject(running)).name;
   await page.locator('.sidebar .sb-item', { hasText: roomName }).first().click();
   await expect(page.locator('.room-page').getByText('deepseek-v9 · 可以使用')).toHaveCount(3);

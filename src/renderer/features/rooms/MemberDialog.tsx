@@ -164,7 +164,7 @@ export function MemberDialog({ agent, roomId, order, providers, readiness, onSav
     <form id="member-form" className="form-stack" onSubmit={event => void submit(event)} noValidate>
       {!agent && <div className="choice-grid" role="group" aria-label="角色模板">{roleTemplates.map(item => <Choice key={item.id} selected={template === item.id} title={item.label} onSelect={() => choose(item.id)}>{item.summary}</Choice>)}</div>}
       <div className="form-grid">
-        <Field label="名字" help="显示在讨论里，随你取，比如“老周”或“B”。">{props => <input {...props} className="input" value={name} disabled={busy} onChange={event => setName(event.target.value)} aria-invalid={!name.trim() || undefined} />}</Field>
+        <Field label="名字" help="显示在讨论里，随你取，比如“架构师”或“B”。">{props => <input {...props} className="input" value={name} disabled={busy} onChange={event => setName(event.target.value)} aria-invalid={!name.trim() || undefined} />}</Field>
         <Field label="角色" help="决定 TA 做什么。起草、审查、总结在严格流程里会自动带上内置的发言要求；其他角色按下面的设定发言。">{props => <input {...props} className="input" value={role} disabled={busy} onChange={event => setRole(event.target.value)} aria-invalid={!role.trim() || undefined} />}</Field>
       </div>
       <Field label="设定" optional help="写给这位成员的长期要求，每次发言都会带上。">{props => <textarea {...props} className="textarea" rows={3} value={prompt} disabled={busy} onChange={event => setPrompt(event.target.value)} />}</Field>

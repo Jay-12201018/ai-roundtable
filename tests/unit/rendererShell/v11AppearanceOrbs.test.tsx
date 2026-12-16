@@ -163,7 +163,14 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
 
     expect(screen.getByText('当前为默认纯白配色')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '恢复默认' })).toBeNull();
-    expect(screen.getByRole('region', { name: '实时预览' })).toBeTruthy();
+    const preview = screen.getByRole('region', { name: '实时预览' });
+    expect(preview).toBeTruthy();
+    for (const roleName of ['产品', '工程', '总结']) {
+      expect(within(preview).getByText(roleName)).toBeTruthy();
+    }
+    for (const legacyName of ['林舟', '阿哲', '小雨']) {
+      expect(within(preview).queryByText(legacyName)).toBeNull();
+    }
 
     const accentGroup = screen.getByRole('group', { name: '强调色' });
     expect(accentPresets).toHaveLength(6);
@@ -196,6 +203,19 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
   });
 
   it('renders MemberOrb tones, sizes, interactive class, and speaking aura states cleanly', () => {
+    expect(memberOrbTone('产品')).toBe('mist-blue');
+    expect(memberOrbTone('工程')).toBe('moss-green');
+    expect(memberOrbTone('总结')).toBe('violet');
+    expect(memberOrbTone('架构师')).toBe('mist-blue');
+    expect(memberOrbTone('安全与性能审计')).toBe('moss-green');
+    expect(memberOrbTone('研发负责人')).toBe('violet');
+    expect(memberOrbTone('增长与商业')).toBe('terracotta');
+    expect(memberOrbTone('风控与财务')).toBe('slate-teal');
+    expect(memberOrbTone('决策拍板')).toBe('amber');
+    expect(memberOrbTone('蓝方主建')).toBe('mist-blue');
+    expect(memberOrbTone('红方渗透')).toBe('terracotta');
+    expect(memberOrbTone('复盘裁判')).toBe('violet');
+    // 被动兼容历史讨论中的老成员光球颜色
     expect(memberOrbTone('林舟')).toBe('mist-blue');
     expect(memberOrbTone('阿哲')).toBe('moss-green');
     expect(memberOrbTone('小雨')).toBe('violet');
@@ -204,8 +224,8 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
 
     const { container } = render(
       <div>
-        <MemberOrb name="林舟" size="xs" />
-        <MemberOrb name="阿哲" size="lg" speaking interactive />
+        <MemberOrb name="产品" size="xs" />
+        <MemberOrb name="工程" size="lg" speaking interactive />
       </div>,
     );
 
@@ -213,7 +233,7 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
     expect(orbs).toHaveLength(2);
     expect(orbs[0]!.className).toContain('is-xs');
     expect(orbs[0]!.className).toContain('tone-mist-blue');
-    expect(orbs[0]!.getAttribute('data-member-name')).toBe('林舟');
+    expect(orbs[0]!.getAttribute('data-member-name')).toBe('产品');
     expect(orbs[1]!.className).toContain('is-lg');
     expect(orbs[1]!.className).toContain('is-speaking');
     expect(orbs[1]!.className).toContain('is-interactive');
@@ -360,11 +380,11 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('consolidates NextStepBar synthesis, cross-examination, and 请某人拍板 actions into one toolbar', () => {
+  it('consolidates NextStepBar synthesis, cross-examination, and 请某人拍板 actions into one toolbar and hides duplicate role labels', async () => {
     const onAnalyze = vi.fn();
     const onPrefillChallenge = vi.fn();
     const onPrefillDecision = vi.fn();
-    render(
+    const { container } = render(
       <NextStepBar
         mode="blind-pre"
         canAnalyze
@@ -373,8 +393,8 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
         onPrefillDefaultChallenge={onPrefillChallenge}
         onPrefillDecision={onPrefillDecision}
         decisionCandidates={[
-          { agentId: 'a', displayName: '林舟', roleTemplateId: '架构师' },
-          { agentId: 'b', displayName: '小雨', roleTemplateId: '批评者' },
+          { agentId: 'a', displayName: '产品', roleTemplateId: '产品' },
+          { agentId: 'b', displayName: '老周', roleTemplateId: '架构师' },
         ]}
       />,
     );
@@ -385,7 +405,37 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
     fireEvent.click(within(toolbar).getByRole('button', { name: '交叉质疑' }));
     expect(onPrefillChallenge).toHaveBeenCalledTimes(1);
     fireEvent.click(within(toolbar).getByRole('button', { name: '请某人拍板' }));
-    fireEvent.click(within(toolbar).getByRole('button', { name: '指定小雨做最终拍板' }));
-    expect(onPrefillDecision).toHaveBeenCalledWith('@小雨 请综合以上各位的观点，明确取舍并给出最终拍板结论。');
+
+    // 同名纯职能角色不重复渲染 .decision-pop-role，自定义改名仍保留职能副标
+    const productOption = screen.getByRole('button', { name: '指定产品做最终拍板' });
+    const customOption = screen.getByRole('button', { name: '指定老周做最终拍板' });
+    expect(productOption.querySelector('.decision-pop-role')).toBeNull();
+    expect(customOption.querySelector('.decision-pop-role')?.textContent).toBe('架构师');
+    expect(container.querySelectorAll('.decision-pop-role')).toHaveLength(1);
+
+    fireEvent.click(productOption);
+    expect(onPrefillDecision).toHaveBeenCalledWith('@产品 请综合以上各位的观点，明确取舍并给出最终拍板结论。');
+
+    // RoundtableSeats hover 提示在 seat.name === seat.role 时省略重复角色前缀
+    render(
+      <Topbar
+        title="方案讨论"
+        seats={[
+          { id: 'p1', name: '产品', role: '产品', model: 'DeepSeek Flash' },
+          { id: 'p2', name: '老周', role: '架构师', model: 'Kimi' },
+        ]}
+        onPickSeat={vi.fn()}
+      />,
+    );
+    const productSeat = screen.getByRole('button', { name: '@ 产品 发言' });
+    fireEvent.mouseEnter(productSeat);
+    const productTip = await waitFor(() => screen.getByRole('tooltip'));
+    expect(productTip.textContent).toBe('产品（DeepSeek Flash） · 点击 @ 点名');
+    fireEvent.mouseLeave(productSeat);
+
+    const customSeat = screen.getByRole('button', { name: '@ 老周 发言' });
+    fireEvent.mouseEnter(customSeat);
+    const customTip = await waitFor(() => screen.getByRole('tooltip'));
+    expect(customTip.textContent).toBe('老周（架构师 · Kimi） · 点击 @ 点名');
   });
 });

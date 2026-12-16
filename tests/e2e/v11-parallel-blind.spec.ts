@@ -43,9 +43,9 @@ async function setThemeViaPalette(page: Page, theme: 'light' | 'dark') {
 const isSchedule = (body: { messages: any[] }) => textIn(body.messages[0]).includes('调度程序');
 const isBlindSynthesis = (body: { messages: any[] }) => textIn(body.messages[0]).includes('共识与分歧提炼助手');
 
-const LINZHOU_MARKER = '首版应当优先上线手机号验证码';
-const AZHE_MARKER = '优先选择邮箱密码登录方案';
-const XIAOYU_MARKER = '建议保留手机号为主入口并预留邮箱补充绑定';
+const PRODUCT_MARKER = '首版应当优先上线手机号验证码';
+const ENGINEER_MARKER = '优先选择邮箱密码登录方案';
+const SUMMARIZER_MARKER = '建议保留手机号为主入口并预留邮箱补充绑定';
 
 test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、分歧矩阵与开关持久化 E2E', async ({ harness }) => {
   test.setTimeout(180_000);
@@ -89,13 +89,13 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
           {
             topic: '首版默认主登录方式',
             positions: [
-              { speaker: '林舟', stance: '主推手机号验证码，国内移动端转化率最高且零记忆门槛' },
-              { speaker: '阿哲', stance: '优先邮箱密码，规避短信签名审核周期与突发短信刷量成本' },
-              { speaker: '小雨', stance: '前台默认手机号验证码，同时在次级入口保留邮箱补充绑定' },
+              { speaker: '产品', stance: '主推手机号验证码，国内移动端转化率最高且零记忆门槛' },
+              { speaker: '工程', stance: '优先邮箱密码，规避短信签名审核周期与突发短信刷量成本' },
+              { speaker: '总结', stance: '前台默认手机号验证码，同时在次级入口保留邮箱补充绑定' },
             ],
           },
         ],
-        suggestedQuestion: '请林舟和阿哲聚焦“短信签名审批窗口与邮箱找回流失率”，评估小雨的折中入口是否最优？',
+        suggestedQuestion: '请产品和工程聚焦“短信签名审批窗口与邮箱找回流失率”，评估总结的折中入口是否最优？',
       });
     }
 
@@ -107,8 +107,8 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
           relation: 'new_topic',
           topic: '分歧交叉质疑',
           speakers: [
-            { name: '林舟', intent: 'challenge', length: 'short' },
-            { name: '阿哲', intent: 'challenge', length: 'short' },
+            { name: '产品', intent: 'challenge', length: 'short' },
+            { name: '工程', intent: 'challenge', length: 'short' },
           ],
           more: false,
         });
@@ -119,9 +119,9 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
           relation: 'new_topic',
           topic: '前端构建工具选型',
           speakers: [
-            { name: '林舟', intent: 'reply', length: 'short' },
-            { name: '阿哲', intent: 'reply', length: 'short' },
-            { name: '小雨', intent: 'reply', length: 'short' },
+            { name: '产品', intent: 'reply', length: 'short' },
+            { name: '工程', intent: 'reply', length: 'short' },
+            { name: '总结', intent: 'reply', length: 'short' },
           ],
           more: false,
         });
@@ -131,35 +131,35 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
         relation: 'new_topic',
         topic: '首版登录方式选择',
         speakers: [
-          { name: '林舟', intent: 'reply', length: 'short' },
-          { name: '阿哲', intent: 'reply', length: 'short' },
-          { name: '小雨', intent: 'reply', length: 'short' },
+          { name: '产品', intent: 'reply', length: 'short' },
+          { name: '工程', intent: 'reply', length: 'short' },
+          { name: '总结', intent: 'reply', length: 'short' },
         ],
         more: false,
       });
     }
 
-    const who = memberOf(body) ?? '林舟';
+    const who = memberOf(body) ?? '产品';
     const ctx = body.messages.slice(1).map(m => textIn(m)).join('\n');
     if (ctx.includes('短信签名审批窗口') || ctx.includes('请聚焦以下分歧展开交叉质疑')) {
-      if (who === '林舟') {
-        return '回应阿哲的合规顾虑：短信签名可提前 5 天并行申请，而邮箱找回流程会直接拉低首周次留。';
+      if (who === '产品') {
+        return '回应工程的合规顾虑：短信签名可提前 5 天并行申请，而邮箱找回流程会直接拉低首周次留。';
       }
-      return '同意林舟关于转化率的判断，只要将高频重试接入图形挑战+限流，双通道折中方案可控上线。';
+      return '同意产品关于转化率的判断，只要将高频重试接入图形挑战+限流，双通道折中方案可控上线。';
     }
     if (ctx.includes('构建工具')) {
-      if (who === '林舟') return '若团队重视开发热更新稳定性，优先保留 Vite 成熟插件生态。';
-      if (who === '阿哲') return '中大型模块构建吞吐更适合采用 Rspack，可将 CI 冷构建压缩一半以上。';
+      if (who === '产品') return '若团队重视开发热更新稳定性，优先保留 Vite 成熟插件生态。';
+      if (who === '工程') return '中大型模块构建吞吐更适合采用 Rspack，可将 CI 冷构建压缩一半以上。';
       return '建议按应用体量分层：常规工作台用 Vite，多包重型产物切 Rspack。';
     }
 
-    if (who === '林舟') {
-      return `**核心立场：${LINZHOU_MARKER}**\n- 国内桌面/移动端新客对免密一键登录敏感，短信验证码首日注册转化通常更高。\n- 提前准备企业资质即可压缩短信模板审批风险。`;
+    if (who === '产品') {
+      return `**核心立场：${PRODUCT_MARKER}**\n- 国内桌面/移动端新客对免密一键登录敏感，短信验证码首日注册转化通常更高。\n- 提前准备企业资质即可压缩短信模板审批风险。`;
     }
-    if (who === '阿哲') {
-      return `**核心立场：${AZHE_MARKER}**\n- 短信签名审核周期不可控且存在盗刷资费风险，首版应避免硬依赖三方短信网关。\n- 统一账号表预留 phone 字段即可平滑扩展。`;
+    if (who === '工程') {
+      return `**核心立场：${ENGINEER_MARKER}**\n- 短信签名审核周期不可控且存在盗刷资费风险，首版应避免硬依赖三方短信网关。\n- 统一账号表预留 phone 字段即可平滑扩展。`;
     }
-    return `**核心立场：${XIAOYU_MARKER}**\n- 默认展示手机号快速登录保证转化，同时保留「邮箱登录」次级入口承接海外与企业测试账号。\n- 首日统一上线风控限流。`;
+    return `**核心立场：${SUMMARIZER_MARKER}**\n- 默认展示手机号快速登录保证转化，同时保留「邮箱登录」次级入口承接海外与企业测试账号。\n- 首日统一上线风控限流。`;
   };
 
   const running = await harness.launch();
@@ -205,16 +205,16 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
     expect(who).toBeTruthy();
     expect(serialized).toContain('本轮为背靠背并行盲答');
     expect(serialized).not.toContain('此前已有发言');
-    expect(serialized).not.toContain(LINZHOU_MARKER);
-    expect(serialized).not.toContain(AZHE_MARKER);
-    expect(serialized).not.toContain(XIAOYU_MARKER);
+    expect(serialized).not.toContain(PRODUCT_MARKER);
+    expect(serialized).not.toContain(ENGINEER_MARKER);
+    expect(serialized).not.toContain(SUMMARIZER_MARKER);
     reqByMember.set(who!, serialized);
   }
-  expect(new Set(reqByMember.keys())).toEqual(new Set(['林舟', '阿哲', '小雨']));
+  expect(new Set(reqByMember.keys())).toEqual(new Set(['产品', '工程', '总结']));
 
   // Live streaming UI must display all 3 members simultaneously with blind indicator in Topbar (zero duplicate bottom banner).
   await expect(page.getByRole('status', { name: '谁在说话' })).toHaveCount(0);
-  await expect(page.locator('.topbar')).toContainText('林舟、阿哲、小雨 正在并行盲答（彼此不可见）');
+  await expect(page.locator('.topbar')).toContainText('产品、工程、总结 正在并行盲答（彼此不可见）');
   await expect(page.locator('.blind-group')).toContainText('并行盲答中');
   await expect(page.locator('.blind-group .thread-item article.msg:not(.is-host)')).toHaveCount(3);
 
@@ -230,7 +230,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   const compareNames = await page
     .locator('.blind-group .thread-item article.msg:not(.is-host) .msg-name')
     .allInnerTexts();
-  expect(compareNames.map(s => s.trim())).toEqual(['林舟', '阿哲', '小雨']);
+  expect(compareNames.map(s => s.trim())).toEqual(['产品', '工程', '总结']);
 
   await captureScreen(running, '02-blind-compare-light.png');
 
@@ -245,9 +245,9 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   const matrix = page.getByRole('region', { name: '共识与分歧提炼' });
   await expect(matrix).toBeVisible({ timeout: 20_000 });
   await expect(matrix).toContainText('首版默认主登录方式');
-  await expect(matrix).toContainText('林舟');
-  await expect(matrix).toContainText('阿哲');
-  await expect(matrix).toContainText('小雨');
+  await expect(matrix).toContainText('产品');
+  await expect(matrix).toContainText('工程');
+  await expect(matrix).toContainText('总结');
   await expect(matrix).toContainText('账号体系数据模型需从首日起兼容手机号与邮箱双标识');
 
   await matrix.scrollIntoViewIfNeeded();
@@ -259,7 +259,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   const timelineNames = await page
     .locator('.blind-group .thread-item article.msg:not(.is-host) .msg-name')
     .allInnerTexts();
-  expect(timelineNames.map(s => s.trim())).toEqual(['林舟', '阿哲', '小雨']);
+  expect(timelineNames.map(s => s.trim())).toEqual(['产品', '工程', '总结']);
   await blindGroup.scrollIntoViewIfNeeded();
   await captureScreen(running, '06-blind-timeline-view-light.png');
 
@@ -276,7 +276,7 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   const hostInput = page.locator('.composer textarea');
   await expect(hostInput).toBeFocused();
   await expect(hostInput).toHaveValue(
-    '请林舟和阿哲聚焦“短信签名审批窗口与邮箱找回流失率”，评估小雨的折中入口是否最优？',
+    '请产品和工程聚焦“短信签名审批窗口与邮箱找回流失率”，评估总结的折中入口是否最优？',
   );
 
   await matrix.scrollIntoViewIfNeeded();
@@ -289,8 +289,8 @@ test('v1.1 7E: 真正的并行盲答、双主题并排对比/时间线视图、�
   const round2Reqs = memberRequestsSince(round2Cursor);
   expect(round2Reqs.length).toBeGreaterThanOrEqual(2);
   const round2Context = round2Reqs[0]!.messages.map(m => textIn(m)).join('\n');
-  expect(round2Context).toContain(LINZHOU_MARKER);
-  expect(round2Context).toContain(AZHE_MARKER);
+  expect(round2Context).toContain(PRODUCT_MARKER);
+  expect(round2Context).toContain(ENGINEER_MARKER);
 
   // Restart 1: verify BlindBatch and Consensus/Divergence matrix restore cleanly from SQLite.
   await running.quit();

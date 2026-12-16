@@ -177,7 +177,7 @@ async function page(stage, saved) {
     saved.roomId = await createRoom('Smoke Roundtable');
     // The three default members take the default service, which has a Key: replace them with explicit Mock members.
     const starters = await api.rooms.listAgentConfigurations({ roomId: saved.roomId, includeArchived: false });
-    check(starters.map(agent => agent.displayName).join() === '林舟,阿哲,小雨' && starters.every(agent => agent.providerId === saved.realProviderId), 'Default members missing or silently on Mock');
+    check(starters.map(agent => agent.displayName).join() === '产品,工程,总结' && starters.every(agent => agent.providerId === saved.realProviderId), 'Default members missing or silently on Mock');
     for (const starter of starters) { await memberAction(starter.displayName, '删除…'); await clickIn('dialog[open]', '删除'); await wait(dialog, value => !value, 'Member deletion did not finish'); }
     const names = ['Smoke Drafter', 'Smoke Critic', 'Smoke Synthesizer']; const roles = ['Drafter', 'Critic', 'Synthesizer'];
     for (let index = 0; index < names.length; index++) {

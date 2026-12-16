@@ -14,6 +14,30 @@ export const MEMBER_ORB_TONES: readonly MemberOrbTone[] = [
 ];
 
 const CANONICAL_TONE_BY_NAME: Record<string, MemberOrbTone> = {
+  // 默认阵容（常用阵容）
+  '产品': 'mist-blue',
+  '工程': 'moss-green',
+  '总结': 'violet',
+  // 其余内置角色模板
+  '起草': 'terracotta',
+  '审查': 'amber',
+  '反方': 'slate-teal',
+  '事实核查': 'moss-green',
+  '体验': 'violet',
+  // 内置场景预设
+  '架构师': 'mist-blue',
+  '安全与性能审计': 'moss-green',
+  '研发负责人': 'violet',
+  '增长与商业': 'terracotta',
+  '风控与财务': 'slate-teal',
+  '决策拍板': 'amber',
+  '起草主笔': 'mist-blue',
+  '挑刺审查': 'moss-green',
+  '定稿综合': 'violet',
+  '蓝方主建': 'mist-blue',
+  '红方渗透': 'terracotta',
+  '复盘裁判': 'violet',
+  // 被动兼容历史讨论中的老成员光球颜色
   '林舟': 'mist-blue',
   '阿哲': 'moss-green',
   '小雨': 'violet',

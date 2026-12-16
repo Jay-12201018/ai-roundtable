@@ -112,13 +112,13 @@ describe('添加成员 (D5-A)', () => {
   it('a role template fills name, role and 设定; the default service’s usable model is preselected', async () => {
     const { onSave } = dialog();
     fireEvent.click(screen.getByRole('button', { name: /^审查/u }));
-    expect((screen.getByLabelText('名字') as HTMLInputElement).value).toBe('老陆');
+    expect((screen.getByLabelText('名字') as HTMLInputElement).value).toBe('审查');
     expect((screen.getByLabelText('角色') as HTMLInputElement).value).toBe('审查');
     expect((screen.getByLabelText('设定可选') as HTMLTextAreaElement).value).toContain('负责审查');
     expect(screen.getByRole('status').textContent).toBe('可以使用：Key 已保存。标“多模态”的模型能看图：讨论里附的图片会发给它。');
-    fireEvent.change(screen.getByLabelText('名字'), { target: { value: '老周' } });
+    fireEvent.change(screen.getByLabelText('名字'), { target: { value: '架构师' } });
     fireEvent.click(screen.getByRole('button', { name: '添加' }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ roomId: 'r1', displayName: '老周', roleTemplateId: '审查', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 3 })));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ roomId: 'r1', displayName: '架构师', roleTemplateId: '审查', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 3 })));
   });
   it('says why a model cannot take part, and with no usable default leaves the model empty instead of using Mock', async () => {
     const { onOpenSettings } = dialog({ providers: [{ ...deepseek, isDefault: false }, kimi, mock] });
@@ -143,7 +143,7 @@ describe('新房间默认三位成员', () => {
     const api = roomProps().api;
     await createStarterRoom(api, { name: '新房间' }, defaultModelFor([deepseek], readiness));
     expect(vi.mocked(api.createAgent).mock.calls.map(([input]) => [input.displayName, input.roleTemplateId, input.modelId, input.displayOrder]))
-      .toEqual([['林舟', '产品', 'deepseek-flash', 0], ['阿哲', '工程', 'deepseek-flash', 1], ['小雨', '总结', 'deepseek-flash', 2]]);
+      .toEqual([['产品', '产品', 'deepseek-flash', 0], ['工程', '工程', 'deepseek-flash', 1], ['总结', '总结', 'deepseek-flash', 2]]);
     expect(defaultModelFor([{ ...kimi, isDefault: true }], readiness)).toBeUndefined();
     expect(defaultModelFor([deepseek], undefined)).toBeUndefined();
   });

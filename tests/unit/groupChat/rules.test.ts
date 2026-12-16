@@ -521,3 +521,99 @@ describe('D177 & D178 group-chat phase 2a four-mode routing and anti-anchoring',
     expect(decision).not.toContain('大家的说法能合到一起的话');
   });
 });
+
+describe('D191 pure functional role names in namedMembers and group-chat routing', () => {
+  const defaultLineup = [
+    { agentId: 'a', displayName: '产品' },
+    { agentId: 'b', displayName: '工程' },
+    { agentId: 'c', displayName: '总结' },
+  ];
+  const extraTemplates = [
+    { agentId: 'd', displayName: '起草' },
+    { agentId: 'r', displayName: '审查' },
+    { agentId: 'o', displayName: '反方' },
+    { agentId: 'f', displayName: '事实核查' },
+    { agentId: 'u', displayName: '体验' },
+  ];
+  const presetRoster = [
+    { agentId: 'arch', displayName: '架构师' },
+    { agentId: 'sec', displayName: '安全与性能审计' },
+    { agentId: 'lead', displayName: '研发负责人' },
+    { agentId: 'dec', displayName: '决策拍板' },
+  ];
+
+  it('never hijacks open or group-wide prompts when built-in functional role names appear as topic words', () => {
+    const highWaterPrompt = '【高水位测试】大家怎么看我们在桌面端引入多档思考强度、分厂商参数降级以及动态上下文水位提醒后的工程复杂度与首轮上线风险，各自有什么建议？';
+    expect(namedMembers(highWaterPrompt, defaultLineup)).toEqual([]);
+    const highWaterPlan = classifyHostMessage(highWaterPrompt, defaultLineup, 1);
+    expect(highWaterPlan.classification).toBe('gather');
+    expect(highWaterPlan.speakers.map(item => item.agentId).sort()).toEqual(['a', 'b', 'c']);
+    const highWaterBatch = firstBatch(highWaterPrompt, defaultLineup, 1, false, undefined);
+    expect(highWaterBatch.speakers.map(item => item.agentId).sort()).toEqual(['a', 'b', 'c']);
+    expect(classifyHostMessage('怎么看这个服务的工程复杂度和产品定位？', defaultLineup, 1).classification).toBe('open');
+
+    for (const text of [
+      '大家怎么看这个产品定位和商业模式？',
+      '帮大家总结一下今天的讨论结论',
+      '总结一下今天的结论',
+      '怎么降低这个服务的工程复杂度？',
+    ]) {
+      expect(namedMembers(text, defaultLineup), text).toEqual([]);
+    }
+
+    for (const text of [
+      '这款应用的首屏用户体验怎么优化，各位聊聊？',
+      '起草一份 PRD 文档',
+      '代码审查重点看哪些边界？',
+      '作为反方思路有什么盲点？',
+      '需要做一次事实核查吗？',
+    ]) {
+      expect(namedMembers(text, extraTemplates), text).toEqual([]);
+    }
+
+    for (const text of [
+      '作为架构师应该怎么权衡并发安全与性能审计？',
+      '谁来做最终决策拍板？',
+      '研发负责人一般关注哪些发布门槛？',
+    ]) {
+      expect(namedMembers(text, presetRoster), text).toEqual([]);
+    }
+  });
+
+  it('still matches built-in functional role names on explicit direct addressing, demonstratives, silence checks, and @mentions', () => {
+    expect(namedMembers('产品怎么不说话', defaultLineup).map(item => item.agentId)).toEqual(['a']);
+    expect(namedMembers('产品和总结你们怎么不说话', defaultLineup).map(item => item.agentId)).toEqual(['a', 'c']);
+    expect(namedMembers('那个工程是不是又死了', defaultLineup).map(item => item.agentId)).toEqual(['b']);
+    expect(namedMembers('产品和工程你们怎么看', defaultLineup).map(item => item.agentId)).toEqual(['a', 'b']);
+    expect(namedMembers('工程，说说风险', defaultLineup).map(item => item.agentId)).toEqual(['b']);
+    expect(namedMembers('工程你先说', defaultLineup).map(item => item.agentId)).toEqual(['b']);
+    expect(namedMembers('请总结来拍板', defaultLineup).map(item => item.agentId)).toEqual(['c']);
+    expect(namedMembers('架构师：看看并发方案', presetRoster).map(item => item.agentId)).toEqual(['arch']);
+
+    // Silence check still guarantees the addressed member speaks even if the scheduler omitted them.
+    const scheduleWithoutEngineer = { speakers: [{ agentId: 'c', intent: 'reply' as const, length: 'short' as const }], more: false };
+    expect(firstBatch('那个工程是不是又死了', defaultLineup, 1, false, scheduleWithoutEngineer).speakers.map(item => [item.agentId, item.source])).toEqual([
+      ['c', 'schedule'],
+      ['b', 'rule'],
+    ]);
+
+    // Coordinated direct addressing limits the batch to the named pair instead of silently pulling in everyone.
+    expect(firstBatch('产品和工程你们怎么看', defaultLineup, 1, false, { speakers: [], more: false }).speakers.map(item => item.agentId)).toEqual(['a', 'b']);
+
+    // Explicit @mention always takes precedence and honors decision intent.
+    const atPlan = classifyHostMessage('@产品 看看这个方案', defaultLineup, 1);
+    expect(atPlan.classification).toBe('mention');
+    expect(atPlan.speakers.map(item => item.agentId)).toEqual(['a']);
+
+    const decisionPlan = classifyHostMessage('@总结 请结合前面产品、工程与总结三方的分歧，给出最终拍板结论', defaultLineup, 1);
+    expect(decisionPlan.classification).toBe('mention');
+    expect(decisionPlan.speakers).toHaveLength(1);
+    expect(decisionPlan.speakers[0]).toMatchObject({ agentId: 'c', intent: 'propose_merge' });
+  });
+
+  it('keeps custom user member names matching by bare name just as in D163', () => {
+    const customRoster = [{ agentId: 'x', displayName: '老周' }, { agentId: 'y', displayName: '小林' }];
+    expect(namedMembers('老周怎么不说话', customRoster).map(item => item.agentId)).toEqual(['x']);
+    expect(namedMembers('叫小林看看这个表', customRoster).map(item => item.agentId)).toEqual(['y']);
+  });
+});

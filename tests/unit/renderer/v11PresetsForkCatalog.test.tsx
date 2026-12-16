@@ -76,9 +76,9 @@ const standaloneRoom = (id: string, defaultMode: RoomConfiguration['defaultMode'
 });
 
 const defaultMembers = (roomId: string): AgentConfiguration[] => [
-  { ...agent('a1', '林舟'), roomId, roleTemplateId: '产品', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 0 },
-  { ...agent('a2', '阿哲'), roomId, roleTemplateId: '工程', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 1 },
-  { ...agent('a3', '小雨'), roomId, roleTemplateId: '总结', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 2 },
+  { ...agent('a1', '产品'), roomId, roleTemplateId: '产品', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 0 },
+  { ...agent('a2', '工程'), roomId, roleTemplateId: '工程', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 1 },
+  { ...agent('a3', '总结'), roomId, roleTemplateId: '总结', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 2 },
 ];
 
 function makeSnapshot(runId: string, roomId: string, messages: RunSnapshot['messages'], extra: Partial<RunSnapshot> = {}): RunSnapshot {
@@ -251,9 +251,9 @@ describe('任务 7D：一键场景预设、消息分叉与目录保鲜', () => {
     await waitFor(() => expect(rooms.createStandalone).toHaveBeenCalledWith(expect.objectContaining({
       defaultMode: 'group-chat',
       members: expect.arrayContaining([
-        expect.objectContaining({ displayName: '顾言', roleTemplateId: '架构师' }),
-        expect.objectContaining({ displayName: '阿哲', roleTemplateId: '安全与性能审计' }),
-        expect.objectContaining({ displayName: '林舟', roleTemplateId: '研发负责人' }),
+        expect.objectContaining({ displayName: '架构师', roleTemplateId: '架构师' }),
+        expect.objectContaining({ displayName: '安全与性能审计', roleTemplateId: '安全与性能审计' }),
+        expect.objectContaining({ displayName: '研发负责人', roleTemplateId: '研发负责人' }),
       ]),
     })));
 
@@ -266,7 +266,7 @@ describe('任务 7D：一键场景预设、消息分叉与目录保鲜', () => {
     const updatedBox = screen.getByRole('textbox', { name: '第一条消息' }) as HTMLTextAreaElement;
     expect(updatedBox.value).toBe('已有草稿内容，绝对不能覆盖');
     expect(updatedBox.placeholder).toBe(SCENARIO_PRESETS[0]!.promptPlaceholder);
-    await waitFor(() => expect(screen.getByRole('list', { name: '成员和模型' }).textContent).toContain('顾言'));
+    await waitFor(() => expect(screen.getByRole('list', { name: '成员和模型' }).textContent).toContain('架构师'));
 
     // Click 恢复常用阵容 -> restores global lineup without overwriting draft.
     const restoreBtn = screen.getByRole('button', { name: '恢复常用阵容' });
@@ -274,7 +274,7 @@ describe('任务 7D：一键场景预设、消息分叉与目录保鲜', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: '恢复常用阵容' })).toBeNull());
     expect((screen.getByRole('textbox', { name: '第一条消息' }) as HTMLTextAreaElement).value).toBe('已有草稿内容，绝对不能覆盖');
-    await waitFor(() => expect(screen.getByRole('list', { name: '成员和模型' }).textContent).toContain('小雨'));
+    await waitFor(() => expect(screen.getByRole('list', { name: '成员和模型' }).textContent).toContain('总结'));
   });
 
   it('applies only mode & placeholder on a project room without mutating project members, and shows switch-to-standalone link', async () => {

@@ -4,7 +4,9 @@ import type { Page } from '@playwright/test';
 import { FAKE_KEY, expect, generateArtifact, newDiscussion, openArtifacts, root, statusHas, test, type RunningApp } from '../e2e/support/app';
 import { artifactOf, memberOf, textIn } from '../e2e/support/fixture';
 
-const screensDir = join(root, 'docs/verification/v11-7g-screens');
+const screensDir = process.env.ROUNDTABLE_SCREENS_DIR
+  ? join(root, process.env.ROUNDTABLE_SCREENS_DIR)
+  : join(root, 'docs/verification/v11-7h-screens');
 
 async function setWindowSize(running: RunningApp, width: number, height: number) {
   await running.app.evaluate(
@@ -64,13 +66,13 @@ const synthesisJson = JSON.stringify({
     {
       topic: '跨设备同步首期方案',
       positions: [
-        { speaker: '林舟', stance: '建议先交付纯本地完整闭环，导出 Markdown/备份包即可满足迁移诉求，减少首期认知负担。' },
-        { speaker: '阿哲', stance: '建议现在就在 schema 中预留逻辑时钟与增量快照事件，避免 v1.2 重构整套持久化模型。' },
-        { speaker: '小雨', stance: '补充提示：若接入云端同步需先补齐端到端加密与密钥托管审计，不建议无准备仓促上线。' },
+        { speaker: '产品', stance: '建议先交付纯本地完整闭环，导出 Markdown/备份包即可满足迁移诉求，减少首期认知负担。' },
+        { speaker: '工程', stance: '建议现在就在 schema 中预留逻辑时钟与增量快照事件，避免 v1.2 重构整套持久化模型。' },
+        { speaker: '总结', stance: '补充提示：若接入云端同步需先补齐端到端加密与密钥托管审计，不建议无准备仓促上线。' },
       ],
     },
   ],
-  suggestedQuestion: '@林舟 @阿哲 如果首期仅在迁移层面保留事件版本号而暂不实现云端服务端，长期重构成本能否控制在两天内？',
+  suggestedQuestion: '@产品 @工程 如果首期仅在迁移层面保留事件版本号而暂不实现云端服务端，长期重构成本能否控制在两天内？',
 });
 
 const prdDoc = JSON.stringify({
@@ -102,7 +104,7 @@ const prdDoc = JSON.stringify({
   openQuestions: ['多端并发编辑同一草稿时的冲突提示策略'],
 }, null, 2);
 
-test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({ harness }) => {
+test('任务 7H 视觉自审实拍：纯职能角色名 1280x800 隔离态截图', async ({ harness }) => {
   test.setTimeout(180_000);
   const { fixture } = harness;
   fixture.chunks = 4;
@@ -112,8 +114,8 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
   fixture.reasoning = body => {
     if (isSchedule(body) || isSynthesis(body) || artifactOf(body)) return undefined;
     const who = memberOf(body);
-    if (who === '林舟') return '先从用户高频使用路径和桌面原生预期拆解首期目标，再反推同步边界与认知复杂度。';
-    if (who === '小雨') return '正在核对本地密钥存储、多端冲突边界以及长期维护人力成本，评估是否需要独立加密层…';
+    if (who === '产品') return '先从用户高频使用路径和桌面原生预期拆解首期目标，再反推同步边界与认知复杂度。';
+    if (who === '总结') return '正在核对本地密钥存储、多端冲突边界以及长期维护人力成本，评估是否需要独立加密层…';
     return '评估 WAL 并发锁、迁移成本以及增量事件日志的数据结构设计。';
   };
 
@@ -124,9 +126,9 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
         relation: 'new_topic',
         topic: '本地优先架构与同步演进评估',
         speakers: [
-          { name: '林舟', intent: 'reply', length: 'medium' },
-          { name: '阿哲', intent: 'reply', length: 'medium' },
-          { name: '小雨', intent: 'reply', length: 'medium' },
+          { name: '产品', intent: 'reply', length: 'medium' },
+          { name: '工程', intent: 'reply', length: 'medium' },
+          { name: '总结', intent: 'reply', length: 'medium' },
         ],
         more: false,
       });
@@ -134,14 +136,14 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
     if (isSynthesis(body)) return synthesisJson;
     if (artifactOf(body)) return prdDoc;
     const who = memberOf(body);
-    if (who === '林舟') {
+    if (who === '产品') {
       return [
         '**产品与体验结论**：首期坚定采用纯本地架构（SQLite + 文件目录备份），把所有算力与工期投入在对话心流、并行对比和桌面端丝滑体验上。',
         '- **零登录门槛**：用户填入 Key 即可直接开聊，避免账号同步弹窗打断心流。',
         '- **迁移克制**：通过一键导出 Markdown 与本地工作区归档即可覆盖 80% 换机场景。',
       ].join('\n\n');
     }
-    if (who === '阿哲') {
+    if (who === '工程') {
       return [
         '**工程骨架建议**：主进程保持 SQLite WAL 单写者不变，但建议在关键实体表中从第一天起引入显式 `sequence` 与不可变版本链。',
         '- **低成本预留**：只新增逻辑时间戳与事件版本号，重构成本可控制在 1～2 天内。',
@@ -177,7 +179,7 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
 
   // Seed one project and one standalone recent discussion so sidebar looks genuinely lived-in
   const seededRoom = await running.api('rooms.createRoom', { name: '桌面工作台规划', objective: '' });
-  for (const [index, [displayName, role]] of ([['林舟', '产品'], ['阿哲', '架构'], ['小雨', '总结']] as const).entries()) {
+  for (const [index, [displayName, role]] of ([['产品', '产品'], ['工程', '工程'], ['总结', '总结']] as const).entries()) {
     await running.api('rooms.createAgent', {
       roomId: seededRoom.id,
       displayName,
@@ -214,7 +216,29 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
     await page.mouse.move(presetBox.x + presetBox.width * 0.55, presetBox.y + presetBox.height * 0.55, { steps: 1 });
   }
   await page.waitForTimeout(260);
+  await expect(page.locator('.hero-seat-name')).toHaveText(['产品', '工程', '总结']);
   await capturePng(running, '01-home-pure-white.png');
+
+  // 1b. Click 「技术方案评审」 scenario preset -> verify pure functional role seats, zero duplicate role tags, distinct orb tones
+  await firstPreset.click();
+  await expect(firstPreset).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.hero-seat-name')).toHaveText(['架构师', '安全与性能审计', '研发负责人']);
+  const expandPresetSetup = page.getByRole('button', { name: '调整', exact: true });
+  if (await expandPresetSetup.isVisible()) await expandPresetSetup.click();
+  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['架构师', '安全与性能审计', '研发负责人']);
+  await expect(page.locator('.setup-list .setup-who .tag')).toHaveCount(0);
+  await page.mouse.move(10, 10);
+  await page.waitForTimeout(260);
+  await capturePng(running, '01b-home-preset-tech-review.png');
+
+  // Restore usual lineup and collapse setup back for subsequent captures
+  await page.getByRole('button', { name: '恢复常用阵容' }).click();
+  await expect(page.locator('.hero-seat-name')).toHaveText(['产品', '工程', '总结']);
+  await expect(page.locator('.setup-list .setup-who .tag')).toHaveCount(0);
+  const collapseAfterPreset = page.getByRole('button', { name: '收起', exact: true });
+  if (await collapseAfterPreset.isVisible()) await collapseAfterPreset.click();
+  await expect(page.locator('.setup.is-collapsed')).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
 
   // 2. Dark Obsidian Homepage
   await page.keyboard.press('Meta+k');
@@ -236,21 +260,21 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
 
   // Ensure 并行盲答 is ON (defaults to true) & stage mixed streaming state for Screenshot 03:
-  // 林舟 completes cleanly; 阿哲 holds mid-stream text with glowing border; 小雨 holds mid-reasoning with active shimmer
+  // 产品 completes cleanly; 工程 holds mid-stream text with glowing border; 总结 holds mid-reasoning with active shimmer
   const blindToggle = page.locator('.blind-toggle');
   if ((await blindToggle.getAttribute('aria-pressed')) !== 'true') {
     await blindToggle.click();
   }
   await expect(blindToggle).toHaveAttribute('aria-pressed', 'true');
 
-  fixture.mode = body => (memberOf(body) === '阿哲' ? 'hang' : 'ok');
-  fixture.holdAfterReasoning = body => memberOf(body) === '小雨';
+  fixture.mode = body => (memberOf(body) === '工程' ? 'hang' : 'ok');
+  fixture.holdAfterReasoning = body => memberOf(body) === '总结';
 
   const firstInput = page.getByRole('textbox', { name: '第一条消息' });
   await firstInput.fill('请背靠背盲答评估：客户端本地优先架构 vs 云端协同方案，首期怎么取舍与控制长期维护成本？');
   await firstInput.press('Enter');
 
-  // Wait until blind grid appears, 林舟 has completed (token/actions or markdown text rendered), 阿哲 has partial text, 小雨 has reasoning
+  // Wait until blind grid appears, 产品 has completed (token/actions or markdown text rendered), 工程 has partial text, 总结 has reasoning
   await expect(page.locator('.blind-grid')).toBeVisible();
   await expect.poll(
     () => page.locator('.blind-grid .msg').count(),
@@ -294,6 +318,10 @@ test('任务 7G-1 视觉自审实拍：7 张 1280x800 隔离态截图', async ({
   await expect(page.getByRole('dialog', { name: '设置' })).toBeVisible();
   await page.getByRole('button', { name: '外观' }).first().click();
   await expect(page.getByText('当前为默认纯白配色')).toBeVisible();
+  const previewRegion = page.getByRole('region', { name: '实时预览' });
+  await expect(previewRegion).toContainText('产品');
+  await expect(previewRegion).toContainText('工程');
+  await expect(previewRegion).toContainText('总结');
   await page.mouse.move(10, 10);
   await page.waitForTimeout(260);
   await capturePng(running, '05-appearance-customizer-light.png');

@@ -78,9 +78,9 @@ describe('新讨论 › 三步', () => {
       fireEvent.click(plus());
       await waitFor(() => expect(document.querySelector('.member-count-value')?.textContent).toBe(String(count)));
     }
-    expect(rowsShown()).toEqual(['起草者', '审查者', '综合者', '林舟', '阿哲', '小雨', '老周', '小唐']);
+    expect(rowsShown()).toEqual(['起草者', '审查者', '综合者', '产品', '工程', '总结', '反方', '事实核查']);
     expect(spy.create).toHaveBeenCalledTimes(5);
-    expect(spy.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ displayName: '林舟', roleTemplateId: '产品', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 3 }));
+    expect(spy.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ displayName: '产品', roleTemplateId: '产品', providerId: 'ds', modelId: 'deepseek-flash', displayOrder: 3 }));
     expect(plus().hasAttribute('disabled')).toBe(true);
   });
   it.each([['双人对话', ['起草者', '审查者']], ['审查修订链', ['起草者', '审查者']]])('%s is two: only they show, and the flow has no problems', async (name, shown) => {

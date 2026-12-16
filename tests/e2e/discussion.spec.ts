@@ -31,7 +31,7 @@ test('three Mock members finish one discussion in one room, shown live and store
   expect(shown[0]).toContain('Mock 起草');
   expect(shown[1]).toContain('Mock 起草');
   expect(shown[2]).toContain('Mock 定稿');
-  await expect(page.locator('.msg-name')).toHaveText(['林舟', '阿哲', '小雨']);
+  await expect(page.locator('.msg-name')).toHaveText(['产品', '工程', '总结']);
   // What the side panel says about requests is true for demo members.
   if (!(await page.locator('.run-panel').isVisible())) await page.getByRole('button', { name: '本场信息' }).click();
   await expect(page.locator('.run-panel')).toContainText('演示成员不联网');
@@ -45,7 +45,7 @@ test('three Mock members finish one discussion in one room, shown live and store
     'SELECT status, turn_index FROM turns ORDER BY turn_index');
   expect(runs).toHaveLength(1);
   expect(runs[0].status).toBe('completed');
-  expect(messages.map(row => row.sender_name)).toEqual(['林舟', '阿哲', '小雨']);
+  expect(messages.map(row => row.sender_name)).toEqual(['产品', '工程', '总结']);
   expect(messages.map(row => row.content)).toEqual(shown);
   expect(new Set(messages.map(row => row.room_id))).toEqual(new Set([runs[0].room_id]));
   expect(turns.map(row => row.status)).toEqual(['completed', 'completed', 'completed']);

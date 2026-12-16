@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Check, Menu, PanelLeft, PanelRight, Pencil, X } from 'lucide-react';
 import { RUN_TITLE_MAX_CHARS } from '../../../shared/schemas/run';
 import { IconButton, MemberOrb, Tooltip, cx } from '../../components/ui';
+import { roleShown } from '../rooms/templates';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent);
 const modPrefix = isMac ? '⌘' : 'Ctrl+';
@@ -37,7 +38,8 @@ export function RoundtableSeats({
   return (
     <div className="tb-seats" role="group" aria-label="圆桌席位">
       {shown.map((seat, index) => {
-        const meta = [seat.role, seat.model].filter(Boolean).join(' · ');
+        const role = seat.role ? roleShown({ displayName: seat.name, roleTemplateId: seat.role }) : undefined;
+        const meta = [role, seat.model].filter(Boolean).join(' · ');
         const tip = onPickSeat
           ? `${seat.name}${meta ? `（${meta}）` : ''} · 点击 @ 点名`
           : `${seat.name}${meta ? ` · ${meta}` : ''}`;

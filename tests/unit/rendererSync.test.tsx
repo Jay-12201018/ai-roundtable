@@ -203,7 +203,7 @@ describe('Renderer task identity and command feedback', () => {
     await act(async () => finish(room('created', '创建目标')));
     // The new room opens on its page, with the three default members created.
     await screen.findAllByRole('heading', { name: '创建目标' });
-    expect(vi.mocked(window.roundtable.rooms.createAgent).mock.calls.map(([input]) => input.displayName)).toEqual(['林舟', '阿哲', '小雨']);
+    expect(vi.mocked(window.roundtable.rooms.createAgent).mock.calls.map(([input]) => input.displayName)).toEqual(['产品', '工程', '总结']);
   });
 
   it.each(['interrupted', 'error'] as const)('preserves partial messages and disables unavailable controls for %s', async (status) => {

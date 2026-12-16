@@ -13,6 +13,7 @@ import { runTokenTotals } from '../usage';
 import { GROUP_CHAT_MAX_SCHEDULES, GROUP_CHAT_MAX_TURNS } from '../../../shared/schemas/groupChat';
 import { workflowProgressForFeature, workflowTemplateLabels } from '../workflows/productionAdapter';
 import { modelLabel, type ProviderNames } from '../timeline/model';
+import { roleShown } from '../rooms/templates';
 import { reasoningEffortShortLabel } from '../composer/ReasoningEffortPicker';
 import './runPanel.css';
 
@@ -201,8 +202,9 @@ function MembersTab({ snapshot, commands, providers }: { snapshot: RunSnapshot; 
     {members.map((member, index) => {
       const speaking = speakingIds.has(member.agentId);
       const state = speaking ? (chat ? '正在输入' : '正在发言') : override?.agentId === member.agentId ? '已点名' : next?.agentId === member.agentId ? '下一位' : undefined;
+      const roleText = (member.roleTemplateId ?? '').trim() ? roleShown({ displayName: member.displayName, roleTemplateId: member.roleTemplateId }) : '未记录';
       return <div key={member.agentId} className="member-row"><MemberOrb name={member.displayName} size="md" speaking={speaking} index={index} />
-        <div className="info"><b>{member.displayName}</b><small>角色：{member.roleTemplateId || '未记录'} · {modelLabel(member, providers)}</small></div>
+        <div className="info"><b>{member.displayName}</b><small>{roleText ? `角色：${roleText} · ` : ''}{modelLabel(member, providers)}</small></div>
         {state && <Pill tone={state === '正在发言' || state === '正在输入' ? 'live' : 'neutral'}>{state}</Pill>}
         {directable && candidates.has(member.agentId) && override?.agentId !== member.agentId && scheduled !== member.agentId && <Button size="sm" variant="quiet" disabled={disabled} aria-label={`点名 ${member.displayName}`} title="下一回合插入一轮，不跳过原计划"
           onClick={() => void commands.send('override', { kind: 'setOverride', agentId: member.agentId }, `已点名${member.displayName}，将在下一回合发言。`)}>点名</Button>}

@@ -3,7 +3,7 @@ import { MotionConfig, motion } from 'motion/react';
 import { useStore } from 'zustand';
 import { ArchiveRestore, Check, GitBranch, Plus } from 'lucide-react';
 import type { AgentConfiguration, ProviderSettingsApiContract, ProviderSummary, RoomConfiguration } from '../shared/contracts/configuration';
-import { NewDiscussionSetup, ScenarioPresetsBar, memberBlocked, RoomDialog, RoomPage, createStarterRoom, defaultModelFor, starterTemplates } from './features/rooms';
+import { NewDiscussionSetup, ScenarioPresetsBar, memberBlocked, RoomDialog, RoomPage, createStarterRoom, defaultModelFor, roleShown, starterTemplates } from './features/rooms';
 import { findScenarioPreset, type ScenarioPreset } from '../shared/scenarios';
 import { claimLegacyModes, createWorkflowDraft, defaultModeLabel, WorkflowDialog, draftProblems, groupChatMode, legacyRoomMode, nextDraft, readRoomWorkflow, speakersOf, stageLabels, templateLabel, workflowConfigFromDraft, workflowPlanSummary, workflowTemplateLabels,
   writeRoomWorkflow, type DiscussionMode, type WorkflowCheck, type WorkflowDraft, type WorkflowMember } from './features/workflows';
@@ -1201,7 +1201,8 @@ export function App() {
         : member.modelId
           ? (providers.find(p => p.id === member.providerId)?.customModels.find(m => m.id === member.modelId)?.name ?? member.modelId)
           : '未选模型';
-      return `${member.roleTemplateId || '成员'} · ${model}（点击查看阵容）`;
+      const role = member.roleTemplateId.trim() ? roleShown(member) : '成员';
+      return role ? `${role} · ${model}（点击查看阵容）` : `${model}（点击查看阵容）`;
     };
     return <div className="discussion-empty is-new"><div className="empty-room">
       {heroSpeakers.length > 0 && (
@@ -1212,13 +1213,14 @@ export function App() {
             {heroSpeakers.map((member, index) => {
               const t = heroSpeakers.length <= 1 ? 0 : (index / (heroSpeakers.length - 1)) * 2 - 1;
               const lift = Math.round(t * t * 10 - 5);
+              const seatRole = member.roleTemplateId.trim() ? roleShown(member) : '成员';
               return (
                 <Tooltip key={member.id} content={heroOrbTip(member)} side="top">
                   <button
                     type="button"
                     className="hero-seat"
                     style={{ '--seat-lift': `${lift}px` } as React.CSSProperties}
-                    aria-label={`${member.displayName}（${member.roleTemplateId || '成员'}，查看阵容）`}
+                    aria-label={seatRole ? `${member.displayName}（${seatRole}，查看阵容）` : `${member.displayName}（查看阵容）`}
                     onClick={() => setSetupExpandNonce(n => n + 1)}
                   >
                     <MemberOrb name={member.displayName} size="lg" interactive index={index} />

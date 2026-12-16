@@ -110,11 +110,11 @@ describe('独立讨论 and the 常用阵容 (D167)', () => {
     const { rooms, service, model, replies, briefOf, send } = await fixture();
     const lineup = await rooms.getLineup();
     expect(lineup).toMatchObject({ id: LINEUP_ROOM_ID, kind: 'lineup', name: '常用阵容' });
-    expect((await rooms.listAgentConfigurations({ roomId: lineup.id })).map(agent => agent.displayName)).toEqual(['林舟', '阿哲', '小雨']);
+    expect((await rooms.listAgentConfigurations({ roomId: lineup.id })).map(agent => agent.displayName)).toEqual(['产品', '工程', '总结']);
     const room = await rooms.createStandalone({ fallbackModel: model });
     expect(room).toMatchObject({ kind: 'standalone', defaultMode: 'group-chat', brief: '' });
     const members = await rooms.listAgentConfigurations({ roomId: room.id });
-    expect(members.map(agent => [agent.displayName, agent.providerId, agent.modelId, agent.builtInDemo])).toEqual(['林舟', '阿哲', '小雨'].map(name => [name, model.providerId, model.modelId, undefined]));
+    expect(members.map(agent => [agent.displayName, agent.providerId, agent.modelId, agent.builtInDemo])).toEqual(['产品', '工程', '总结'].map(name => [name, model.providerId, model.modelId, undefined]));
     // Not started yet: nothing to list.
     expect(await rooms.listStandalone()).toEqual([]);
     const { runId } = await service.start({ roomId: room.id, task: '@所有人 周末去哪玩', workflowSnapshot: { ...groupChatWorkflowSnapshot } });
@@ -122,11 +122,11 @@ describe('独立讨论 and the 常用阵容 (D167)', () => {
     expect(replies()).toHaveLength(3);
     for (const body of replies()) expect(briefOf(body)).toEqual([]);
     // Continuing is the same Run, as in any group chat.
-    await send(runId, '@小雨 你定一个'); await service.waitForIdle(runId);
+    await send(runId, '@总结 你定一个'); await service.waitForIdle(runId);
     expect(service.getSnapshot(runId).turns).toHaveLength(4);
     const listed = await rooms.listStandalone();
     expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({ room: { id: room.id, kind: 'standalone' }, run: { id: runId, roomId: room.id, groupChat: true, task: '@所有人 周末去哪玩' }, members: ['林舟', '阿哲', '小雨'] });
+    expect(listed[0]).toMatchObject({ room: { id: room.id, kind: 'standalone' }, run: { id: runId, roomId: room.id, groupChat: true, task: '@所有人 周末去哪玩' }, members: ['产品', '工程', '总结'] });
     // Projects are listed apart, and neither list has the lineup.
     expect((await rooms.listRooms({ includeArchived: true })).map(item => item.kind)).toEqual(['project']);
   });
@@ -136,15 +136,15 @@ describe('独立讨论 and the 常用阵容 (D167)', () => {
     const lineup = await rooms.getLineup();
     const room = await rooms.createStandalone({ fallbackModel: model });
     const [first] = await rooms.listAgentConfigurations({ roomId: room.id });
-    await rooms.updateAgent({ id: first!.id, roomId: room.id, displayName: '老陆', roleTemplateId: '审查', systemPrompt: '严谨', ...model, enabled: true, displayOrder: 0 });
-    expect((await rooms.listAgentConfigurations({ roomId: lineup.id })).map(agent => agent.displayName)).toEqual(['林舟', '阿哲', '小雨']);
+    await rooms.updateAgent({ id: first!.id, roomId: room.id, displayName: '审查', roleTemplateId: '审查', systemPrompt: '严谨', ...model, enabled: true, displayOrder: 0 });
+    expect((await rooms.listAgentConfigurations({ roomId: lineup.id })).map(agent => agent.displayName)).toEqual(['产品', '工程', '总结']);
     // The lineup is changed in 设置: the next discussion gets it, and a member who has a model keeps it.
     const [lead] = await rooms.listAgentConfigurations({ roomId: lineup.id });
-    await rooms.updateAgent({ id: lead!.id, roomId: lineup.id, displayName: '苏苏', roleTemplateId: '体验', systemPrompt: '站在用户那边', ...model, enabled: true, displayOrder: 0 });
-    await rooms.createAgent({ roomId: lineup.id, displayName: '老周', roleTemplateId: '反方', systemPrompt: '', providerId: null, modelId: null, enabled: false, displayOrder: 3 });
+    await rooms.updateAgent({ id: lead!.id, roomId: lineup.id, displayName: '体验', roleTemplateId: '体验', systemPrompt: '站在用户那边', ...model, enabled: true, displayOrder: 0 });
+    await rooms.createAgent({ roomId: lineup.id, displayName: '反方', roleTemplateId: '反方', systemPrompt: '', providerId: null, modelId: null, enabled: false, displayOrder: 3 });
     const next = await rooms.createStandalone();
     expect((await rooms.listAgentConfigurations({ roomId: next.id })).map(agent => [agent.displayName, agent.modelId, agent.enabled]))
-      .toEqual([['苏苏', 'deepseek-flash', true], ['阿哲', null, true], ['小雨', null, true], ['老周', null, false]]);
+      .toEqual([['体验', 'deepseek-flash', true], ['工程', null, true], ['总结', null, true], ['反方', null, false]]);
     // The one that never started is gone; nothing piles up.
     await expect(rooms.getRoomConfiguration({ id: room.id })).rejects.toMatchObject({ code: 'not_found' });
   });
@@ -153,13 +153,13 @@ describe('独立讨论 and the 常用阵容 (D167)', () => {
     const { rooms, service, model } = await fixture();
     const first = await rooms.createStandalone({ fallbackModel: model });
     const [lead] = await rooms.listAgentConfigurations({ roomId: first.id });
-    await rooms.updateAgent({ id: lead!.id, roomId: first.id, displayName: '老陆', roleTemplateId: '审查', systemPrompt: '', ...model, enabled: true, displayOrder: 0 });
+    await rooms.updateAgent({ id: lead!.id, roomId: first.id, displayName: '审查', roleTemplateId: '审查', systemPrompt: '', ...model, enabled: true, displayOrder: 0 });
     await rooms.updateRoom({ id: first.id, name: first.name, objective: '', defaultMode: 'free-chat' });
     const started = await service.start({ roomId: first.id, task: '第一场', workflowSnapshot: { templateId: 'draft-review-finalize', version: 1 } });
     await service.waitForIdle(started.runId);
     const second = await rooms.createStandalone({ fromRoomId: first.id });
     expect(second).toMatchObject({ kind: 'standalone', defaultMode: 'free-chat' });
-    expect((await rooms.listAgentConfigurations({ roomId: second.id })).map(agent => agent.displayName)).toEqual(['老陆', '阿哲', '小雨']);
+    expect((await rooms.listAgentConfigurations({ roomId: second.id })).map(agent => agent.displayName)).toEqual(['审查', '工程', '总结']);
     expect((await rooms.getRoomConfiguration({ id: first.id })).id).toBe(first.id);
     const again = await service.start({ roomId: second.id, task: '第二场', workflowSnapshot: { templateId: 'draft-review-finalize', version: 1 } });
     await service.waitForIdle(again.runId);

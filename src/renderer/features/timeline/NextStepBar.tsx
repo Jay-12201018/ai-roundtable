@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { ChevronDown, Gavel, MessageSquarePlus, RefreshCw, Sparkles } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
 import { MemberOrb, PopoverMotion, SPRING_SNAPPY, ShimmerText, SpringPresence, Tooltip, cx, useDismiss } from '../../components/ui';
+import { roleShown } from '../rooms/templates';
 
 export type DecisionCandidate = {
   agentId: string;
@@ -100,6 +101,9 @@ export function DecisionMenuButton({
             <div className="decision-pop-list">
               {candidates.map((member, index) => {
                 const picked = draft.trimStart().startsWith(`@${member.displayName} `);
+                const role = member.roleTemplateId
+                  ? roleShown({ displayName: member.displayName, roleTemplateId: member.roleTemplateId })
+                  : undefined;
                 return (
                   <button
                     key={member.agentId}
@@ -114,7 +118,7 @@ export function DecisionMenuButton({
                   >
                     <MemberOrb name={member.displayName} size="sm" index={index} />
                     <span className="decision-pop-name">{member.displayName}</span>
-                    {member.roleTemplateId && <span className="decision-pop-role">{member.roleTemplateId}</span>}
+                    {role && <span className="decision-pop-role">{role}</span>}
                   </button>
                 );
               })}

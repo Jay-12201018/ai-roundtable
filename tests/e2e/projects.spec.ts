@@ -69,7 +69,7 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
   await expect(page.getByRole('status', { name: '运行状态' })).toContainText('独立讨论');
   await expandSetup(page);
-  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['林舟', '阿哲', '小雨']);
+  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['产品', '工程', '总结']);
   await expect(page.locator('.setup-model')).toHaveCount(3);
   for (const select of await page.locator('.setup-model').all()) await expect(select.locator('option:checked')).toContainText('DeepSeek Flash');
   await expect(page.getByText('成员来自常用阵容，这里的改动只用于这一场。')).toBeVisible();
@@ -93,12 +93,12 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
         .locator('.sb-faces .member-orb')
         .evaluateAll(els => els.map(el => (el.getAttribute('data-member-name') ?? '').slice(0, 1))),
     )
-    .toEqual(['林', '阿', '小']);
+    .toEqual(['产', '工', '总']);
   await capture(running, 'standalone-chat', '第一条消息发出后，三位成员回应；这场讨论出现在“最近讨论”，前面是三位成员的小头像。');
 
   // Continuing is the same discussion.
   await chatBox(running).click();
-  await running.ime('xiaoyu', '@小雨 你来定一个');
+  await running.ime('zongjie', '@总结 你来定一个');
   await chatBox(running).press('Enter');
   await waiting(running);
   await expect(replies(page)).toHaveCount(4);
@@ -107,15 +107,15 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
   // 新讨论 from the sidebar: another one, from the lineup again. Taking a member out here changes this discussion only.
   await page.locator('.sidebar .sb-new').click();
   await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
-  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['林舟', '阿哲', '小雨']);
+  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['产品', '工程', '总结']);
   await page.getByRole('button', { name: '减少一位成员' }).click();
-  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['林舟', '阿哲']);
+  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['产品', '工程']);
   await capture(running, 'new-discussion-two-members', '从侧栏再开一场：这一场只留两位成员。页面写明“这里的改动只用于这一场”，并给出修改常用阵容的入口。');
   await type(running, firstBox(running), 'liangwei', '两位说说第一步做什么');
   await firstBox(running).press('Enter');
   await waiting(running);
   await expect(replies(page)).toHaveCount(2);
-  expect((await replies(page).locator('.msg-name').allTextContents()).sort(), 'Only the two who were left in').toEqual(['林舟', '阿哲'].sort());
+  expect((await replies(page).locator('.msg-name').allTextContents()).sort(), 'Only the two who were left in').toEqual(['产品', '工程'].sort());
   await expect(recent(page).locator('.t')).toHaveText(['两位说说第一步做什么', '大家觉得周末团建去哪里好']);
   await expect
     .poll(() =>
@@ -124,9 +124,9 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
         .locator('.sb-faces .member-orb')
         .evaluateAll(els => els.map(el => (el.getAttribute('data-member-name') ?? '').slice(0, 1))),
     )
-    .toEqual(['林', '阿']);
+    .toEqual(['产', '工']);
   // The lineup is as it was: three members, all taking part.
-  expect(harness.sql("SELECT display_name, enabled FROM agents WHERE room_id='roundtable-lineup' ORDER BY display_order")[0]).toEqual([{ display_name: '林舟', enabled: 1 }, { display_name: '阿哲', enabled: 1 }, { display_name: '小雨', enabled: 1 }]);
+  expect(harness.sql("SELECT display_name, enabled FROM agents WHERE room_id='roundtable-lineup' ORDER BY display_order")[0]).toEqual([{ display_name: '产品', enabled: 1 }, { display_name: '工程', enabled: 1 }, { display_name: '总结', enabled: 1 }]);
 
   // A restart: both are still listed; the older one opens with its words and goes on.
   await running.quit();
@@ -134,8 +134,8 @@ test('独立讨论: starts without a project on the lineup, continues, survives 
   await expect(recent(page).locator('.t')).toHaveText(['两位说说第一步做什么', '大家觉得周末团建去哪里好']);
   await recent(page).nth(1).getByRole('button').first().click();
   await expect(replies(page)).toHaveCount(4);
-  await expect(page.locator('.thread-item article.msg.is-host').last()).toContainText('@小雨 你来定一个');
-  await chatBox(running).fill('@林舟 那就这么定');
+  await expect(page.locator('.thread-item article.msg.is-host').last()).toContainText('@总结 你来定一个');
+  await chatBox(running).fill('@产品 那就这么定');
   await chatBox(running).press('Enter');
   await waiting(running);
   await expect(replies(page)).toHaveCount(5);
@@ -181,7 +181,7 @@ test('常用阵容 is changed in 设置; new discussions get it and earlier ones
   await capture(running, 'settings-lineup', '设置 › 常用阵容：侧栏“新讨论”默认带的成员。没有指定模型的成员写明新讨论时用默认模型，不显示成故障。');
 
   // Rename the first member with an IME, and add a fourth from a role template.
-  await page.getByRole('button', { name: '「林舟」：编辑、排序、归档、删除' }).click();
+  await page.getByRole('button', { name: '「产品」：编辑、排序、归档、删除' }).click();
   await page.getByRole('menuitem', { name: '编辑…' }).click();
   const dialog = page.locator('dialog[open]');
   const nameBox = dialog.getByRole('textbox').first();
@@ -198,7 +198,7 @@ test('常用阵容 is changed in 设置; new discussions get it and earlier ones
   await page.getByRole('button', { name: '关闭设置' }).click();
   await page.locator('.sidebar .sb-new').click();
   await expandSetup(page);
-  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['老林', '阿哲', '小雨', '老陆']);
+  await expect(page.locator('.setup-list .setup-who b')).toHaveText(['老林', '工程', '总结', '审查']);
   await capture(running, 'new-discussion-new-lineup', '再点“新讨论”：成员就是刚改过的常用阵容。');
   // The discussion from before the change keeps the members it had, in its own record and in the sidebar.
   await expect(recent(page)).toHaveCount(1);
@@ -209,11 +209,11 @@ test('常用阵容 is changed in 设置; new discussions get it and earlier ones
         .locator('.sb-faces .member-orb')
         .evaluateAll(els => els.map(el => (el.getAttribute('data-member-name') ?? '').slice(0, 1))),
     )
-    .toEqual(['林', '阿', '小']);
+    .toEqual(['产', '工', '总']);
   await recent(page).first().getByRole('button').first().click();
   // Who answers first is the chat's own business; who took part is what was kept.
   await expect(replies(page)).toHaveCount(3);
-  expect((await replies(page).locator('.msg-name').allTextContents()).sort()).toEqual(['林舟', '阿哲', '小雨'].sort());
+  expect((await replies(page).locator('.msg-name').allTextContents()).sort()).toEqual(['产品', '工程', '总结'].sort());
   await running.quit();
 });
 

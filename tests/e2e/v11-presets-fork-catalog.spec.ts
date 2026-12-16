@@ -29,7 +29,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
           mode: 'opinion',
           relation: 'follow_up',
           topic: '异步对账补偿设计',
-          speakers: [{ name: '顾言', intent: 'reply', length: 'short' }],
+          speakers: [{ name: '架构师', intent: 'reply', length: 'short' }],
           more: false,
         });
       }
@@ -38,7 +38,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
           mode: 'opinion',
           relation: 'follow_up',
           topic: '锁与唯一索引取舍',
-          speakers: [{ name: '林舟', intent: 'reply', length: 'short' }],
+          speakers: [{ name: '研发负责人', intent: 'reply', length: 'short' }],
           more: false,
         });
       }
@@ -47,14 +47,14 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
         relation: 'new_topic',
         topic: '支付回调幂等评审',
         speakers: [
-          { name: '顾言', intent: 'reply', length: 'short' },
-          { name: '阿哲', intent: 'reply', length: 'short' },
-          { name: '林舟', intent: 'reply', length: 'short' },
+          { name: '架构师', intent: 'reply', length: 'short' },
+          { name: '安全与性能审计', intent: 'reply', length: 'short' },
+          { name: '研发负责人', intent: 'reply', length: 'short' },
         ],
         more: false,
       });
     }
-    const who = memberOf(body) ?? '顾言';
+    const who = memberOf(body) ?? '架构师';
     const full = body.messages.map(textIn).join('\n');
     if (full.includes('异步对账补偿')) {
       return '异步对账补偿路线建议按 5 分钟滑动窗口对账，并在补偿表保留幂等流水号以防止二次入账。';
@@ -62,10 +62,10 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
     if (full.includes('Redis 分布式锁')) {
       return 'Redis 分布式锁只能降并发冲突，仍需保留数据库唯一索引作为最终一致性的硬兜底。';
     }
-    if (who === '顾言') {
+    if (who === '架构师') {
       return '架构上建议以商户订单号 + 回调类型作为幂等键落库，把状态流转收口到单一事务内。';
     }
-    if (who === '阿哲') {
+    if (who === '安全与性能审计') {
       return '安全与性能审计提醒：高并发突发时直接打库容易出现锁等待雪崩，建议前置轻量去重并监控死锁率。';
     }
     return '建议分两阶段交付，先上数据库唯一键，再补监控告警。';
@@ -117,15 +117,15 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
     await techReviewBtn.click();
     await expect(techReviewBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: '恢复常用阵容' })).toBeVisible();
-    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('顾言');
-    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('阿哲');
-    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('林舟');
+    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('架构师');
+    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('安全与性能审计');
+    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('研发负责人');
     await expect(composerBox).toHaveValue(openingDraft);
     await expect(composerBox).toHaveAttribute('placeholder', /技术设计文档/);
 
     // Global 常用阵容 in SQLite remains untouched.
     const [lineupNames] = harness.sql("SELECT display_name FROM agents WHERE room_id = 'roundtable-lineup' ORDER BY display_order");
-    expect(lineupNames.map((row: { display_name: string }) => row.display_name)).toEqual(['林舟', '阿哲', '小雨']);
+    expect(lineupNames.map((row: { display_name: string }) => row.display_name)).toEqual(['产品', '工程', '总结']);
 
     await page.waitForTimeout(120);
     await capturePng(running, '01-light-scenario-presets.png');
@@ -139,12 +139,12 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
     // Click 恢复常用阵容 -> restores global lineup without overwriting draft.
     await page.getByRole('button', { name: '恢复常用阵容' }).click();
     await expect(page.getByRole('button', { name: '恢复常用阵容' })).toHaveCount(0);
-    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('小雨');
+    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('总结');
     await expect(composerBox).toHaveValue(openingDraft);
 
     // Re-apply 技术方案评审 and start the discussion.
     await presetGroup.getByRole('button', { name: /技术方案评审/ }).click();
-    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('顾言');
+    await expect(page.getByRole('list', { name: '成员和模型' })).toContainText('架构师');
     await expect(page.getByRole('button', { name: '发送' })).toBeEnabled();
     await page.getByRole('button', { name: '发送' }).click();
     await statusHas(page, '等你说话');
@@ -152,12 +152,12 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
 
     // Send a follow-up interjection in the original discussion so it reaches 5 messages (#1..#5).
     const hostBox = page.getByRole('textbox', { name: '发消息' });
-    await hostBox.fill('@林舟 如果先用 Redis 分布式锁兜底，是否还需要数据库唯一索引？');
+    await hostBox.fill('@研发负责人 如果先用 Redis 分布式锁兜底，是否还需要数据库唯一索引？');
     await hostBox.press('Enter');
     await statusHas(page, '等你说话');
     await expect(threadItems(page)).toHaveCount(5);
 
-    // 2. Hover message #2 (阿哲) to reveal 「从此处分叉」 action, capture screenshot 02, then click fork.
+    // 2. Hover message #2 (安全与性能审计) to reveal 「从此处分叉」 action, capture screenshot 02, then click fork.
     const secondSlot = threadItems(page).nth(1);
     await secondSlot.hover();
     const forkBtn = secondSlot.getByRole('button', { name: '从此处分叉' });
@@ -186,7 +186,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
     // 3. Continue the forked discussion along a new direction and verify context inheritance.
     const reqCountBeforeBranchMsg = fixture.requests.length;
     const branchBox = page.getByRole('textbox', { name: '发消息' });
-    await branchBox.fill('@顾言 改走异步对账补偿路线，怎么设计？');
+    await branchBox.fill('@架构师 改走异步对账补偿路线，怎么设计？');
     await branchBox.press('Enter');
     await statusHas(page, '等你说话');
     await expect(threadItems(page)).toHaveCount(4);
@@ -250,7 +250,7 @@ test('任务 7D：一键圆桌场景预设、从任意消息分叉新讨论与�
     await expect(page.getByRole('heading', { name: '想和大家聊点什么？' })).toBeVisible();
     const expandAgain = page.getByRole('button', { name: '调整' });
     if (await expandAgain.isVisible()) await expandAgain.click();
-    await page.getByRole('button', { name: '编辑「林舟」' }).click();
+    await page.getByRole('button', { name: '编辑「产品」' }).click();
 
     const memberDialog = page.locator('dialog[open]');
     await expect(memberDialog).toBeVisible();

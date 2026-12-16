@@ -38,8 +38,8 @@ test('任务 6A：新讨论页输入框中心化、空右侧栏收起与配置�
   fixture.chunks = 1;
   fixture.chunkMs = 1;
   fixture.reply = body => isSchedule(body)
-    ? JSON.stringify({ speakers: [{ name: '林舟', intent: 'reply', length: 'short' }] })
-    : `${memberOf(body) ?? '林舟'}：我们先确认试点范围。`;
+    ? JSON.stringify({ speakers: [{ name: '产品', intent: 'reply', length: 'short' }] })
+    : `${memberOf(body) ?? '产品'}：我们先确认试点范围。`;
 
   const running = await harness.launch();
   const { page } = running;
@@ -153,7 +153,7 @@ test('任务 6A：新讨论页输入框中心化、空右侧栏收起与配置�
   await running.ime('kaishi', '先讨论试点范围');
   await box.press('Enter');
 
-  await expect(page.getByText('林舟：我们先确认试点范围。')).toBeVisible();
+  await expect(page.getByText('产品：我们先确认试点范围。')).toBeVisible();
   await expect(page.getByRole('button', { name: '本场信息', exact: true })).toBeVisible();
   await expect(page.locator('.run-panel')).toHaveCount(0);
   await page.getByRole('button', { name: '本场信息', exact: true }).click();

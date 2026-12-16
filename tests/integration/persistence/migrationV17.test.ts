@@ -110,7 +110,7 @@ describe('migration 17 (D167): rooms become projects', () => {
 
     const raw = new Sqlite(path);
     try {
-      expect(validateDatabase(raw).schemaVersion).toBe(24);
+      expect(validateDatabase(raw).schemaVersion).toBe(25);
       expect(raw.prepare('SELECT version FROM schema_backups').pluck().all()).toEqual([16]);
       // Row for row: nothing but the lineup was added, and nothing that was there changed (only additive NULL columns in later migrations).
       for (const table of ['workflow_runs', 'turns', 'messages', 'run_events']) expect(JSON.stringify(raw.prepare(`SELECT ${tableColumns[table]} FROM ${table} ORDER BY rowid`).all())).toBe(kept[table]);
@@ -142,14 +142,14 @@ describe('migration 17 (D167): rooms become projects', () => {
     expect(() => raw.prepare('UPDATE rooms SET brief=? WHERE id=?').run('长'.repeat(4001), 'p')).toThrow();
     // A 独立讨论 may become a project later (the second phase can offer that); the lineup never changes.
     raw.prepare("UPDATE rooms SET kind='project' WHERE id='s'").run();
-    expect(validateDatabase(raw).schemaVersion).toBe(24);
+    expect(validateDatabase(raw).schemaVersion).toBe(25);
     db.close();
   });
 
   it('gives a new database the same lineup', () => {
     const db = new Database(':memory:'); db.initialize();
     expect(db.listRooms({ includeArchived: true })).toEqual([]);
-    expect(db.listAgentConfigurations(LINEUP_ROOM_ID).map(agent => agent.displayName)).toEqual(['林舟', '阿哲', '小雨']);
+    expect(db.listAgentConfigurations(LINEUP_ROOM_ID).map(agent => agent.displayName)).toEqual(['产品', '工程', '总结']);
     db.close();
   });
 });
