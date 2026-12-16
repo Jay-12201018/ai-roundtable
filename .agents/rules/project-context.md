@@ -7,7 +7,7 @@ trigger: always_on
 项目从 Codex → Claude Code → Antigravity 接力开发。**规范的唯一权威来源是根目录 `AGENTS.md`**（含总控/子对话规程、六步闭环、操作红线）；现状以 `docs/STATUS.md` 顶部「现行决定」为准；历史记忆索引在 `.agents/memories/MEMORY.md`，与 STATUS 冲突时以 STATUS 为准。本文只做导航，不重复 AGENTS.md 的内容。
 
 ## 基本事实
-- 仓库路径：`<workspace>`；远程 `Jay-12201018/ai-roundtable`（尚未推送公开）。
+- 仓库路径：`<workspace>`；远程 `Jay-12201018/ai-roundtable`（已公开发布 `v1.0.0`、`v1.1.0`）。
 - Electron + React + TypeScript + SQLite；只接内置目录的 8 家国产模型（`src/shared/serviceCatalog.ts`），共用一个 OpenAI 兼容适配器；MIT；用户自备 Key。
 
 ## 总控与子对话（2026-12-02 升级，详见 AGENTS.md）
@@ -24,4 +24,4 @@ trigger: always_on
 6. zsh 里不要用以 `=` 开头的参数（如 `echo ===`）。
 
 ## 当前待办（见 STATUS）
-`v1.1.0` 全部功能（7A～7E）、「纯白流光浮岛」界面重塑（7F/7G）、方案 A1 纯职能角色名与 `migration 25`（7H，D191）、远端 GitHub Actions CI、`README.md` + `docs/ARCHITECTURE.md` + `CHANGELOG.md`、正式库副本 `v20 → v25` 演练、`pnpm run pack` 与 `pnpm e2e:packaged`（3/3）已全部完成通过 → **待用户最终批准推送 `main`、打 `v1.1.0` Tag 并发布 GitHub Release**；发版完成且主线干净后，再按 D190 启动 `v1.2`（阶段 1 Facade 门面无行为重构 → 阶段 2 Ground-Truth Eval / ADR / 上下文缓存透视抽屉）。
+`v1.1.0`（含 7A～7E 五大功能升级、7F/7G 纯白流光浮岛界面、7H 方案 A1 纯职能角色名与 `migration 25`、远端 GitHub Actions CI、`README.md` + `docs/ARCHITECTURE.md` + `CHANGELOG.md`、正式库副本 `v20 → v25` 演练与 macOS arm64 打包态 E2E 3/3）已于 2026-12-16 正式公开发布（Tag `v1.1.0` @ `f88fda9`）→ **下一里程碑（待用户授权启动，见 D190）**：`v1.2` 阶段 1（`Database.ts` / `RunService.ts` / `App.tsx` Facade 门面无行为重构，保留原门面测试）→ 阶段 2（外置 CLI Ground-Truth Rubric Eval + ADR 第 5 类产物 + 实际发送上下文与 Prompt Cache 命中只读透视抽屉）。
