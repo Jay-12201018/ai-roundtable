@@ -615,4 +615,5 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | --- | --- | --- |
 | Database / migration 25 | 纯条件 `UPDATE`：`roundtable-lineup` 中仅当 `roundtable-lineup-member-1/2/3` 的 `display_name`/`role_template_id`/`system_prompt` 仍与 `migration 17` 原始假名（`林舟`/`阿哲`/`小雨`）完全一致时，升级为 `产品`/`工程`/`总结` 并同步去除 `system_prompt` 中的假名称呼（保留用户已配置的 `provider_id`/`model_id`） | migration 1–24 原文不变；任何用户自改名/改提示词及全部历史房间、讨论、消息零改动；`rehearse-upgrade.cjs` 既有 `room_id <> 'roundtable-lineup'` 校验天然兼容 |
 | Shared `scenarios.ts` | 4 套场景预设（`tech-review`/`business-debate`/`prd-polish`/`red-blue`）的 12 位成员 `displayName` 改为纯职能名（与 `roleTemplateId` 一致），去除 `systemPrompt` 中的“你叫XX”假名 | 纯静态默认值更新，数据结构与 IPC/Schema 零变化 |
+| Shared `groupChat.ts` | `namedMembers` 对内置通用职能名（默认阵容/角色模板/场景预设共 24 个高频词）收紧为仅匹配明确直接呼唤或催促沉默句式，防止话题中的“工程复杂度”“产品定位”“用户体验”“总结一下”误劫持开放提问/并行盲答 | 函数签名与返回类型零变化；显式 `@角色名` 与用户自定义人名（含所有历史 D163 用例）100% 保持原行为 |
 

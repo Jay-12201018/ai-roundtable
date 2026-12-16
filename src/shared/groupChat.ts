@@ -100,8 +100,61 @@ const asksForOne = /(你们|大家|各位|[两三四五六七八九几]位)(当�
 const acknowledgement = /^(那|那就|好的?|行|嗯+|哦+|噢|ok(ay)?|可以|收到|知道了?|明白了?|了解了?|没问题|就这样|就这么办|就按这个来?|按这个来|辛苦了?|谢谢|多谢|thanks?)+(吧|了|啦|呀|啊|哈|的)*$/iu;
 /** D165: the host only saying yes, fine, got it, as the whole message. One short word back is enough, and nothing is to be added to it. */
 export const isAcknowledgement = (text: string) => { const words = plainWords(text); return words.length > 0 && words.length <= 12 && acknowledgement.test(words); };
-/** D163: whoever the host calls by name, with or without an @. Named, a member answers: the host is talking to them, or about them. */
-export const namedMembers = (text: string, roster: readonly RosterMember[]) => roster.filter(member => member.displayName && text.toLowerCase().includes(member.displayName.toLowerCase()));
+/**
+ * D191: built-in functional role names (default lineup, role templates, scenario presets) are also
+ * common Chinese discussion nouns/verbs ("工程复杂度", "产品定位", "用户体验", "总结一下", "审查代码").
+ * Plain substring `.includes()` would hijack open/group-wide questions into a single-speaker turn
+ * and silence the rest of the roundtable. For these generic role names, require an explicit direct
+ * addressing or silence-checking context unless the host used `@name` (handled by `parseMentions`).
+ */
+const genericRoleNames = new Set([
+  '产品', '工程', '总结', '起草', '审查', '反方', '事实核查', '体验',
+  '架构师', '安全与性能审计', '研发负责人',
+  '增长与商业', '风控与财务', '决策拍板',
+  '起草主笔', '挑刺审查', '定稿综合',
+  '蓝方主建', '红方渗透', '复盘裁判',
+  '起草者', '审查者', '综合者', '讨论',
+]);
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+function matchesGenericRoleAddress(text: string, displayName: string, roster: readonly RosterMember[]): boolean {
+  const escaped = escapeRegex(displayName);
+  const peers = [...new Set(roster.map(item => item.displayName.trim()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegex);
+  const peerExpr = peers.length ? peers.join('|') : escaped;
+  const sep = '(?:[、,，]\\s*|\\s*(?:和|与|跟)\\s*)';
+  const groupExpr = `(?:(?:${peerExpr})${sep})*${escaped}(?:${sep}(?:${peerExpr}))*`;
+
+  // 1) Demonstrative + member name followed by boundary or silence/status check (e.g. "那个工程是不是又死了").
+  const demonstrative = new RegExp(`(?:那个|这位)${escaped}(?:$|[\\s,，。！？!?:：;；]|是不是|怎么|为啥|为什么|咋|还|没|不|卡|死|掉)`, 'u');
+  if (demonstrative.test(text)) return true;
+
+  // 2) Explicit silence / liveness check targeting the member or coordinated member group (e.g. "产品和总结你们怎么不说话").
+  const silenceCheck = new RegExp(
+    `(?:^|[\\s,，。！？!?;；:：])${groupExpr}\\s*(?:你们|你)?\\s*(?:(?:怎么|为啥|为什么|咋)?(?:不说话|没说话|没发言|不发言|不回|没回|沉默|掉线|人呢)|是不是(?:又)?(?:死了|掉线|卡了|卡住了|没回))`,
+    'u',
+  );
+  if (silenceCheck.test(text)) return true;
+
+  // 3) Clause-leading direct addressing via second-person pronoun, explicit turn-taking verb, or vocative punctuation.
+  const directAddress = new RegExp(
+    `(?:^|[,，。！？!?;；\\n]\\s*)(?:请|让|叫)?\\s*${groupExpr}(?:\\s*(?:你们|你)(?:先|来|怎么|觉得|看|说|讲|谈|聊|写|帮|给|负责|评|审|答|回|拍板|是不是|为啥|为什么|咋|有|能|可以)|[,，:：]\\s*(?:你们|你|先|来|说说|讲讲|谈谈|聊聊|看看|评评|审审|写|帮|给|负责|拍板|怎么)|(?:先说|先讲|先聊|先来|来答|来说|来评|来讲|来写|来拍板|来总结|负责))`,
+    'u',
+  );
+  return directAddress.test(text);
+}
+
+/** D163 / D191: whoever the host calls by name without an @. Generic functional role names require direct addressing context so topic words never hijack group turns. */
+export const namedMembers = (text: string, roster: readonly RosterMember[]) => {
+  const lower = text.toLowerCase();
+  return roster.filter(member => {
+    const name = member.displayName.trim();
+    if (!name || !lower.includes(name.toLowerCase())) return false;
+    if (genericRoleNames.has(name)) return matchesGenericRoleAddress(text, name, roster);
+    return true;
+  });
+};
 
 const workWords = /写|做|实现|设计|方案|规划|计划|分析|整理|总结|列出|列个|生成|翻译|对比|比较|评估|调研|起草|重构|优化|修改|改一下|帮我|给我|出一份|出个|报告|文档|代码|清单|提纲/u;
 const openWords = /为什么|为啥|怎么看|怎么办|怎么样|怎么定|怎么选|怎样|如何|建议|评价|评估|看法|意见|想法|觉得|你看|应该|选哪|哪个好|还是|利弊|优缺点|值不值|要不要|该不该|合适吗|可行吗|行吗/u;
