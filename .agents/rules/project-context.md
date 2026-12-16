@@ -24,4 +24,4 @@ trigger: always_on
 6. zsh 里不要用以 `=` 开头的参数（如 `echo ===`）。
 
 ## 当前待办（见 STATUS）
-`v1.0.0` 已公开发布；`v1.1` 五大功能升级（7A～7E）与全新「纯白流光浮岛」界面重塑（7F + 7G-1 + 7G-2 @ `f261186`）均已合入 `main` 并通过验证；`v1.1.0 → v1.2` 最终路线图与冻结项已落盘 `D190` → 当前按序推进：**`7H`（方案 A1 去拟人假名 + `migration 25`）→ 独立分支提前跑绿 GitHub Actions CI + 更新 `README.md`/`ARCHITECTURE.md` → 发布 `v1.1.0`**；`v1.2` 顺延至发版且主线干净后启动（Facade 门面重构 → Eval/ADR/上下文缓存透视抽屉）。
+`v1.0.0` 已公开发布；`v1.1` 全部功能升级（7A～7E）、「纯白流光浮岛」界面重塑（7F + 7G-1 + 7G-2）、方案 A1 全站去拟人假名与 `migration 25`（7H @ `f46eac4`，D191）及 GitHub Actions CI（Run `49588744833` 全绿）均已合入 `main` 并通过主线回归 → 当前最后收口：**重写 `README.md` + 沉淀一页式 `docs/ARCHITECTURE.md` + `CHANGELOG.md` + 正式库副本 `v20 → v25` 演练与打包发布 `v1.1.0`**；`v1.2` 顺延至 `v1.1.0` 发布且主线干净后启动（Facade 门面重构 → Ground-Truth Eval / ADR / 上下文缓存透视抽屉）。
