@@ -24,4 +24,4 @@ trigger: always_on
 6. zsh 里不要用以 `=` 开头的参数（如 `echo ===`）。
 
 ## 当前待办（见 STATUS）
-`v1.1.0`（含 7A～7E 五大功能升级、7F/7G 纯白流光浮岛界面、7H 方案 A1 纯职能角色名与 `migration 25`、远端 GitHub Actions CI、`README.md` + `docs/ARCHITECTURE.md` + `CHANGELOG.md`、正式库副本 `v20 → v25` 演练与 macOS arm64 打包态 E2E 3/3）已于 2026-12-16 正式公开发布（Tag `v1.1.0` @ `f88fda9`）→ **下一里程碑（待用户授权启动，见 D190）**：`v1.2` 阶段 1（`Database.ts` / `RunService.ts` / `App.tsx` Facade 门面无行为重构，保留原门面测试）→ 阶段 2（外置 CLI Ground-Truth Rubric Eval + ADR 第 5 类产物 + 实际发送上下文与 Prompt Cache 命中只读透视抽屉）。
+`v1.1.0` 已于 2026-12-16 正式公开发布（Tag `v1.1.0` @ `f88fda9`）；**`v1.2` 阶段 1（8A `Database.ts` + 8B `RunService.ts` + 8C `App.tsx` 零测试改动 Facade 门面重构）与阶段 2（9A 上下文与缓存命中只读透视抽屉 + 9B ADR 第 5 类结构化产物与 `migration 26` + 9C 外置 CLI Ground-Truth Rubric 24 题量化评测基准）已全部合入 `main` 并清理全部 Worktree（180 文件 / 2,470 项单测、71 项 E2E）** → 待用户授权下一步：隔离 `pnpm trial` 第 3 层联合实测 / 按需小预算 `pnpm eval --paid-ok`、`v1.2.0` 门面文档更新与发布，或按需评估 D190 阶段 3（只读上下文采集器 / 超长文档按需召回）。
