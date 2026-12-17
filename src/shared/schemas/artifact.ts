@@ -6,15 +6,15 @@ import { errorCodeSchema } from './error';
  * R14 structured artifacts (D118–D123). A model writes one of four documents as JSON; Main parses it with the strict
  * schema below. A version that passes is usable at once (D139); one that does not is kept as it is, never used.
  */
-export const artifactKindValues = ['prd', 'minutes', 'actions', 'code'] as const;
+export const artifactKindValues = ['prd', 'minutes', 'actions', 'code', 'adr'] as const;
 export const artifactKindSchema = z.enum(artifactKindValues);
 export type ArtifactKind = z.infer<typeof artifactKindSchema>;
-export const artifactKindLabels: Record<ArtifactKind, string> = { prd: '需求文档（PRD）', minutes: '会议纪要', actions: '行动清单', code: '代码候选' };
+export const artifactKindLabels: Record<ArtifactKind, string> = { prd: '需求文档（PRD）', minutes: '会议纪要', actions: '行动清单', code: '代码候选', adr: '决策记录（ADR）' };
 /**
- * D124: kinds a discussion may simply not contain (no code, no product, nothing to do). For these a model answers
- * `{"nothing": "<why>"}` instead of forcing a document. Minutes always exist: any discussion can be summarized.
+ * D124 / D193: kinds a discussion may simply not contain (no code, no product, nothing to do, no decision to record).
+ * For these a model answers `{"nothing": "<why>"}` instead of forcing a document. Minutes always exist: any discussion can be summarized.
  */
-export const artifactNothingKinds: readonly ArtifactKind[] = ['prd', 'actions', 'code'];
+export const artifactNothingKinds: readonly ArtifactKind[] = ['prd', 'actions', 'code', 'adr'];
 export const MAX_NOTHING_REASON_CHARS = 500;
 export const artifactNothingSchema = z.object({ nothing: z.string().trim().min(1).max(MAX_NOTHING_REASON_CHARS) }).strict();
 
@@ -99,17 +99,56 @@ export const codeContentSchema = z.object({
   notes: z.array(text(300)).max(10),
 }).strict();
 
-export const artifactContentSchemas = { prd: prdContentSchema, minutes: minutesContentSchema, actions: actionsContentSchema, code: codeContentSchema } as const;
+/** D193 (v1.2 Task 9B): Architecture Decision Record capturing context, competing options, evidence-backed decision, and consequences. */
+export const adrStatusValues = ['proposed', 'accepted', 'superseded', 'deprecated'] as const;
+export const adrContentSchema = z.object({
+  title: text(80),
+  status: z.enum(adrStatusValues),
+  context: text(2000),
+  options: z.array(z.object({
+    id: z.string().regex(/^O\d{1,3}$/u, '编号应写成 O1、O2 这样'),
+    name: text(120),
+    summary: text(600),
+    pros: z.array(text(300)).max(10),
+    cons: z.array(text(300)).max(10),
+    supporters: z.array(text(80)).max(20),
+    sources,
+  }).strict()).min(1).max(12).superRefine(uniqueBy(item => item.id, '方案编号重复')),
+  decision: z.object({
+    chosenOptionId: knownOrUnknown(z.string().regex(/^O\d{1,3}$/u, '编号应写成 O1、O2 这样')),
+    statement: text(1000),
+    rationale: text(1500),
+    decidedBy: knownOrUnknown(text(80)),
+    sources,
+  }).strict(),
+  consequences: z.object({
+    positive: z.array(text(300)).max(10),
+    negative: z.array(text(300)).max(10),
+    revisitConditions: z.array(text(300)).max(10),
+  }).strict(),
+}).strict().superRefine((data, ctx) => {
+  if (data.decision.chosenOptionId !== null && !data.options.some(option => option.id === data.decision.chosenOptionId)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['decision', 'chosenOptionId'],
+      message: `所选方案编号 ${data.decision.chosenOptionId} 不在候选方案列表中`,
+    });
+  }
+});
+
+export const artifactContentSchemas = { prd: prdContentSchema, minutes: minutesContentSchema, actions: actionsContentSchema, code: codeContentSchema, adr: adrContentSchema } as const;
 export type PrdContent = z.infer<typeof prdContentSchema>;
 export type MinutesContent = z.infer<typeof minutesContentSchema>;
 export type ActionsContent = z.infer<typeof actionsContentSchema>;
 export type CodeContent = z.infer<typeof codeContentSchema>;
-export type ArtifactContent = PrdContent | MinutesContent | ActionsContent | CodeContent;
+export type AdrContent = z.infer<typeof adrContentSchema>;
+export type ArtifactContent = PrdContent | MinutesContent | ActionsContent | CodeContent | AdrContent;
 export const artifactContentSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('prd'), data: prdContentSchema }).strict(),
   z.object({ kind: z.literal('minutes'), data: minutesContentSchema }).strict(),
   z.object({ kind: z.literal('actions'), data: actionsContentSchema }).strict(),
   z.object({ kind: z.literal('code'), data: codeContentSchema }).strict(),
+  z.object({ kind: z.literal('adr'), data: adrContentSchema }).strict(),
 ]);
 export type TypedArtifactContent = z.infer<typeof artifactContentSchema>;
 
@@ -264,6 +303,7 @@ export type CodeCandidateList = z.infer<typeof codeCandidateListSchema>;
 
 export const priorityLabels: Record<PrdContent['requirements'][number]['priority'], string> = { must: '必须', should: '应该', could: '可以' };
 export const actionStatusLabels: Record<(typeof actionStatusValues)[number], string> = { todo: '未开始', doing: '进行中', done: '已完成', blocked: '受阻' };
+export const adrStatusLabels: Record<(typeof adrStatusValues)[number], string> = { proposed: '提议中', accepted: '已采纳', superseded: '已被替代', deprecated: '已废弃' };
 export const artifactStatusLabels: Record<ArtifactVersionStatus, string> = {
   generating: '生成中', failed: '没有完成', invalid: '校验失败', valid: '有效', exported: '有效 · 已导出', empty: '没有可整理的内容',
 };
@@ -276,4 +316,5 @@ export const artifactSkeletons: Record<ArtifactKind, unknown> = {
   minutes: { title: '', summary: '', participants: [], conclusions: [{ text: '', sources: null }], decisions: [], openIssues: [] },
   actions: { title: '', items: [{ id: 'A1', task: '', owner: null, due: null, status: 'todo', sources: null }] },
   code: { title: '', summary: '', files: [{ path: '', language: null, description: null, content: '' }], notes: [] },
+  adr: { title: '', status: 'proposed', context: '', options: [{ id: 'O1', name: '', summary: '', pros: [], cons: [], supporters: [], sources: null }], decision: { chosenOptionId: null, statement: '', rationale: '', decidedBy: null, sources: null }, consequences: { positive: [], negative: [], revisitConditions: [] } },
 };

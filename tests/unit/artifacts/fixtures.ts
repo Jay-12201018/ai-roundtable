@@ -28,6 +28,17 @@ export const validDocuments: Record<ArtifactKind, Record<string, unknown>> = {
     files: [{ path: 'src/order/validate.ts', language: 'typescript', description: null, content: 'export const ok = (a: string) => a.trim().length > 0;\n' }],
     notes: ['未处理并发'],
   },
+  adr: {
+    title: '首期配送范围决策',
+    status: 'accepted',
+    context: '需要决定首期是否仅限校内配送以控制履约复杂度。',
+    options: [
+      { id: 'O1', name: '仅限校内配送', summary: '先覆盖校内宿舍与教学楼。', pros: ['履约可控'], cons: ['订单上限低'], supporters: ['产品'], sources: [1, 2] },
+      { id: 'O2', name: '校内外同步开放', summary: '同时承接周边商圈订单。', pros: ['潜在单量大'], cons: ['运力调度复杂'], supporters: ['工程'], sources: [2] },
+    ],
+    decision: { chosenOptionId: 'O1', statement: '首期仅开放校内配送', rationale: '先验证核心履约链路与复购率', decidedBy: '主持人', sources: [3] },
+    consequences: { positive: ['超时率更可控'], negative: ['冷启动营收规模受限'], revisitConditions: ['校内日单量连续两周稳定超 500 单时重新评估 O2'] },
+  },
 };
 export const text = (value: unknown) => JSON.stringify(value, null, 2);
 export const clone = <T>(value: T): T => structuredClone(value);

@@ -55,7 +55,7 @@ describe('migration 24 (D186 parallel blind-answer batches and synthesis)', () =
         await db.initialize();
         const raw = new Sqlite(path, { readonly: true });
         try {
-          expect(validateDatabase(raw).schemaVersion).toBe(25);
+          expect(validateDatabase(raw).schemaVersion).toBe(26);
         } finally {
           raw.close();
         }
@@ -129,7 +129,7 @@ describe('migration 24 (D186 parallel blind-answer batches and synthesis)', () =
 
       const verify = new Sqlite(path);
       try {
-        expect(validateDatabase(verify).schemaVersion).toBe(25);
+        expect(validateDatabase(verify).schemaVersion).toBe(26);
         expect(() => verify.prepare("DELETE FROM group_chat_blind_batches WHERE id='batch-1'").run()).toThrow(/append-only/i);
       } finally {
         verify.close();

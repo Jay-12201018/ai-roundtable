@@ -115,7 +115,7 @@ describe('migration 25 (D191 remove persona names, switch default lineup to pure
 
       const raw = new Sqlite(path, { readonly: true });
       try {
-        expect(validateDatabase(raw).schemaVersion).toBe(25);
+        expect(validateDatabase(raw).schemaVersion).toBe(26);
         const receipt = raw.prepare('SELECT id, version FROM schema_backups ORDER BY id DESC LIMIT 1').get() as { id: number; version: number };
         expect(receipt.version).toBe(24);
         const restored = await db.prepareRegisteredRestore(receipt.id);
@@ -240,7 +240,7 @@ describe('migration 25 (D191 remove persona names, switch default lineup to pure
     try {
       db.initialize();
       const raw = (db as unknown as { db: Sqlite.Database }).db;
-      expect(validateDatabase(raw).schemaVersion).toBe(25);
+      expect(validateDatabase(raw).schemaVersion).toBe(26);
       const lineup = db.listAgentConfigurations(LINEUP_ROOM_ID);
       expect(lineup.map(a => a.displayName)).toEqual(['产品', '工程', '总结']);
       expect(lineup.map(a => ({

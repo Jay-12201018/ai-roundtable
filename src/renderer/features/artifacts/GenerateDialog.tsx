@@ -9,6 +9,7 @@ export const kindDescriptions: Record<ArtifactKind, string> = {
   minutes: '讨论概要、结论、决策和遗留问题',
   actions: '要做的事、负责人、截止时间和状态；讨论没说清的标为“未知”',
   code: '文件路径和代码，不会执行；可以逐个文件确认，写入你选的文件夹',
+  adr: '争议背景、候选方案对比、拍板理由与复核条件，逐项可溯源至原发言',
 };
 
 /** D124: what the model says when the discussion holds nothing of this kind; the request is paid either way. */
@@ -16,6 +17,7 @@ const nothingNotes: Partial<Record<ArtifactKind, string>> = {
   code: '讨论里没有涉及代码时，模型会如实说明“没有可整理的内容”，不会硬凑代码；这次请求仍会计入服务商的用量。',
   prd: '讨论不是关于产品或功能时，模型会如实说明“没有可整理的内容”，不会硬凑需求；这次请求仍会计入服务商的用量。',
   actions: '讨论里没有要做的事时，模型会如实说明“没有可整理的内容”，不会硬凑事项；这次请求仍会计入服务商的用量。',
+  adr: '讨论里没有方案选型或可记录的决策权衡时，模型会如实说明“没有可整理的内容”，不会硬凑决策记录；这次请求仍会计入服务商的用量。',
 };
 
 const reasonText = (preview: ArtifactPreview): string => {

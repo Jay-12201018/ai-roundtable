@@ -1,4 +1,4 @@
-import { actionStatusLabels, artifactKindLabels, priorityLabels, sourceNumbersText, type ActionsContent, type ArtifactKind, type ArtifactContent, type CodeContent,
+import { actionStatusLabels, adrStatusLabels, artifactKindLabels, priorityLabels, sourceNumbersText, type ActionsContent, type AdrContent, type ArtifactKind, type ArtifactContent, type CodeContent,
   type MinutesContent, type PrdContent } from '../../shared/schemas/artifact';
 
 /**
@@ -41,9 +41,39 @@ function code(content: CodeContent): string[] {
     ...(content.notes.length ? ['## 备注', list(content.notes)] : [])];
 }
 
+function adr(content: AdrContent): string[] {
+  return [
+    `# ${content.title}`,
+    `**状态**：${adrStatusLabels[content.status]}`,
+    '## 决策背景',
+    content.context,
+    '## 候选方案',
+    ...content.options.map(option => [
+      `### ${option.id} ${option.name}`,
+      option.summary,
+      `支持方：${option.supporters.length ? option.supporters.join('、') : '未记录'}`,
+      '优点：', list(option.pros),
+      '缺点与风险：', list(option.cons),
+      cited(option.sources),
+    ].join('\n\n')),
+    '## 最终决策',
+    [
+      ...(content.decision.chosenOptionId ? [`采纳方案：${content.decision.chosenOptionId}`] : []),
+      content.decision.statement,
+      `拍板理由：${content.decision.rationale}`,
+      `决定人：${unknown(content.decision.decidedBy)}`,
+      cited(content.decision.sources),
+    ].join('\n\n'),
+    '## 影响与后果',
+    `### 正向影响\n\n${list(content.consequences.positive)}`,
+    `### 代价与风险\n\n${list(content.consequences.negative)}`,
+    `### 复核条件\n\n${list(content.consequences.revisitConditions)}`,
+  ];
+}
+
 export function markdownExport(content: ArtifactContent, meta: ExportMeta): string {
   const body = meta.kind === 'prd' ? prd(content as PrdContent) : meta.kind === 'minutes' ? minutes(content as MinutesContent)
-    : meta.kind === 'actions' ? actions(content as ActionsContent) : code(content as CodeContent);
+    : meta.kind === 'actions' ? actions(content as ActionsContent) : meta.kind === 'adr' ? adr(content as AdrContent) : code(content as CodeContent);
   const range = meta.lastNumber ? `，依据讨论第 ${meta.firstNumber}–${meta.lastNumber} 条发言` : '';
   const footer = `---\n由 AI 圆桌整理的${artifactKindLabels[meta.kind]}，第 ${meta.versionNumber} 版${range}。${meta.affected ? '依据的部分发言后来被修改过，内容可能已经过时。' : ''}AI 整理的内容可能有误，使用前请核对。`;
   return [...body, footer].join('\n\n') + '\n';

@@ -79,7 +79,7 @@ describe('migration 16 (D149)', () => {
     db.close();
     const raw = new Sqlite(path);
     try {
-      expect(validateDatabase(raw).schemaVersion).toBe(25);
+      expect(validateDatabase(raw).schemaVersion).toBe(26);
       expect(raw.prepare('SELECT version FROM schema_backups').pluck().all()).toEqual([version]);
       expect(rows(raw, 'messages', messageColumns)).toBe(messages); expect(rows(raw, 'turns')).toBe(turns);
       expect(raw.prepare('SELECT reasoning_text FROM messages').pluck().all().every(value => value === null)).toBe(true);

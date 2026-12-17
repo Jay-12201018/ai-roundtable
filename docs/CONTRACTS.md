@@ -627,3 +627,13 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `schemas/run.ts`、`contracts/run.ts`、`contracts/ipc.ts` | 新增 `inspectAttemptInputSchema`、`inspectedContextMessageSchema`、`attemptInspectionGuardsSchema`、`attemptInspectionSchema`；`RunApiContract.inspectAttempt?` 可选；注册 `'run.inspectAttempt'` 并校验返回 `runId`/`requestId` 与请求一致 | 纯新增可选只读接口；`RunSnapshot` 保持轻量化不含 `inputSnapshot`；`.strict()` 禁止透出 Key 或 `providerRequestId` |
 | Preload / Main | Preload 暴露 `window.roundtable.run.inspectAttempt`；Main `registerIpc` 接线至 `RunService.inspectAttempt` | 新增 1 个受限只读 typed 方法，无通用 invoke/send |
 
+## v1.2 任务 9B · ADR 架构决策记录（第 5 类结构化产物，2026-12-17，总控冻结 migration 26 与契约）
+
+决策见 D193。新增 `migration 26`（按 SQLite 官方 12 步法无损重建 `artifacts` 扩展 `kind` 至 5 类）与 `adrContentSchema`，**0 新增 IPC 通道**（完全复用 `artifact.*` 与 `search.query`）。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Database / migration 26 | 重建 `artifacts` 放宽 `CHECK(kind IN ('prd','minutes','actions','code','adr'))`，保留 `rowid`、索引与 3 个防篡改触发器；`Database.migrate()` 在升级经过 v26 时事务外暂关 `foreign_keys`、`finally` 恢复 `ON`，事务内由 `validateDatabase` 执行 `PRAGMA foreign_key_check` 并新增 `v26` 结构校验 | migration 1–25 原文不变；`artifact_versions` 外键与 `artifacts_fts` 自动衔接，无数据损失 |
+| Shared `schemas/artifact.ts`、`schemas/artifactParse.ts` | `artifactKindValues` 新增 `'adr'`（`决策记录（ADR）`），纳入 `artifactNothingKinds`；新增 `adrStatusValues`/`adrStatusLabels`/`adrContentSchema`（含 `chosenOptionId` 跨字段引用校验与 `options[].id` 唯一校验）与 `artifactSkeletons.adr`；`artifactParse.ts` 补齐中文路径标签与枚举名 | 现有 4 类产物（`prd`/`minutes`/`actions`/`code`）零变更；`search.ts` 复用 `artifactKindSchema` 自动兼容 |
+| IPC / Preload | 0 变更 | 复用既有 `artifact.preview/generate/list/listProject/getVersion/edit/export` 与 `search.query` |
+

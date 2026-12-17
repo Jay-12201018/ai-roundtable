@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { actionStatusLabels, priorityLabels, type ActionsContent, type CodeContent, type MinutesContent, type PrdContent, type TypedArtifactContent } from '../../../shared/schemas/artifact';
+import { actionStatusLabels, adrStatusLabels, priorityLabels, type ActionsContent, type AdrContent, type CodeContent, type MinutesContent, type PrdContent, type TypedArtifactContent } from '../../../shared/schemas/artifact';
 import { Markdown } from '../timeline';
 
 /**
@@ -93,11 +93,32 @@ function Code({ data }: { data: CodeContent }) {
   </>;
 }
 
+function Adr({ data, onReveal }: { data: AdrContent; onReveal?: Reveal }) {
+  return <>
+    <Section title="决策背景"><p className="small muted">状态：{adrStatusLabels[data.status]}</p><Markdown text={data.context} /></Section>
+    <Section title="候选方案" count={data.options.length}>
+      {data.options.map(option => <article key={option.id} className="art-card">
+        <header><span className="art-id">{option.id}</span><b>{option.name}</b></header>
+        <Markdown text={option.summary} />
+        <Sources numbers={option.sources} onReveal={onReveal} />
+      </article>)}
+    </Section>
+    <Section title="最终决策">
+      <article className="art-card">
+        <Markdown text={data.decision.statement} />
+        <Markdown text={data.decision.rationale} />
+        <Sources numbers={data.decision.sources} onReveal={onReveal} />
+      </article>
+    </Section>
+  </>;
+}
+
 export function ArtifactContentView({ content, onReveal }: { content: TypedArtifactContent; onReveal?: Reveal }) {
   return <div className="art-doc">
     <h2 className="art-title">{content.data.title}</h2>
     {content.kind === 'prd' ? <Prd data={content.data} onReveal={onReveal} />
       : content.kind === 'minutes' ? <Minutes data={content.data} onReveal={onReveal} />
-        : content.kind === 'actions' ? <Actions data={content.data} onReveal={onReveal} /> : <Code data={content.data} />}
+        : content.kind === 'actions' ? <Actions data={content.data} onReveal={onReveal} />
+          : content.kind === 'adr' ? <Adr data={content.data} onReveal={onReveal} /> : <Code data={content.data} />}
   </div>;
 }

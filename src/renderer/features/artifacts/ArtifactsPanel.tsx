@@ -1,4 +1,4 @@
-import { Code, FileText, ListChecks, NotebookPen, type LucideIcon } from 'lucide-react';
+import { Code, FileText, ListChecks, NotebookPen, Scale, type LucideIcon } from 'lucide-react';
 import type { RunSnapshot } from '../../../shared/types/run';
 import { artifactKindLabels, artifactKindValues, type ArtifactKind, type ArtifactSummary } from '../../../shared/schemas/artifact';
 import { Button } from '../../components/ui';
@@ -6,7 +6,7 @@ import { kindDescriptions } from './GenerateDialog';
 import { StatusPill } from './ArtifactReader';
 import type { ArtifactCommands } from './useArtifacts';
 
-const icons: Record<ArtifactKind, LucideIcon> = { prd: FileText, minutes: NotebookPen, actions: ListChecks, code: Code };
+const icons: Record<ArtifactKind, LucideIcon> = { prd: FileText, minutes: NotebookPen, actions: ListChecks, code: Code, adr: Scale };
 const settled = ['paused', 'completed', 'error', 'cancelled', 'interrupted'];
 
 const when = (iso: string) => new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });

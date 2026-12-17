@@ -101,6 +101,9 @@ const fieldLabels: Record<string, string> = {
   acceptanceCriteria: '验收标准', sources: '来源', nonGoals: '不做的事', openQuestions: '待解决的问题', summary: '概要', participants: '参与者',
   conclusions: '结论', decisions: '决策', text: '内容', rationale: '理由', decidedBy: '决定人', openIssues: '遗留问题', items: '事项',
   task: '事项', owner: '负责人', due: '截止时间', status: '状态', files: '文件', path: '路径', language: '语言', content: '代码', notes: '备注',
+  context: '决策背景', options: '候选方案', name: '方案名称', pros: '优点', cons: '缺点与风险', supporters: '支持方',
+  decision: '最终决策', chosenOptionId: '采纳方案编号', statement: '决策结论', consequences: '影响与后果',
+  positive: '正向影响', negative: '代价与风险', revisitConditions: '复核条件',
 };
 /** “需求 第 3 项 › 验收标准 第 1 条” for `requirements[2].acceptanceCriteria[0]`. */
 export function issueLabel(path: readonly PropertyKey[]): string {
@@ -115,7 +118,11 @@ export function issueLabel(path: readonly PropertyKey[]): string {
 
 const typeNames: Record<string, string> = { string: '文本', number: '数字', array: '列表', object: '对象', boolean: '是或否' };
 const valueAt = (value: unknown, path: readonly PropertyKey[]) => path.reduce<unknown>((current, part) => current !== null && typeof current === 'object' ? (current as Record<PropertyKey, unknown>)[part] : undefined, value);
-const enumNames: Record<string, string> = { must: 'must（必须）', should: 'should（应该）', could: 'could（可以）', todo: 'todo（未开始）', doing: 'doing（进行中）', done: 'done（已完成）', blocked: 'blocked（受阻）' };
+const enumNames: Record<string, string> = {
+  must: 'must（必须）', should: 'should（应该）', could: 'could（可以）',
+  todo: 'todo（未开始）', doing: 'doing（进行中）', done: 'done（已完成）', blocked: 'blocked（受阻）',
+  proposed: 'proposed（提议中）', accepted: 'accepted（已采纳）', superseded: 'superseded（已被替代）', deprecated: 'deprecated（已废弃）',
+};
 
 function zodMessage(issue: z.core.$ZodIssue, root: unknown): string {
   const parent = issue.path.length ? valueAt(root, issue.path.slice(0, -1)) : undefined;

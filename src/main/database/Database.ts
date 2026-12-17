@@ -38,6 +38,7 @@ import { migration22 } from './migrations/v22';
 import { migration23 } from './migrations/v23';
 import { migration24 } from './migrations/v24';
 import { migration25 } from './migrations/v25';
+import { migration26 } from './migrations/v26';
 import { prepareRestore } from './recovery/prepareRestore';
 import { validateDatabase } from './recovery/validateDatabase';
 import { ArtifactRepository } from './repositories/ArtifactRepository';
@@ -198,6 +199,7 @@ const migrations = [
   migration23,
   migration24,
   migration25,
+  migration26,
 ];
 
 /** SQLite persistence facade managing lifecycle, migrations, backups, and domain repositories. */
@@ -258,6 +260,11 @@ export class Database {
   }
 
   private migrate(version: number, backup?: VerifiedBackup): void {
+    // D193: migration 26 rebuilds `artifacts` (referenced by `artifact_versions.artifact_id`).
+    // SQLite's documented 12-step rebuild requires foreign_keys OFF outside the transaction and PRAGMA foreign_key_check
+    // inside the transaction (enforced by validateDatabase before commit), then restoring foreign_keys ON in finally.
+    const disableForeignKeys = version < 26 && migrations.length >= 26;
+    if (disableForeignKeys) this.db.pragma('foreign_keys = OFF');
     try {
       this.db.transaction(() => {
         this.db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);');
@@ -277,6 +284,11 @@ export class Database {
     } catch (error) {
       this.initialized = false;
       throw new Error(`Database migration failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      if (disableForeignKeys) {
+        this.db.pragma('legacy_alter_table = OFF');
+        this.db.pragma('foreign_keys = ON');
+      }
     }
     this.initialized = true;
     this.db.pragma('journal_mode = WAL');

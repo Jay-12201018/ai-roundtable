@@ -66,6 +66,34 @@ const templates: Record<ArtifactKind, string> = {
   ],
   "notes": ["<使用前要注意的事、假设和没有实现的部分，0–10 条>"]
 }`,
+  adr: `{
+  "title": "<架构决策记录标题，80 字以内>",
+  "status": "<proposed | accepted | superseded | deprecated 四选一>",
+  "context": "<触发这次决策的背景与核心争议点，2000 字以内>",
+  "options": [
+    {
+      "id": "O1",
+      "name": "<候选方案名称，120 字以内>",
+      "summary": "<方案要点与权衡概述，600 字以内>",
+      "pros": ["<优点，0–10 条>"],
+      "cons": ["<缺点与风险，0–10 条>"],
+      "supporters": ["<支持该方案的成员或主持人，没有则 []>"],
+      "sources": [1, 2]
+    }
+  ],
+  "decision": {
+    "chosenOptionId": "<采纳方案编号如 O1；折中或未选定具体编号时写 null>",
+    "statement": "<最终决策结论，1000 字以内>",
+    "rationale": "<拍板理由与证据权衡，1500 字以内>",
+    "decidedBy": "<拍板人；讨论未明确就写 null>",
+    "sources": [3]
+  },
+  "consequences": {
+    "positive": ["<正向收益，0–10 条>"],
+    "negative": ["<代价、技术债与风险，0–10 条>"],
+    "revisitConditions": ["<后续需要重新评估或回滚的触发条件，0–10 条>"]
+  }
+}`,
 };
 
 const kindRules: Record<ArtifactKind, string[]> = {
@@ -73,6 +101,7 @@ const kindRules: Record<ArtifactKind, string[]> = {
   minutes: ['conclusions 写讨论形成的结论；decisions 只写明确做出的决定，没有就写空列表 []。'],
   actions: ['只列讨论里提到要做的事。负责人只能写讨论中被明确指派的人；截止时间只能照抄讨论里的说法，不要换算成日期，也不要自己定。'],
   code: ['只写讨论中设计或要求的代码；文件内容要完整，不要写“省略”。这些代码只是候选：应用不会执行它，也不会自动写入磁盘。'],
+  adr: ['只整理讨论里真实出现过的候选方案、争议证据与决策结论。未达成明确拍板时 status 写 proposed、decidedBy 写 null；若 chosenOptionId 非 null，必须严格等于 options 中某一项的 id。'],
 };
 
 /**
@@ -84,6 +113,7 @@ export const artifactRoleText = '你是 AI 圆桌的记录员。主持人会请�
 
 const nothingCases: Partial<Record<ArtifactKind, string>> = {
   prd: '讨论不是关于要做的产品或功能', actions: '讨论里没有提到要做的事', code: '讨论里没有设计或要求任何代码',
+  adr: '讨论里没有涉及方案选型或可记录的决策权衡',
 };
 
 /**

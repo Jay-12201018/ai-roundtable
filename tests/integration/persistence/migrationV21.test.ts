@@ -66,7 +66,7 @@ describe('migration 21 (D183 FTS5 full-text search index)', () => {
 
       const raw = new Sqlite(path, { readonly: true });
       try {
-        expect(validateDatabase(raw).schemaVersion).toBe(25);
+        expect(validateDatabase(raw).schemaVersion).toBe(26);
       } finally {
         raw.close();
       }
