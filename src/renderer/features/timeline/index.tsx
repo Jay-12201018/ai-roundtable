@@ -8,7 +8,7 @@ import type { HostCommands } from '../host/useHostCommands';
 import type { SummaryCommands } from '../host/useSummaryCommands';
 import { Markdown } from './Markdown';
 import { stageOfTurn } from '../workflows/productionAdapter';
-import { RequestDetails, SlotItem } from './MessageItem';
+import { AttemptInspectorContext, RequestDetails, SlotItem, type SlotProps } from './MessageItem';
 import { BlindBatchGroup } from './BlindBatchGroup';
 import { GroupChatPlanCard, activeTaskSteps } from './GroupChatPlanCard';
 import { SummaryCard } from './SummaryCard';
@@ -28,6 +28,7 @@ export { NextStepBar, DecisionMenuButton, buildDecisionPrompt, settledDecisionCa
 export { GroupChatPlanCard, GROUP_CHAT_INTENT_LABELS, activeTaskSteps, groupChatMessageTag } from './GroupChatPlanCard';
 export { SummaryCard } from './SummaryCard';
 export { AgentMessage, HostMessage, SlotItem } from './MessageItem';
+export { ContextInspectorDrawer, type AttemptInspectorTarget } from './ContextInspectorDrawer';
 export { providerNamesFrom, modelLabel, providerLabel, type ProviderNames } from './model';
 
 type Props = { snapshot: RunSnapshot; commands: HostCommands; providers?: ProviderNames; summaries: SummaryCommands;
@@ -39,14 +40,16 @@ type Props = { snapshot: RunSnapshot; commands: HostCommands; providers?: Provid
   onAnalyzeBlindBatch?: (batchId: string) => void;
   analyzingBatchId?: string;
   onPrefillChallenge?: (promptText: string) => void;
+  onInspectAttempt?: SlotProps['onInspectAttempt'];
+  inspectingRequestId?: string;
   /** R14: a message to bring into view, by slot id (from an artifact's sources). */
   reveal?: { key: string; nonce: number } };
 
 /** The shared public timeline of one Run: one item per message slot, its effective version first. */
-export function DiscussionTimeline({ snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, header, footer, reveal, onRetryTurn, onPreviewDocument, onForkMessage, forkingMessageId, onAnalyzeBlindBatch, analyzingBatchId, onPrefillChallenge }: Props) {
+export function DiscussionTimeline({ snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, header, footer, reveal, onRetryTurn, onPreviewDocument, onForkMessage, forkingMessageId, onAnalyzeBlindBatch, analyzingBatchId, onPrefillChallenge, onInspectAttempt, inspectingRequestId }: Props) {
   const items = useMemo<TimelineItem[]>(() => {
     const slots = timelineSlots(snapshot);
-    if (!slots) return snapshot.messages.map(message => ({ key: message.id, render: () => <LegacyMessage snapshot={snapshot} messageId={message.id} providers={providers} onPreviewDocument={onPreviewDocument} /> }));
+    if (!slots) return snapshot.messages.map(message => ({ key: message.id, render: () => <LegacyMessage snapshot={snapshot} messageId={message.id} providers={providers} onPreviewDocument={onPreviewDocument} onInspectAttempt={onInspectAttempt} inspectingRequestId={inspectingRequestId} /> }));
     const used = usedSummary(snapshot);
     const blindBatches = snapshot.groupChat?.blindBatches ?? [];
     const batchByTurnId = new Map(blindBatches.flatMap(batch => batch.turnIds.map(turnId => [turnId, batch] as const)));
@@ -130,15 +133,21 @@ export function DiscussionTimeline({ snapshot, commands, providers, summaries, o
       }
     }
     return list;
-  }, [snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, onRetryTurn, onPreviewDocument, onForkMessage, forkingMessageId, onAnalyzeBlindBatch, analyzingBatchId, onPrefillChallenge]);
+  }, [snapshot, commands, providers, summaries, onRegenerateSummary, onChooseSummary, onRetryTurn, onPreviewDocument, onForkMessage, forkingMessageId, onAnalyzeBlindBatch, analyzingBatchId, onPrefillChallenge, onInspectAttempt, inspectingRequestId]);
+  const inspectorValue = useMemo(
+    () => (onInspectAttempt ? { onInspectAttempt, inspectingRequestId } : undefined),
+    [onInspectAttempt, inspectingRequestId],
+  );
   const last = snapshot.messages.at(-1);
-  return <Timeline viewKey={snapshot.runId} label="讨论时间线" items={items} header={header} footer={footer}
-    contentVersion={`${snapshot.sequence}:${snapshot.messages.length}:${last?.content.length ?? 0}`}
-    latestFromHost={[...snapshot.messages].reverse().find(message => message.senderName === '主持人')?.id} reveal={reveal} />;
+  return <AttemptInspectorContext.Provider value={inspectorValue}>
+    <Timeline viewKey={snapshot.runId} label="讨论时间线" items={items} header={header} footer={footer}
+      contentVersion={`${snapshot.sequence}:${snapshot.messages.length}:${last?.content.length ?? 0}`}
+      latestFromHost={[...snapshot.messages].reverse().find(message => message.senderName === '主持人')?.id} reveal={reveal} />
+  </AttemptInspectorContext.Provider>;
 }
 
 /** Builds without version data keep a flat rendering. */
-function LegacyMessage({ snapshot, messageId, providers, onPreviewDocument }: { snapshot: RunSnapshot; messageId: string; providers?: ProviderNames; onPreviewDocument?: (doc: DocumentAttachment) => void }) {
+function LegacyMessage({ snapshot, messageId, providers, onPreviewDocument, onInspectAttempt, inspectingRequestId }: { snapshot: RunSnapshot; messageId: string; providers?: ProviderNames; onPreviewDocument?: (doc: DocumentAttachment) => void; onInspectAttempt?: SlotProps['onInspectAttempt']; inspectingRequestId?: string }) {
   const [details, setDetails] = useState(false);
   const detailsId = useId();
   const message = snapshot.messages.find(item => item.id === messageId)!;
@@ -155,6 +164,13 @@ function LegacyMessage({ snapshot, messageId, providers, onPreviewDocument }: { 
     <div className="msg-foot">{messageStatusText(message) && <span>{messageStatusText(message)}</span>}<span className="grow" />
       <IconButton size="sm" icon={Ellipsis} label="请求详情" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails(value => !value)} /></div>
     {details && <RequestDetails id={detailsId} usage={attempt ? usageOfMessage(snapshot, message.id) : undefined}
-      lines={[['角色', member?.roleTemplateId || '未记录'], ['服务', providerLabel(member, providers)], ['模型 ID', member?.modelId ?? '未记录']]} />}
+      lines={[['角色', member?.roleTemplateId || '未记录'], ['服务', providerLabel(member, providers)], ['模型 ID', member?.modelId ?? '未记录']]}
+      onInspect={onInspectAttempt && attempt?.requestId ? () => onInspectAttempt({
+        requestId: attempt.requestId,
+        messageId: message.id,
+        agentName: name,
+        modelId: member?.modelId ?? undefined,
+      }) : undefined}
+      inspecting={Boolean(attempt?.requestId && inspectingRequestId === attempt.requestId)} />}
   </article>;
 }

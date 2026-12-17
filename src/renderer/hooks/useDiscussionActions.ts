@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { ProviderSummary, RoomConfiguration } from '../../shared/contracts/configuration';
+import type { AttemptInspection } from '../../shared/contracts/run';
 import type { ArtifactList } from '../../shared/schemas/artifact';
 import type { RunSnapshot, TurnSnapshot } from '../../shared/types/run';
 import { copyText } from '../components/ui';
 import { interjectionBoxFor } from '../features/composer/Composer';
 import type { RoundtableSeat } from '../features/shell/Topbar';
+import type { AttemptInspectorTarget } from '../features/timeline';
 import type { Layout } from '../theme/useTheme';
 import { codeOf, type Page, type RendererSession, type RoundtableApi } from './appHelpers';
 
@@ -62,6 +64,11 @@ export function useDiscussionActions({
   const hostPrefillNonceRef = useRef(0);
   const [hostMention, setHostMention] = useState<{ runId: string; name: string; nonce: number }>();
   const hostMentionNonceRef = useRef(0);
+  const [inspectedAttemptTarget, setInspectedAttemptTarget] = useState<AttemptInspectorTarget>();
+  const [attemptInspection, setAttemptInspection] = useState<AttemptInspection>();
+  const [inspectLoading, setInspectLoading] = useState(false);
+  const [inspectError, setInspectError] = useState<string>();
+  const inspectNonceRef = useRef(0);
 
   const canRenameCurrentRun = page === 'discussion' && Boolean(snapshot) && !room?.archivedAt && Boolean(api.run.rename);
   const canExportCurrentRun = page === 'discussion' && Boolean(snapshot) && Boolean(api.run.exportMarkdown);
@@ -184,6 +191,57 @@ export function useDiscussionActions({
     setHostPrefill({ runId: snapshot.runId, text: promptText, nonce: ++hostPrefillNonceRef.current });
   }, [snapshot?.runId]);
 
+  const closeAttemptInspector = useCallback(() => {
+    inspectNonceRef.current += 1;
+    setInspectedAttemptTarget(undefined);
+    setAttemptInspection(undefined);
+    setInspectError(undefined);
+    setInspectLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!inspectedAttemptTarget) return;
+    if (page !== 'discussion' || snapshot?.runId !== inspectedAttemptTarget.runId) {
+      closeAttemptInspector();
+    }
+  }, [closeAttemptInspector, inspectedAttemptTarget, page, snapshot?.runId]);
+
+  const inspectAttempt = useCallback(async (target: Omit<AttemptInspectorTarget, 'runId'>) => {
+    const currentRunId = snapshot?.runId;
+    if (!currentRunId || !api.run.inspectAttempt) return;
+    const nonce = ++inspectNonceRef.current;
+    setInspectedAttemptTarget({ runId: currentRunId, ...target });
+    setAttemptInspection(undefined);
+    setInspectError(undefined);
+    setInspectLoading(true);
+    try {
+      const result = await api.run.inspectAttempt({ runId: currentRunId, requestId: target.requestId });
+      if (inspectNonceRef.current !== nonce) return;
+      setAttemptInspection(result);
+    } catch (cause) {
+      if (inspectNonceRef.current !== nonce) return;
+      const code = codeOf(cause);
+      setInspectError(
+        code === 'not_found'
+          ? '找不到这条请求的记录，可能已被清理。'
+          : code === 'unsupported'
+            ? '当前环境暂不支持透视实际发送上下文。'
+            : '读取实际发送上下文失败，请重试。',
+      );
+    } finally {
+      if (inspectNonceRef.current === nonce) {
+        setInspectLoading(false);
+      }
+    }
+  }, [api.run, snapshot?.runId]);
+
+  const retryInspectAttempt = useCallback(() => {
+    if (!inspectedAttemptTarget) return;
+    const { runId: targetRunId, ...rest } = inspectedAttemptTarget;
+    if (targetRunId !== snapshot?.runId) return;
+    void inspectAttempt(rest);
+  }, [inspectAttempt, inspectedAttemptTarget, snapshot?.runId]);
+
   const speakingAgentIds = new Set(activeTurns.filter(turn => turn.status === 'running').map(turn => turn.agentId));
   const discussionSeats: RoundtableSeat[] | undefined = snapshot && layout !== 'narrow'
     ? (snapshot.execution?.membersSnapshot ?? []).map(member => ({
@@ -232,5 +290,12 @@ export function useDiscussionActions({
     hostMention,
     discussionSeats,
     pickDiscussionSeat,
+    inspectedAttemptTarget,
+    attemptInspection,
+    inspectLoading,
+    inspectError,
+    inspectAttempt,
+    retryInspectAttempt,
+    closeAttemptInspector,
   };
 }

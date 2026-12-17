@@ -19,7 +19,7 @@ import { CommandPalette } from './features/shell/CommandPalette';
 import { ExportDiscussionMenu } from './features/shell/ExportDiscussionMenu';
 import { Sidebar, useRoomDirectory } from './features/shell/Sidebar';
 import { Topbar } from './features/shell/Topbar';
-import { DiscussionTimeline, RunNotices, SummaryDialog } from './features/timeline';
+import { ContextInspectorDrawer, DiscussionTimeline, RunNotices, SummaryDialog } from './features/timeline';
 import { UsagePage } from './features/usage';
 import { WorkflowDialog, groupChatMode, speakersOf, templateLabel, workflowTemplateLabels, writeRoomWorkflow } from './features/workflows';
 import { DEFAULT_OUTPUT_TOKEN_LIMIT } from '../shared/schemas/run';
@@ -104,7 +104,8 @@ export function App() {
   });
   const hasAppModal = nav.settingsOpen || nav.roomDialog || nav.connectOpen || workflow.workflowOpen
     || Boolean(artifacts.generateTarget) || Boolean(artifacts.summaryTarget)
-    || Boolean(roomAttachments.previewDoc) || Boolean(artifacts.readerTarget && !artifacts.canSplitArtifact);
+    || Boolean(roomAttachments.previewDoc) || Boolean(artifacts.readerTarget && !artifacts.canSplitArtifact)
+    || Boolean(actions.inspectedAttemptTarget);
   const shell = useShellLayout({
     layout: nav.layout, page: nav.page, snapshot, canSplitArtifact: artifacts.canSplitArtifact,
     closeReader: artifacts.closeReader, navOpen: nav.navOpen, setNavOpen: nav.setNavOpen,
@@ -202,6 +203,8 @@ export function App() {
       forkingMessageId={actions.forkingMessageId}
       onAnalyzeBlindBatch={api.run.analyzeBlindBatch && !workflow.room?.archivedAt ? batchId => void actions.analyzeBlindBatch(batchId) : undefined}
       analyzingBatchId={actions.analyzingBatchId} onPrefillChallenge={!workflow.room?.archivedAt ? actions.prefillBlindChallenge : undefined}
+      onInspectAttempt={api.run.inspectAttempt ? target => void actions.inspectAttempt(target) : undefined}
+      inspectingRequestId={actions.inspectLoading ? actions.inspectedAttemptTarget?.requestId : undefined}
       header={<><MemoryUsage api={api.memory} roomId={snapshot.roomId} roomKind={workflow.room?.kind === 'project' ? 'project' : 'standalone'} />
         {snapshot.groupChat ? <><div className="sys-line">{groupChatMode.label}{workflow.runMembers?.length ? ` · ${workflow.runMembers.join('、')}` : ''}</div>
           <article className="msg is-host" aria-label="主持人的第一条消息"><MessageImages images={snapshot.taskAttachments} /><MessageDocuments documents={snapshot.taskDocuments} align="right" onPreview={roomAttachments.setPreviewDoc} /><div className="bubble">{snapshot.execution?.task}</div></article></>
@@ -310,9 +313,10 @@ export function App() {
       onChoose={() => artifacts.setGenerateTarget({ kind: artifacts.readerArtifact!.kind, artifactId: artifacts.readerArtifact!.artifactId })} />
     : null;
 
+  const inspectorOpen = Boolean(actions.inspectedAttemptTarget);
   return <MotionConfig reducedMotion="user"><div className="app app-shell" data-layout={nav.layout} data-sidebar={shell.sidebarInline ? 'open' : 'collapsed'}>
-    {shell.sidebarInline && <div className="app-side" inert={shell.anyOverlay || undefined}>{sidebar(false)}</div>}
-    <main className="app-main" inert={shell.anyOverlay || nav.settingsOpen || undefined}>
+    {shell.sidebarInline && <div className="app-side" inert={shell.anyOverlay || inspectorOpen || undefined}>{sidebar(false)}</div>}
+    <main className="app-main" inert={shell.anyOverlay || nav.settingsOpen || inspectorOpen || undefined}>
       {firstUse ? <>
         {nav.layout === 'narrow' && <Topbar title="AI 圆桌" onMenu={() => nav.setNavOpen(true)} />}
         <Welcome onConnect={() => nav.setConnectOpen(true)} onDemo={() => void providersState.tryDemo(roomNav.newDiscussion)} demoBusy={providersState.demo.busy} demoError={providersState.demo.error} />
@@ -365,7 +369,7 @@ export function App() {
       {...(nav.connectKeepsRoom ? {} : { onConnected: providersState.createFirstRoom, onStart: (made: string | undefined) => { const target = made ?? roomId; if (target) roomNav.newDiscussion(target); } })} />}
     {nav.roomDialog && <RoomDialog note={`项目里的讨论共用成员、项目说明和默认讨论方式。新项目会带好三位成员：${starterNames}，都可以再改。`}
       onClose={() => nav.setRoomDialog(false)} onSave={roomNav.createRoomFromDialog} />}
-    {artifactNode && <div className={artifacts.canSplitArtifact ? 'app-artifact' : 'app-artifact-modal'} inert={(artifacts.canSplitArtifact && (shell.anyOverlay || nav.settingsOpen)) ? true : undefined}>{artifactNode}</div>}
+    {artifactNode && <div className={artifacts.canSplitArtifact ? 'app-artifact' : 'app-artifact-modal'} inert={(artifacts.canSplitArtifact && (shell.anyOverlay || nav.settingsOpen || inspectorOpen)) ? true : undefined}>{artifactNode}</div>}
     {snapshot && artifacts.generateTarget && <GenerateDialog key={`${artifacts.generateTarget.kind}:${artifacts.generateTarget.artifactId ?? 'new'}`} snapshot={snapshot}
       kind={artifacts.generateTarget.kind} artifactId={artifacts.generateTarget.artifactId} commands={artifacts.artifactCommands}
       onClose={() => artifacts.setGenerateTarget(undefined)}
@@ -391,5 +395,14 @@ export function App() {
       onTogglePanel={shell.panelAvailable ? shell.togglePanel : undefined}
       onCopyMarkdown={snapshot && api.run.exportMarkdown ? () => void actions.copyCurrentMarkdown() : undefined}
       onSearch={actions.paletteSearch} onSelectSearchHit={artifacts.selectSearchHit} />
+    <ContextInspectorDrawer
+      open={inspectorOpen}
+      target={actions.inspectedAttemptTarget}
+      inspection={actions.attemptInspection}
+      loading={actions.inspectLoading}
+      error={actions.inspectError}
+      onRetry={actions.retryInspectAttempt}
+      onClose={actions.closeAttemptInspector}
+    />
   </div></MotionConfig>;
 }

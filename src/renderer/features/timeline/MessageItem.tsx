@@ -1,8 +1,8 @@
 import { Logo } from '../shell/Logo';
 import { MessageImages } from '../attachments/images';
 import { MessageDocuments } from '../attachments/documents';
-import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Copy, Ellipsis, GitBranch, Info, Pencil, RefreshCw, Scissors, Sparkles, Square, TriangleAlert } from 'lucide-react';
+import { createContext, useContext, useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, Copy, Ellipsis, Eye, GitBranch, Info, Pencil, RefreshCw, Scissors, Sparkles, Square, TriangleAlert } from 'lucide-react';
 import type { DocumentAttachment } from '../../../shared/schemas/document';
 import type { RunSnapshot } from '../../../shared/types/run';
 import type { MemberSnapshot } from '../../../shared/schemas/persistence';
@@ -33,7 +33,17 @@ export type SlotProps = {
   /** D185: fork a new discussion from any completed public message. */
   onForkMessage?: (messageId: string, messageNumber?: number) => void;
   forkingMessageId?: string;
+  /** D192: inspect the exact sent context & prompt-cache hit for one persisted Attempt. */
+  onInspectAttempt?: (target: { requestId: string; messageId: string; agentName?: string; modelId?: string }) => void;
+  inspectingRequestId?: string;
 };
+
+export type AttemptInspectorContextValue = {
+  onInspectAttempt?: SlotProps['onInspectAttempt'];
+  inspectingRequestId?: string;
+};
+
+export const AttemptInspectorContext = createContext<AttemptInspectorContextValue | undefined>(undefined);
 
 /** Version stepping shared by members, the host and summaries; looking at an older version holds the scroll. */
 /** D146: a model can think for minutes before its first word; the host sees it is still waiting, for how long, and how to leave. */
@@ -144,10 +154,37 @@ export function reasoningDetailText(
 }
 
 /** The token count is a button, not a hover: it opens the request details. */
-export function RequestDetails({ id, usage, lines }: { id: string; usage?: RequestUsage; lines: Array<[string, string]> }) {
+export function RequestDetails({
+  id,
+  usage,
+  lines,
+  onInspect,
+  inspecting,
+}: {
+  id: string;
+  usage?: RequestUsage;
+  lines: Array<[string, string]>;
+  onInspect?: () => void;
+  inspecting?: boolean;
+}) {
   return <div id={id} className="msg-details" role="region" aria-label="请求详情">
     <dl>{lines.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
       {usage && <div><dt>用量</dt><dd data-usage-state={usage.state}>{usageDetail(usage)}</dd></div>}</dl>
+    {onInspect && (
+      <div className="msg-details-actions">
+        <Button
+          size="sm"
+          variant="quiet"
+          icon={Eye}
+          className="msg-inspect-btn"
+          disabled={inspecting}
+          aria-busy={inspecting || undefined}
+          onClick={onInspect}
+        >
+          透视实际上下文
+        </Button>
+      </div>
+    )}
   </div>;
 }
 
@@ -158,16 +195,21 @@ function UsageButton({ usage, open, onToggle, controls }: { usage: RequestUsage 
 }
 
 /** One member reply: identity line, notes only when something needs the host, then a light footer. */
-export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, revisedAfterSummary, onRetryTurn, onForkMessage, forkingMessageId }: SlotProps) {
+export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, revisedAfterSummary, onRetryTurn, onForkMessage, forkingMessageId, onInspectAttempt, inspectingRequestId }: SlotProps) {
   const { index, shown, setViewing } = useVersions(slot);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
   const detailsId = useId();
+  const inspectorCtx = useContext(AttemptInspectorContext);
+  const inspectHandler = onInspectAttempt ?? inspectorCtx?.onInspectAttempt;
+  const activeInspectingId = inspectingRequestId ?? inspectorCtx?.inspectingRequestId;
   const can = slotAbilities(snapshot, slot, shown);
   const member = memberOf(snapshot, can.turn?.agentId);
   const name = member?.displayName ?? shown.message.senderName;
   const disabled = !commands.available || commands.pending !== undefined;
   const usage = usageOfMessage(snapshot, shown.messageId);
+  const attempt = snapshot.attempts?.find(item => item.messageId === shown.messageId);
+  const attemptRequestId = shown.requestId ?? attempt?.requestId;
   // D109: a covered message revised after the summary is sent itself, so it is not shown as replaced.
   const replaced = coveredBy && !revisedAfterSummary;
   const streaming = shown.message.status === 'streaming';
@@ -273,7 +315,14 @@ export function AgentMessage({ slot, snapshot, commands, providers, coveredBy, r
         ['服务', providerLabel(member, providers)],
         ['模型 ID', member?.modelId ?? '未记录'],
         ['思考强度', reasoningDetailText(snapshot, member)],
-      ]} />}
+      ]}
+      onInspect={inspectHandler && attemptRequestId ? () => inspectHandler({
+        requestId: attemptRequestId,
+        messageId: shown.messageId,
+        agentName: name,
+        modelId: member?.modelId ?? undefined,
+      }) : undefined}
+      inspecting={Boolean(attemptRequestId && activeInspectingId === attemptRequestId)} />}
   </article>;
 }
 

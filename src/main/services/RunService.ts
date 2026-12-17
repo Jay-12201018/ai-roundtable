@@ -1,5 +1,4 @@
 import type { AnalyzeBlindBatchInput, AnalyzeBlindBatchResult, AttemptInspection, ForkRunInput, ForkRunResult, InspectAttemptInput, RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
-import { ContractError } from '../../shared/contracts/errors';
 import type { ArtifactCommandResult, ArtifactGenerateInput, ArtifactPreview, ArtifactPreviewInput } from '../../shared/schemas/artifact';
 import type { ImageAttachment } from '../../shared/schemas/attachment';
 import type { ContinuationPreview, ContinuationPreviewInput, ContinueDiscussionInput, ContinueDiscussionResult } from '../../shared/schemas/continuation';
@@ -17,6 +16,7 @@ import { mockModelBudget } from '../providers/mock/tokenBudget';
 import type { ProviderAdapter } from '../providers/types';
 import type { WorkflowConfig, WorkflowSnapshot } from '../workflow';
 import { ArtifactSideService } from './run/ArtifactSideService';
+import { AttemptInspector } from './run/AttemptInspector';
 import { BlindBatchExecutor } from './run/BlindBatchExecutor';
 import { BlindSynthesisService } from './run/BlindSynthesisService';
 import { GroupChatRoundHelpers } from './run/GroupChatRoundHelpers';
@@ -48,6 +48,7 @@ export class RunService {
   private readonly runtime: RunRuntime;
   private readonly roundHelpers: GroupChatRoundHelpers;
   private readonly projector: RunSnapshotProjector;
+  private readonly inspector: AttemptInspector;
   private readonly blindSynthesis: BlindSynthesisService;
   private readonly summarySide: SummarySideService;
   private readonly artifactSide: ArtifactSideService;
@@ -83,6 +84,7 @@ export class RunService {
     const evidence = new RunEvidence(this.runtime);
     this.roundHelpers = new GroupChatRoundHelpers(this.runtime);
     this.projector = new RunSnapshotProjector(this.runtime);
+    this.inspector = new AttemptInspector(this.runtime);
     const finisher = new RunFinisher(this.runtime, this.roundHelpers);
     const sideStreamer = new SideRequestStreamer(this.runtime);
     this.blindSynthesis = new BlindSynthesisService(this.runtime, this.roundHelpers);
@@ -133,9 +135,9 @@ export class RunService {
     return this.blindSynthesis.analyzeBlindBatch(rawInput);
   }
 
-  /** D192: on-demand read-only context & prompt-cache inspection for one persisted Attempt (implemented in task 9A). */
-  inspectAttempt(_input: InspectAttemptInput): AttemptInspection {
-    throw new ContractError('unsupported');
+  /** D192: on-demand read-only context & prompt-cache inspection for one persisted Attempt. */
+  inspectAttempt(input: InspectAttemptInput): AttemptInspection {
+    return this.inspector.inspectAttempt(input);
   }
 
   getMessages(roomId: string) {
