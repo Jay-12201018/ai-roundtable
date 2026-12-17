@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { motion } from 'motion/react';
 import {
   ChartColumn, Copy, FileCode2, FileText, Folder, MessageSquare, MessageSquareText,
-  Monitor, Moon, PanelLeft, PanelRight, Plus, Search, Settings2, Sun, X,
+  Monitor, Moon, PanelLeft, PanelRight, Plus, Scale, Search, Settings2, Sun, X,
 } from 'lucide-react';
 import type { RoomConfiguration, RunSummary, StandaloneDiscussion } from '../../../shared/contracts/configuration';
 import { artifactKindLabels } from '../../../shared/schemas/artifact';
@@ -446,7 +446,11 @@ export function CommandPalette({
           subtitle: <HighlightedSnippet text={hit.snippet} />,
           snippet: true,
           meta: hit.roomKind === 'project' ? `${hit.roomName} · ${hit.runTitle}` : hit.runTitle,
-          icon: hit.artifactKind === 'code' ? <FileCode2 aria-hidden size={16} /> : <FileText aria-hidden size={16} />,
+          icon: hit.artifactKind === 'code'
+            ? <FileCode2 aria-hidden size={16} />
+            : hit.artifactKind === 'adr'
+              ? <Scale aria-hidden size={16} />
+              : <FileText aria-hidden size={16} />,
           primaryField: title,
           secondaryFields: [hit.snippet],
           run: () => {

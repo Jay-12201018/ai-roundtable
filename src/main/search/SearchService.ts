@@ -2,8 +2,10 @@ import { z } from 'zod';
 import type { Database } from '../database/Database';
 import { publicSlots } from '../context/summary';
 import {
+  adrStatusLabels,
   artifactContentSchemas,
   type ActionsContent,
+  type AdrContent,
   type ArtifactKind,
   type CodeContent,
   type MinutesContent,
@@ -159,7 +161,7 @@ function collectFallbackStrings(value: unknown, parts: string[], depth = 0): voi
   }
   if (typeof value === 'object') {
     const record = value as Record<string, unknown>;
-    const priorityKeys = ['summary', 'background', 'description', 'text', 'task', 'title', 'heading', 'content', 'rationale', 'decidedBy', 'owner', 'due', 'path', 'sections', 'goals', 'requirements', 'conclusions', 'decisions', 'openIssues', 'openQuestions', 'nonGoals', 'items', 'files', 'notes', 'participants'];
+    const priorityKeys = ['summary', 'background', 'context', 'statement', 'description', 'text', 'task', 'title', 'name', 'heading', 'content', 'rationale', 'decidedBy', 'owner', 'due', 'path', 'sections', 'goals', 'requirements', 'options', 'decision', 'consequences', 'pros', 'cons', 'supporters', 'positive', 'negative', 'revisitConditions', 'conclusions', 'decisions', 'openIssues', 'openQuestions', 'nonGoals', 'items', 'files', 'notes', 'participants'];
     const visited = new Set<string>();
     for (const key of priorityKeys) {
       if (key in record) {
@@ -218,7 +220,28 @@ export function extractArtifactReadableText(kind: ArtifactKind, contentJson: str
         pushText(parts, item.owner);
         pushText(parts, item.due);
       }
-    } else {
+    } else if (kind === 'adr') {
+      const doc = strict.data as AdrContent;
+      pushText(parts, `状态：${adrStatusLabels[doc.status]}`);
+      pushText(parts, doc.context);
+      for (const option of doc.options) {
+        pushText(parts, `${option.id} ${option.name}`);
+        pushText(parts, option.summary);
+        if (option.supporters.length) pushText(parts, `支持方：${option.supporters.join('、')}`);
+        for (const pro of option.pros) pushText(parts, `优点：${pro}`);
+        for (const con of option.cons) pushText(parts, `缺点与风险：${con}`);
+      }
+      if (doc.decision.chosenOptionId) {
+        const chosen = doc.options.find(option => option.id === doc.decision.chosenOptionId);
+        pushText(parts, chosen ? `采纳方案：${chosen.id} ${chosen.name}` : `采纳方案：${doc.decision.chosenOptionId}`);
+      }
+      pushText(parts, doc.decision.statement);
+      pushText(parts, doc.decision.rationale);
+      pushText(parts, doc.decision.decidedBy);
+      for (const item of doc.consequences.positive) pushText(parts, item);
+      for (const item of doc.consequences.negative) pushText(parts, item);
+      for (const item of doc.consequences.revisitConditions) pushText(parts, item);
+    } else if (kind === 'code') {
       const doc = strict.data as CodeContent;
       pushText(parts, doc.summary);
       for (const file of doc.files) {

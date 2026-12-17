@@ -75,6 +75,69 @@ button.art-source { cursor: pointer; }
 button.art-source:hover { color: var(--text); border-color: var(--hairline-hover); background: var(--surface-3); }
 .art-safe { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--info-soft); color: var(--text); font-size: 13px; line-height: 20px; }
 .art-safe svg { flex: none; margin-top: 2px; color: var(--info); }
+
+/* D193 Architecture Decision Record (ADR) */
+.adr-status-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: -6px 0 18px; }
+.adr-status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12.5px; font-weight: 600; border: 1px solid transparent; }
+.adr-status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.adr-status.is-proposed { color: var(--info); background: var(--info-soft); }
+.adr-status.is-accepted { color: var(--success); background: color-mix(in srgb, var(--success) 7%, var(--surface)); border-color: color-mix(in srgb, var(--success) 24%, transparent); }
+.adr-status.is-superseded { color: var(--warn); background: var(--warn-soft); }
+.adr-status.is-deprecated { color: var(--danger); background: var(--danger-soft); }
+
+.adr-decision-card {
+  background: color-mix(in srgb, var(--accent) 4.5%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--hairline));
+  box-shadow: var(--shadow-1);
+}
+.adr-decision-head { margin-bottom: 8px; }
+.adr-chosen-banner {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: var(--r-sm);
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12.5px; line-height: 18px; font-weight: 600;
+}
+.adr-chosen-banner .art-id { color: var(--accent); font-weight: 700; }
+.adr-chosen-banner.is-unselected { background: var(--surface-2); color: var(--text-2); }
+.adr-decision-statement .md { font-size: 15px; line-height: 24px; font-weight: 500; color: var(--text); }
+.adr-decision-rationale { margin: 10px 0 10px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+.adr-decision-rationale > .art-label { margin-top: 0; }
+.adr-decision-card .art-facts { margin: 0 0 8px; }
+
+.adr-option.is-chosen {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--hairline));
+  background: color-mix(in srgb, var(--accent) 2.5%, var(--surface));
+}
+.adr-chosen-tag { color: var(--accent); background: var(--accent-soft); border-color: transparent; font-weight: 600; }
+.adr-supporters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; }
+.adr-supporters > .art-label { margin: 0; }
+.adr-supporter-list { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.adr-pros-cons {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px;
+  margin: 12px 0 10px; padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--surface-2); border: 1px solid var(--hairline);
+}
+.adr-side { min-width: 0; }
+.adr-side > .art-label { margin: 0 0 6px; }
+.adr-side.is-pros > .art-label { color: var(--success); }
+.adr-side.is-cons > .art-label { color: var(--warn); }
+.adr-side .art-list { font-size: 13.5px; }
+.adr-side .art-list li { line-height: 21px; }
+
+.adr-consequences { display: grid; gap: 10px; }
+.adr-consequence {
+  padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--surface); border: 1px solid var(--hairline); border-left-width: 2.5px;
+}
+.adr-consequence > .art-label { margin: 0 0 6px; }
+.adr-consequence.is-positive { border-left-color: var(--success); }
+.adr-consequence.is-positive > .art-label { color: var(--success); }
+.adr-consequence.is-negative { border-left-color: var(--danger); }
+.adr-consequence.is-negative > .art-label { color: var(--danger); }
+.adr-consequence.is-revisit { border-left-color: var(--info); }
+.adr-consequence.is-revisit > .art-label { color: var(--info); }
+.adr-consequence .art-list { font-size: 13.5px; }
+.adr-consequence .art-list li { line-height: 21px; }
 .art-file { margin: 0 0 16px; min-width: 0; }
 .art-file > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
 .art-path { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }

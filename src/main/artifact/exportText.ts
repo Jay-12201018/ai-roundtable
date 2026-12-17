@@ -42,6 +42,9 @@ function code(content: CodeContent): string[] {
 }
 
 function adr(content: AdrContent): string[] {
+  const chosenOption = content.decision.chosenOptionId
+    ? content.options.find(option => option.id === content.decision.chosenOptionId)
+    : undefined;
   return [
     `# ${content.title}`,
     `**状态**：${adrStatusLabels[content.status]}`,
@@ -49,7 +52,7 @@ function adr(content: AdrContent): string[] {
     content.context,
     '## 候选方案',
     ...content.options.map(option => [
-      `### ${option.id} ${option.name}`,
+      `### ${option.id} ${option.name}${option.id === content.decision.chosenOptionId ? '（已采纳）' : ''}`,
       option.summary,
       `支持方：${option.supporters.length ? option.supporters.join('、') : '未记录'}`,
       '优点：', list(option.pros),
@@ -58,7 +61,7 @@ function adr(content: AdrContent): string[] {
     ].join('\n\n')),
     '## 最终决策',
     [
-      ...(content.decision.chosenOptionId ? [`采纳方案：${content.decision.chosenOptionId}`] : []),
+      `采纳方案：${chosenOption ? `${chosenOption.id} ${chosenOption.name}` : unknown(content.decision.chosenOptionId)}`,
       content.decision.statement,
       `拍板理由：${content.decision.rationale}`,
       `决定人：${unknown(content.decision.decidedBy)}`,
@@ -67,7 +70,7 @@ function adr(content: AdrContent): string[] {
     '## 影响与后果',
     `### 正向影响\n\n${list(content.consequences.positive)}`,
     `### 代价与风险\n\n${list(content.consequences.negative)}`,
-    `### 复核条件\n\n${list(content.consequences.revisitConditions)}`,
+    `### 复核与回滚条件\n\n${list(content.consequences.revisitConditions)}`,
   ];
 }
 

@@ -94,21 +94,105 @@ function Code({ data }: { data: CodeContent }) {
 }
 
 function Adr({ data, onReveal }: { data: AdrContent; onReveal?: Reveal }) {
+  const chosenOption = data.decision.chosenOptionId
+    ? data.options.find(option => option.id === data.decision.chosenOptionId)
+    : undefined;
   return <>
-    <Section title="决策背景"><p className="small muted">状态：{adrStatusLabels[data.status]}</p><Markdown text={data.context} /></Section>
-    <Section title="候选方案" count={data.options.length}>
-      {data.options.map(option => <article key={option.id} className="art-card">
-        <header><span className="art-id">{option.id}</span><b>{option.name}</b></header>
-        <Markdown text={option.summary} />
-        <Sources numbers={option.sources} onReveal={onReveal} />
-      </article>)}
+    <div className="adr-status-bar">
+      <span className={`adr-status is-${data.status}`}>
+        <span className="adr-status-dot" aria-hidden />
+        {adrStatusLabels[data.status]}
+      </span>
+      <span className="muted small">共 {data.options.length} 个候选方案</span>
+    </div>
+
+    <Section title="决策背景">
+      <Markdown text={data.context} />
     </Section>
+
     <Section title="最终决策">
-      <article className="art-card">
-        <Markdown text={data.decision.statement} />
-        <Markdown text={data.decision.rationale} />
+      <article className="art-card adr-decision-card">
+        <header className="adr-decision-head">
+          {data.decision.chosenOptionId ? (
+            <span className="adr-chosen-banner">
+              采纳方案 <span className="art-id">{data.decision.chosenOptionId}</span>
+              {chosenOption ? ` · ${chosenOption.name}` : ''}
+            </span>
+          ) : (
+            <span className="adr-chosen-banner is-unselected">
+              采纳方案 <Unknown what="采纳方案" />
+            </span>
+          )}
+        </header>
+        <div className="adr-decision-statement">
+          <Markdown text={data.decision.statement} />
+        </div>
+        <div className="adr-decision-rationale">
+          <p className="art-label">拍板理由</p>
+          <Markdown text={data.decision.rationale} />
+        </div>
+        <dl className="art-facts">
+          <dt>决定人</dt>
+          <dd>{data.decision.decidedBy ?? <Unknown what="决定人" />}</dd>
+        </dl>
         <Sources numbers={data.decision.sources} onReveal={onReveal} />
       </article>
+    </Section>
+
+    <Section title="候选方案" count={data.options.length}>
+      {data.options.map(option => {
+        const isChosen = data.decision.chosenOptionId === option.id;
+        return (
+          <article key={option.id} className={`art-card adr-option${isChosen ? ' is-chosen' : ''}`}>
+            <header>
+              <span className="art-id">{option.id}</span>
+              <b>{option.name}</b>
+              {isChosen && <span className="tag adr-chosen-tag">已采纳</span>}
+            </header>
+            <Markdown text={option.summary} />
+            <div className="adr-supporters">
+              <span className="art-label">支持方</span>
+              {option.supporters.length > 0 ? (
+                <div className="adr-supporter-list">
+                  {option.supporters.map((supporter, index) => (
+                    <span key={`${supporter}-${index}`} className="tag">{supporter}</span>
+                  ))}
+                </div>
+              ) : (
+                <span className="muted small">未记录</span>
+              )}
+            </div>
+            <div className="adr-pros-cons">
+              <div className="adr-side is-pros">
+                <p className="art-label">优点</p>
+                <Bullets items={option.pros} />
+              </div>
+              <div className="adr-side is-cons">
+                <p className="art-label">缺点与风险</p>
+                <Bullets items={option.cons} />
+              </div>
+            </div>
+            <Sources numbers={option.sources} onReveal={onReveal} />
+          </article>
+        );
+      })}
+    </Section>
+
+    <Section title="影响与后果">
+      <div className="adr-consequences">
+        <div className="adr-consequence is-positive">
+          <p className="art-label">正向影响</p>
+          <Bullets items={data.consequences.positive} />
+        </div>
+        <div className="adr-consequence is-negative">
+          <p className="art-label">代价与风险</p>
+          <Bullets items={data.consequences.negative} />
+        </div>
+        <div className="adr-consequence is-revisit">
+          <p className="art-label">复核与回滚条件</p>
+          <Bullets items={data.consequences.revisitConditions} />
+        </div>
+      </div>
     </Section>
   </>;
 }

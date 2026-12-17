@@ -101,7 +101,7 @@ const kindRules: Record<ArtifactKind, string[]> = {
   minutes: ['conclusions 写讨论形成的结论；decisions 只写明确做出的决定，没有就写空列表 []。'],
   actions: ['只列讨论里提到要做的事。负责人只能写讨论中被明确指派的人；截止时间只能照抄讨论里的说法，不要换算成日期，也不要自己定。'],
   code: ['只写讨论中设计或要求的代码；文件内容要完整，不要写“省略”。这些代码只是候选：应用不会执行它，也不会自动写入磁盘。'],
-  adr: ['只整理讨论里真实出现过的候选方案、争议证据与决策结论。未达成明确拍板时 status 写 proposed、decidedBy 写 null；若 chosenOptionId 非 null，必须严格等于 options 中某一项的 id。'],
+  adr: ['只整理讨论里真实出现过的候选方案、争议证据与决策结论；options[].id 按 O1、O2 编号且不能重复，pros/cons/supporters 及 consequences 里的列表没有内容时写空列表 []。未达成明确拍板时 status 写 proposed、decidedBy 写 null，statement 与 rationale 仍需写明当前倾向与待决依据（不能写 null）；若 chosenOptionId 非 null，必须严格等于 options 中某一项的 id。'],
 };
 
 /**
