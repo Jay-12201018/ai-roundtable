@@ -14,6 +14,7 @@
 
 ## 当前状态（2026-12-17）
 
+- **`v1.2` 阶段 1 · 任务 8B（`RunService.ts` Facade 门面与协作模块无行为重构，D190）：merged / verified。** 分支 `codex/v12-8b-runservice-facade`（`af03e53`）已 `--ff-only` 合入 `main`：`src/main/services/RunService.ts` 从 3,156 行（201 KB）缩减至 295 行（14 KB）薄门面（缩减 90.7%），拆出 `src/main/services/run/` 下 18 个 Layer 0–7 严格无环协作子模块（单文件均 ≤ 432 行，运行时与类型循环依赖均为 0），100% 保留 6 个导出符号、8 参构造、全部 38 个公有方法及 `scheduleTimeoutMs`/`blindSynthesisTimeoutMs` 实时回调读取；`tests/` 0 修改、0 新依赖/migration，分支全量 `pnpm e2e`（68/68）与合入后 `main` 回归（`typecheck`、171 文件 / 2,434 项单测、`build`、ABI139）一次全退 0，已清理 `v12-8b-runservice-facade` Worktree。下一步进入阶段 1 最后一批 **任务 8C（`App.tsx` Custom Hooks 无行为拆分）**。
 - **`v1.2` 阶段 1 · 任务 8A（`Database.ts` Facade 门面与多领域 Repository 无行为重构，D190）：merged / verified。** 分支 `codex/v12-8a-db-facade`（`7d273e7`）已 `--ff-only` 合入 `main`：`src/main/database/Database.ts` 从 2,710 行缩减至 534 行薄门面，拆出 `types.ts`、`repositories/context.ts` 与 11 个无环领域 Repository/辅助模块（单文件均 ≤ 436 行），原位保留 `const migrations`（`v1–v25` 0 改动）、`private readonly db` 与全部 174 个公开方法签名；`tests/` 0 修改、0 新依赖/migration，分支全量 `pnpm e2e`（68/68）与合入后 `main` 回归（`typecheck`、171 文件 / 2,434 项单测、`build`、ABI139）全部退出码 0，已清理 `v12-8a-db-facade` Worktree。下一步进入第 2 批 **任务 8B（`RunService.ts` Facade 门面重构）**。
 
 ## 当前状态（2026-12-16）
