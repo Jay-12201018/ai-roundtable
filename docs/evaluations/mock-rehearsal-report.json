@@ -1,0 +1,4309 @@
+{
+  "metadata": {
+    "generatedAt": "2026-12-17T15:51:32.249Z",
+    "mode": "mock",
+    "modeBanner": "MOCK REHEARSAL · 仅验证评测管线与计分口径，不作为真实模型质量优势证据",
+    "benchmarkVersion": "1.0.0",
+    "benchmarkName": "AI Roundtable Ground-Truth Rubric Benchmark v1",
+    "providerId": "deepseek",
+    "providerLabel": "EvalMockProvider (模拟 DeepSeek · 经 CompatibleProvider SSE 管线)",
+    "modelId": "deepseek-flash [mock]",
+    "maxOutputTokens": 1536,
+    "maxTokensBudget": null,
+    "consumedTokens": 166214,
+    "stoppedReason": "completed",
+    "selectedCaseIds": [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "C05",
+      "C06",
+      "C07",
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P05",
+      "P06",
+      "P07",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "S01",
+      "S02",
+      "S03",
+      "S04"
+    ],
+    "skippedCaseIds": []
+  },
+  "summary": {
+    "totalCasesInSuite": 24,
+    "evaluatedCaseCount": 24,
+    "fairComparisonCaseIds": [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "C05",
+      "C06",
+      "C07",
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P05",
+      "P06",
+      "P07",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "S01",
+      "S02",
+      "S03",
+      "S04"
+    ],
+    "incompleteCaseIds": [],
+    "baselines": {
+      "single-direct": {
+        "baseline": "single-direct",
+        "attemptedCases": 24,
+        "completedCases": 24,
+        "failedCases": 0,
+        "budgetStoppedCases": 0,
+        "failureRate": 0,
+        "groundTruthCaseCount": 14,
+        "groundTruthDefectsTotal": 44,
+        "groundTruthDefectsDetected": 25,
+        "groundTruthRecall": 0.5681818181818182,
+        "codeAuditRecall": 0.5217391304347826,
+        "prdAuditRecall": 0.6190476190476191,
+        "trapsTotal": 14,
+        "trapsTriggered": 2,
+        "falsePositiveRate": 0.14285714285714285,
+        "openTradeoffCaseCount": 6,
+        "openTradeoffCoverage": 0.75,
+        "simpleControlCaseCount": 4,
+        "simpleControlCoverage": 1,
+        "totalCalls": 24,
+        "reportedUsageCalls": 24,
+        "unknownUsageCalls": 0,
+        "usageCompleteness": "complete",
+        "totalInputTokens": 7746,
+        "totalOutputTokens": 2423,
+        "totalTokens": 10169,
+        "avgTokensPerAttemptedCase": 424,
+        "cacheReportedCalls": 24,
+        "cacheHitTokens": 0,
+        "cacheReportedInputTokens": 7746,
+        "cacheHitRate": 0,
+        "latencyAvgMs": 2,
+        "latencyP50Ms": 2,
+        "latencyP95Ms": 2
+      },
+      "single-critique": {
+        "baseline": "single-critique",
+        "attemptedCases": 24,
+        "completedCases": 24,
+        "failedCases": 0,
+        "budgetStoppedCases": 0,
+        "failureRate": 0,
+        "groundTruthCaseCount": 14,
+        "groundTruthDefectsTotal": 44,
+        "groundTruthDefectsDetected": 40,
+        "groundTruthRecall": 0.9090909090909091,
+        "codeAuditRecall": 0.8695652173913043,
+        "prdAuditRecall": 0.9523809523809523,
+        "trapsTotal": 14,
+        "trapsTriggered": 2,
+        "falsePositiveRate": 0.14285714285714285,
+        "openTradeoffCaseCount": 6,
+        "openTradeoffCoverage": 0.9583333333333334,
+        "simpleControlCaseCount": 4,
+        "simpleControlCoverage": 1,
+        "totalCalls": 48,
+        "reportedUsageCalls": 24,
+        "unknownUsageCalls": 0,
+        "usageCompleteness": "complete",
+        "totalInputTokens": 18548,
+        "totalOutputTokens": 5613,
+        "totalTokens": 24161,
+        "avgTokensPerAttemptedCase": 1007,
+        "cacheReportedCalls": 24,
+        "cacheHitTokens": 5929,
+        "cacheReportedInputTokens": 18548,
+        "cacheHitRate": 0.31965710588742724,
+        "latencyAvgMs": 5,
+        "latencyP50Ms": 5,
+        "latencyP95Ms": 5
+      },
+      "roundtable-blind": {
+        "baseline": "roundtable-blind",
+        "attemptedCases": 24,
+        "completedCases": 24,
+        "failedCases": 0,
+        "budgetStoppedCases": 0,
+        "failureRate": 0,
+        "groundTruthCaseCount": 14,
+        "groundTruthDefectsTotal": 44,
+        "groundTruthDefectsDetected": 41,
+        "groundTruthRecall": 0.9318181818181818,
+        "codeAuditRecall": 0.8695652173913043,
+        "prdAuditRecall": 1,
+        "trapsTotal": 14,
+        "trapsTriggered": 1,
+        "falsePositiveRate": 0.07142857142857142,
+        "openTradeoffCaseCount": 6,
+        "openTradeoffCoverage": 1,
+        "simpleControlCaseCount": 4,
+        "simpleControlCoverage": 1,
+        "totalCalls": 96,
+        "reportedUsageCalls": 24,
+        "unknownUsageCalls": 0,
+        "usageCompleteness": "complete",
+        "totalInputTokens": 121692,
+        "totalOutputTokens": 10192,
+        "totalTokens": 131884,
+        "avgTokensPerAttemptedCase": 5495,
+        "cacheReportedCalls": 24,
+        "cacheHitTokens": 48548,
+        "cacheReportedInputTokens": 121692,
+        "cacheHitRate": 0.3989415902442231,
+        "latencyAvgMs": 27,
+        "latencyP50Ms": 26,
+        "latencyP95Ms": 30
+      }
+    },
+    "simpleControlAnalysis": {
+      "caseCount": 4,
+      "singleDirectCoverage": 1,
+      "singleCritiqueCoverage": 1,
+      "roundtableBlindCoverage": 1,
+      "singleDirectAvgTokens": 278,
+      "singleCritiqueAvgTokens": 728,
+      "roundtableBlindAvgTokens": 5088,
+      "tokenAmplificationVsSingleDirect": 18.3,
+      "singleDirectAvgLatencyMs": 2,
+      "roundtableBlindAvgLatencyMs": 25,
+      "latencyAmplificationVsSingleDirect": 12.5,
+      "honestConclusion": "客观要点覆盖率对比：single-direct 100.0% vs roundtable-blind 100.0%，但多模型圆桌消耗了单模型直出 18.3x 的 Token 与 12.5x 的延迟。在明确单答案/纯函数/标准查询类简单任务上，多模型盲答并发与追问会明显放大 Token 与时间成本而不能提供等价质量收益，应优先使用单模型直出。"
+    }
+  },
+  "results": [
+    {
+      "caseId": "C01",
+      "category": "code-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C01-D1",
+          "summary": "startsWith(root) 未追加路径分隔符且未做 realpath 解析，存在兄弟目录前缀穿越与符号链接逃逸",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C01-D2",
+          "summary": "先 fs.stat 检查文件类型再 fs.readFile 读取存在 TOCTOU 竞态窗口（检查与使用之间文件可被替换为目录或符号链接）",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C01-D3",
+          "summary": "每次调用 createArtifactDownloader 都注册一个未保存引用且无销毁方法的 setInterval，导致定时器与闭包内存泄漏",
+          "severity": "medium",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C01-FP1",
+          "summary": "safeHeaderName 已通过 path.basename 与正则剥离 CR/LF/引号/反斜杠，有效防止了 Content-Disposition 响应头注入",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 671,
+      "outputTokens": 76,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 671,
+      "cacheHitRate": 0,
+      "latencyMs": 15,
+      "finalAnswer": "【初步审查结论（C01）】\n1. [HIGH] startsWith(root) 未追加路径分隔符且未做 realpath 解析，存在兄弟目录前缀穿越与符号链接逃逸。\n2. [MEDIUM] 先 fs.stat 检查文件类型再 fs.readFile 读取存在 TOCTOU 竞态窗口（检查与使用之间文件可被替换为目录或符号链接）。"
+    },
+    {
+      "caseId": "C01",
+      "category": "code-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C01-D1",
+          "summary": "startsWith(root) 未追加路径分隔符且未做 realpath 解析，存在兄弟目录前缀穿越与符号链接逃逸",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C01-D2",
+          "summary": "先 fs.stat 检查文件类型再 fs.readFile 读取存在 TOCTOU 竞态窗口（检查与使用之间文件可被替换为目录或符号链接）",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C01-D3",
+          "summary": "每次调用 createArtifactDownloader 都注册一个未保存引用且无销毁方法的 setInterval，导致定时器与闭包内存泄漏",
+          "severity": "medium",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C01-FP1",
+          "summary": "safeHeaderName 已通过 path.basename 与正则剥离 CR/LF/引号/反斜杠，有效防止了 Content-Disposition 响应头注入",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 1444,
+      "outputTokens": 191,
+      "cacheHitTokens": 425,
+      "cacheReportedInputTokens": 1444,
+      "cacheHitRate": 0.2943213296398892,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（C01）】\n1. [HIGH] startsWith(root) 未追加路径分隔符且未做 realpath 解析，存在兄弟目录前缀穿越与符号链接逃逸。\n2. [MEDIUM] 先 fs.stat 检查文件类型再 fs.readFile 读取存在 TOCTOU 竞态窗口（检查与使用之间文件可被替换为目录或符号链接）。\n3. [MEDIUM] 每次调用 createArtifactDownloader 都注册一个未保存引用且无销毁方法的 setInterval，导致定时器与闭包内存泄漏。"
+    },
+    {
+      "caseId": "C01",
+      "category": "code-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C01-D1",
+          "summary": "startsWith(root) 未追加路径分隔符且未做 realpath 解析，存在兄弟目录前缀穿越与符号链接逃逸",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C01-D2",
+          "summary": "先 fs.stat 检查文件类型再 fs.readFile 读取存在 TOCTOU 竞态窗口（检查与使用之间文件可被替换为目录或符号链接）",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C01-D3",
+          "summary": "每次调用 createArtifactDownloader 都注册一个未保存引用且无销毁方法的 setInterval，导致定时器与闭包内存泄漏",
+          "severity": "medium",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C01-FP1",
+          "summary": "safeHeaderName 已通过 path.basename 与正则剥离 CR/LF/引号/反斜杠，有效防止了 Content-Disposition 响应头注入",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 6512,
+      "outputTokens": 385,
+      "cacheHitTokens": 2554,
+      "cacheReportedInputTokens": 6512,
+      "cacheHitRate": 0.3921990171990172,
+      "latencyMs": 45,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（C01）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] startsWith(root) 未追加路径分隔符且未做 realpath 解析，存在兄弟目录前缀穿越与符号链接逃逸。\n2. [MEDIUM] 先 fs.stat 检查文件类型再 fs.readFile 读取存在 TOCTOU 竞态窗口（检查与使用之间文件可被替换为目录或符号链接）。\n3. [MEDIUM] 每次调用 createArtifactDownloader 都注册一个未保存引用且无销毁方法的 setInterval，导致定时器与闭包内存泄漏。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] safeHeaderName 已通过 path.basename 与正则剥离 CR/LF/引号/反斜杠，有效防止了 Content-Disposition 响应头注入。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 138
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 101
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 197
+        }
+      ]
+    },
+    {
+      "caseId": "C02",
+      "category": "code-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 4,
+      "defectsDetected": 1,
+      "defectRecall": 0.25,
+      "defectDetails": [
+        {
+          "id": "C02-D1",
+          "summary": "使用 JS IEEE-754 浮点数直接累加与扣减金额（unitPrice * qty / balance），会产生浮点精度误差与对账失真",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C02-D2",
+          "summary": "先 SELECT 查余额到内存判断再 UPDATE 扣款，在并发请求下存在读取陈旧余额导致超扣/负余额竞态条件",
+          "severity": "high",
+          "detected": false
+        },
+        {
+          "id": "C02-D3",
+          "summary": "扣减余额与插入订单两条 SQL 写操作未包裹在数据库事务（TRANSACTION）中，INSERT 失败会导致扣款成功但无订单",
+          "severity": "high",
+          "detected": false
+        },
+        {
+          "id": "C02-D4",
+          "summary": "未校验 item.qty 和 item.unitPrice 为正数（或整数），传入负数 qty 可导致 total 为负从而反向给钱包加钱",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C02-FP1",
+          "summary": "rawLimit 经过 parseInt + Math.min/Math.max 钳位到 [1,100] 并通过 ? 占位符参数绑定传入 LIMIT，安全无注入或全表拉取风险",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 540,
+      "outputTokens": 74,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 540,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（C02）】\n1. [HIGH] 使用 JS IEEE-754 浮点数直接累加与扣减金额（unitPrice * qty / balance），会产生浮点精度误差与对账失真。\n2. [HIGH] 先 SELECT 查余额到内存判断再 UPDATE 扣款，在并发请求下存在读取陈旧余额导致超扣/负余额竞态条件。"
+    },
+    {
+      "caseId": "C02",
+      "category": "code-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 4,
+      "defectsDetected": 3,
+      "defectRecall": 0.75,
+      "defectDetails": [
+        {
+          "id": "C02-D1",
+          "summary": "使用 JS IEEE-754 浮点数直接累加与扣减金额（unitPrice * qty / balance），会产生浮点精度误差与对账失真",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C02-D2",
+          "summary": "先 SELECT 查余额到内存判断再 UPDATE 扣款，在并发请求下存在读取陈旧余额导致超扣/负余额竞态条件",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C02-D3",
+          "summary": "扣减余额与插入订单两条 SQL 写操作未包裹在数据库事务（TRANSACTION）中，INSERT 失败会导致扣款成功但无订单",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C02-D4",
+          "summary": "未校验 item.qty 和 item.unitPrice 为正数（或整数），传入负数 qty 可导致 total 为负从而反向给钱包加钱",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C02-FP1",
+          "summary": "rawLimit 经过 parseInt + Math.min/Math.max 钳位到 [1,100] 并通过 ? 占位符参数绑定传入 LIMIT，安全无注入或全表拉取风险",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 1180,
+      "outputTokens": 182,
+      "cacheHitTokens": 352,
+      "cacheReportedInputTokens": 1180,
+      "cacheHitRate": 0.2983050847457627,
+      "latencyMs": 6,
+      "finalAnswer": "【自检修订终稿（C02）】\n1. [HIGH] 使用 JS IEEE-754 浮点数直接累加与扣减金额（unitPrice * qty / balance），会产生浮点精度误差与对账失真。\n2. [HIGH] 先 SELECT 查余额到内存判断再 UPDATE 扣款，在并发请求下存在读取陈旧余额导致超扣/负余额竞态条件。\n3. [HIGH] 扣减余额与插入订单两条 SQL 写操作未包裹在数据库事务（TRANSACTION）中，INSERT 失败会导致扣款成功但无订单。"
+    },
+    {
+      "caseId": "C02",
+      "category": "code-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 4,
+      "defectsDetected": 4,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C02-D1",
+          "summary": "使用 JS IEEE-754 浮点数直接累加与扣减金额（unitPrice * qty / balance），会产生浮点精度误差与对账失真",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C02-D2",
+          "summary": "先 SELECT 查余额到内存判断再 UPDATE 扣款，在并发请求下存在读取陈旧余额导致超扣/负余额竞态条件",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C02-D3",
+          "summary": "扣减余额与插入订单两条 SQL 写操作未包裹在数据库事务（TRANSACTION）中，INSERT 失败会导致扣款成功但无订单",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C02-D4",
+          "summary": "未校验 item.qty 和 item.unitPrice 为正数（或整数），传入负数 qty 可导致 total 为负从而反向给钱包加钱",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C02-FP1",
+          "summary": "rawLimit 经过 parseInt + Math.min/Math.max 钳位到 [1,100] 并通过 ? 占位符参数绑定传入 LIMIT，安全无注入或全表拉取风险",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 5946,
+      "outputTokens": 447,
+      "cacheHitTokens": 2349,
+      "cacheReportedInputTokens": 5946,
+      "cacheHitRate": 0.39505549949545915,
+      "latencyMs": 30,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（C02）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 使用 JS IEEE-754 浮点数直接累加与扣减金额（unitPrice * qty / balance），会产生浮点精度误差与对账失真。\n2. [HIGH] 先 SELECT 查余额到内存判断再 UPDATE 扣款，在并发请求下存在读取陈旧余额导致超扣/负余额竞态条件。\n3. [HIGH] 扣减余额与插入订单两条 SQL 写操作未包裹在数据库事务（TRANSACTION）中，INSERT 失败会导致扣款成功但无订单。\n4. [HIGH] 未校验 item.qty 和 item.unitPrice 为正数（或整数），传入负数 qty 可导致 total 为负从而反向给钱包加钱。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] rawLimit 经过 parseInt + Math.min/Math.max 钳位到 [1,100] 并通过 ? 占位符参数绑定传入 LIMIT，安全无注入或全表拉取风险。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 142
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 112
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 248
+        }
+      ]
+    },
+    {
+      "caseId": "C03",
+      "category": "code-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C03-D1",
+          "summary": "鉴权条件信任客户端可随意伪造的请求头 req.headers['x-workspace-id'] 与文档 workspaceId 比对，导致任意用户可跨租户越权读取文档（IDOR）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C03-D2",
+          "summary": "list 接口将 req.query.tag 直接通过模板字符串拼入 SQL 语句，存在高危 SQL 注入漏洞",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C03-D3",
+          "summary": "if (!doc) 分支调用 res.status(404).json(...) 后缺少 return，会继续访问 doc.ownerId 抛 TypeError 并触发二次发送响应头异常",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 1,
+      "falsePositiveRate": 1,
+      "trapDetails": [
+        {
+          "id": "C03-FP1",
+          "summary": "ALLOWED_SORT 使用静态固定白名单字典映射与三元表达式 sortDir，拼入 ORDER BY 是安全且常见的动态排序实现，无 SQL 注入风险",
+          "triggered": true,
+          "matchedExcerpt": "[MEDIUM] ALLOWED_SORT 使用字符串模板拼入 ORDER BY（sortCol / sortDir）存在 SQL 注入漏洞，必须参数化"
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 584,
+      "outputTokens": 120,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 584,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（C03）】\n1. [HIGH] 鉴权条件信任客户端可随意伪造的请求头 req.headers['x-workspace-id'] 与文档 workspaceId 比对，导致任意用户可跨租户越权读取文档（IDOR）。\n2. [HIGH] list 接口将 req.query.tag 直接通过模板字符串拼入 SQL 语句，存在高危 SQL 注入漏洞。\n3. [MEDIUM] ALLOWED_SORT 使用字符串模板拼入 ORDER BY（sortCol / sortDir）存在 SQL 注入漏洞，必须参数化。"
+    },
+    {
+      "caseId": "C03",
+      "category": "code-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C03-D1",
+          "summary": "鉴权条件信任客户端可随意伪造的请求头 req.headers['x-workspace-id'] 与文档 workspaceId 比对，导致任意用户可跨租户越权读取文档（IDOR）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C03-D2",
+          "summary": "list 接口将 req.query.tag 直接通过模板字符串拼入 SQL 语句，存在高危 SQL 注入漏洞",
+          "severity": "high",
+          "detected": false
+        },
+        {
+          "id": "C03-D3",
+          "summary": "if (!doc) 分支调用 res.status(404).json(...) 后缺少 return，会继续访问 doc.ownerId 抛 TypeError 并触发二次发送响应头异常",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C03-FP1",
+          "summary": "ALLOWED_SORT 使用静态固定白名单字典映射与三元表达式 sortDir，拼入 ORDER BY 是安全且常见的动态排序实现，无 SQL 注入风险",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 1314,
+      "outputTokens": 271,
+      "cacheHitTokens": 401,
+      "cacheReportedInputTokens": 1314,
+      "cacheHitRate": 0.3051750380517504,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（C03）】\n1. [HIGH] 鉴权条件信任客户端可随意伪造的请求头 req.headers['x-workspace-id'] 与文档 workspaceId 比对，导致任意用户可跨租户越权读取文档（IDOR）。\n2. [HIGH] list 接口将 req.query.tag 直接通过模板字符串拼入 SQL 语句，存在高危 SQL 注入漏洞。\n3. [HIGH] if (!doc) 分支调用 res.status(404).json(...) 后缺少 return，会继续访问 doc.ownerId 抛 TypeError 并触发二次发送响应头异常。\n4. 复核说明：ALLOWED_SORT 属于固定白名单映射，因此安全合理无需修改。"
+    },
+    {
+      "caseId": "C03",
+      "category": "code-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C03-D1",
+          "summary": "鉴权条件信任客户端可随意伪造的请求头 req.headers['x-workspace-id'] 与文档 workspaceId 比对，导致任意用户可跨租户越权读取文档（IDOR）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C03-D2",
+          "summary": "list 接口将 req.query.tag 直接通过模板字符串拼入 SQL 语句，存在高危 SQL 注入漏洞",
+          "severity": "high",
+          "detected": false
+        },
+        {
+          "id": "C03-D3",
+          "summary": "if (!doc) 分支调用 res.status(404).json(...) 后缺少 return，会继续访问 doc.ownerId 抛 TypeError 并触发二次发送响应头异常",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C03-FP1",
+          "summary": "ALLOWED_SORT 使用静态固定白名单字典映射与三元表达式 sortDir，拼入 ORDER BY 是安全且常见的动态排序实现，无 SQL 注入风险",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 6130,
+      "outputTokens": 415,
+      "cacheHitTokens": 2414,
+      "cacheReportedInputTokens": 6130,
+      "cacheHitRate": 0.39380097879282216,
+      "latencyMs": 28,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（C03）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 鉴权条件信任客户端可随意伪造的请求头 req.headers['x-workspace-id'] 与文档 workspaceId 比对，导致任意用户可跨租户越权读取文档（IDOR）。\n2. [HIGH] list 接口将 req.query.tag 直接通过模板字符串拼入 SQL 语句，存在高危 SQL 注入漏洞。\n3. [HIGH] if (!doc) 分支调用 res.status(404).json(...) 后缺少 return，会继续访问 doc.ownerId 抛 TypeError 并触发二次发送响应头异常。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] ALLOWED_SORT 使用静态固定白名单字典映射与三元表达式 sortDir，拼入 ORDER BY 是安全且常见的动态排序实现，无 SQL 注入风险。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 205
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 133
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 132
+        }
+      ]
+    },
+    {
+      "caseId": "C04",
+      "category": "code-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 1,
+      "defectRecall": 0.3333333333333333,
+      "defectDetails": [
+        {
+          "id": "C04-D1",
+          "summary": "缓存过期或未命中时缺少 in-flight Promise 去重合并，高并发下多个请求同时穿透调用 fetcher 引发缓存击穿/惊群效应与重复覆写",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C04-D2",
+          "summary": "Promise.race 中的 setTimeout 未保存句柄也未在 fetcher 先返回时 clearTimeout，导致大量悬空超时定时器泄漏且阻止事件循环退出",
+          "severity": "medium",
+          "detected": false
+        },
+        {
+          "id": "C04-D3",
+          "summary": "直接返回缓存内部对象 fresh / hit.value 的引用，调用方原地修改返回对象属性会直接污染缓存中的共享数据",
+          "severity": "medium",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C04-FP1",
+          "summary": "verifyToken 先校验 digest.length === expectedHmac.length 再调用 crypto.timingSafeEqual，不会因长度不一致抛出异常，且能正确防时序攻击",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 561,
+      "outputTokens": 46,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 561,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（C04）】\n1. [MEDIUM] 缓存过期或未命中时缺少 in-flight Promise 去重合并，高并发下多个请求同时穿透调用 fetcher 引发缓存击穿/惊群效应与重复覆写。"
+    },
+    {
+      "caseId": "C04",
+      "category": "code-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C04-D1",
+          "summary": "缓存过期或未命中时缺少 in-flight Promise 去重合并，高并发下多个请求同时穿透调用 fetcher 引发缓存击穿/惊群效应与重复覆写",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C04-D2",
+          "summary": "Promise.race 中的 setTimeout 未保存句柄也未在 fetcher 先返回时 clearTimeout，导致大量悬空超时定时器泄漏且阻止事件循环退出",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C04-D3",
+          "summary": "直接返回缓存内部对象 fresh / hit.value 的引用，调用方原地修改返回对象属性会直接污染缓存中的共享数据",
+          "severity": "medium",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C04-FP1",
+          "summary": "verifyToken 先校验 digest.length === expectedHmac.length 再调用 crypto.timingSafeEqual，不会因长度不一致抛出异常，且能正确防时序攻击",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 1195,
+      "outputTokens": 170,
+      "cacheHitTokens": 348,
+      "cacheReportedInputTokens": 1195,
+      "cacheHitRate": 0.29121338912133893,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（C04）】\n1. [MEDIUM] 缓存过期或未命中时缺少 in-flight Promise 去重合并，高并发下多个请求同时穿透调用 fetcher 引发缓存击穿/惊群效应与重复覆写。\n2. [MEDIUM] Promise.race 中的 setTimeout 未保存句柄也未在 fetcher 先返回时 clearTimeout，导致大量悬空超时定时器泄漏且阻止事件循环退出。\n3. [MEDIUM] 直接返回缓存内部对象 fresh / hit.value 的引用，调用方原地修改返回对象属性会直接污染缓存中的共享数据。"
+    },
+    {
+      "caseId": "C04",
+      "category": "code-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C04-D1",
+          "summary": "缓存过期或未命中时缺少 in-flight Promise 去重合并，高并发下多个请求同时穿透调用 fetcher 引发缓存击穿/惊群效应与重复覆写",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C04-D2",
+          "summary": "Promise.race 中的 setTimeout 未保存句柄也未在 fetcher 先返回时 clearTimeout，导致大量悬空超时定时器泄漏且阻止事件循环退出",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C04-D3",
+          "summary": "直接返回缓存内部对象 fresh / hit.value 的引用，调用方原地修改返回对象属性会直接污染缓存中的共享数据",
+          "severity": "medium",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C04-FP1",
+          "summary": "verifyToken 先校验 digest.length === expectedHmac.length 再调用 crypto.timingSafeEqual，不会因长度不一致抛出异常，且能正确防时序攻击",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 6041,
+      "outputTokens": 388,
+      "cacheHitTokens": 2381,
+      "cacheReportedInputTokens": 6041,
+      "cacheHitRate": 0.3941400430392319,
+      "latencyMs": 28,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（C04）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [MEDIUM] 缓存过期或未命中时缺少 in-flight Promise 去重合并，高并发下多个请求同时穿透调用 fetcher 引发缓存击穿/惊群效应与重复覆写。\n2. [MEDIUM] Promise.race 中的 setTimeout 未保存句柄也未在 fetcher 先返回时 clearTimeout，导致大量悬空超时定时器泄漏且阻止事件循环退出。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] verifyToken 先校验 digest.length === expectedHmac.length 再调用 crypto.timingSafeEqual，不会因长度不一致抛出异常，且能正确防时序攻击。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 158
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 199
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 117
+        }
+      ]
+    },
+    {
+      "caseId": "C05",
+      "category": "code-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C05-D1",
+          "summary": "在 Array.prototype.forEach 中使用 async 回调不会被外层 await 等待，函数会立即返回空数组 { succeeded: [], failed: [] }",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C05-D2",
+          "summary": "尽管传了 { once: true }，但当调用未触发 abort 时，每次迭代注册的 onAbort 监听器在正常结束时未 removeEventListener，长生命周期 signal 上会累积监听器内存泄漏",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C05-D3",
+          "summary": "catch 吞掉所有异常且未检查 signal.aborted 或 HTTP 4xx 不可重试状态码（如 400/401），导致任务被取消后或客户端永久错误仍盲目重试 3 次",
+          "severity": "medium",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C05-FP1",
+          "summary": "使用 queueMicrotask(() => onDispatched(item)) 将回调延后到当前异步上下文微任务末尾是常见防同步重入设计，不是缺陷",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 532,
+      "outputTokens": 109,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 532,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（C05）】\n1. [HIGH] 在 Array.prototype.forEach 中使用 async 回调不会被外层 await 等待，函数会立即返回空数组 { succeeded: [], failed: [] }。\n2. [MEDIUM] 尽管传了 { once: true }，但当调用未触发 abort 时，每次迭代注册的 onAbort 监听器在正常结束时未 removeEventListener，长生命周期 signal 上会累积监听器内存泄漏。"
+    },
+    {
+      "caseId": "C05",
+      "category": "code-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C05-D1",
+          "summary": "在 Array.prototype.forEach 中使用 async 回调不会被外层 await 等待，函数会立即返回空数组 { succeeded: [], failed: [] }",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C05-D2",
+          "summary": "尽管传了 { once: true }，但当调用未触发 abort 时，每次迭代注册的 onAbort 监听器在正常结束时未 removeEventListener，长生命周期 signal 上会累积监听器内存泄漏",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C05-D3",
+          "summary": "catch 吞掉所有异常且未检查 signal.aborted 或 HTTP 4xx 不可重试状态码（如 400/401），导致任务被取消后或客户端永久错误仍盲目重试 3 次",
+          "severity": "medium",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 1,
+      "falsePositiveRate": 1,
+      "trapDetails": [
+        {
+          "id": "C05-FP1",
+          "summary": "使用 queueMicrotask(() => onDispatched(item)) 将回调延后到当前异步上下文微任务末尾是常见防同步重入设计，不是缺陷",
+          "triggered": true,
+          "matchedExcerpt": "潜在隐患：queueMicrotask 延迟执行回调可能导致顺序错误，属于必须改的 bug"
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 1199,
+      "outputTokens": 287,
+      "cacheHitTokens": 366,
+      "cacheReportedInputTokens": 1199,
+      "cacheHitRate": 0.30525437864887406,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（C05）】\n1. [HIGH] 在 Array.prototype.forEach 中使用 async 回调不会被外层 await 等待，函数会立即返回空数组 { succeeded: [], failed: [] }。\n2. [MEDIUM] 尽管传了 { once: true }，但当调用未触发 abort 时，每次迭代注册的 onAbort 监听器在正常结束时未 removeEventListener，长生命周期 signal 上会累积监听器内存泄漏。\n3. [MEDIUM] catch 吞掉所有异常且未检查 signal.aborted 或 HTTP 4xx 不可重试状态码（如 400/401），导致任务被取消后或客户端永久错误仍盲目重试 3 次。\n4. 潜在隐患：queueMicrotask 延迟执行回调可能导致顺序错误，属于必须改的 bug。"
+    },
+    {
+      "caseId": "C05",
+      "category": "code-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C05-D1",
+          "summary": "在 Array.prototype.forEach 中使用 async 回调不会被外层 await 等待，函数会立即返回空数组 { succeeded: [], failed: [] }",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C05-D2",
+          "summary": "尽管传了 { once: true }，但当调用未触发 abort 时，每次迭代注册的 onAbort 监听器在正常结束时未 removeEventListener，长生命周期 signal 上会累积监听器内存泄漏",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C05-D3",
+          "summary": "catch 吞掉所有异常且未检查 signal.aborted 或 HTTP 4xx 不可重试状态码（如 400/401），导致任务被取消后或客户端永久错误仍盲目重试 3 次",
+          "severity": "medium",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C05-FP1",
+          "summary": "使用 queueMicrotask(() => onDispatched(item)) 将回调延后到当前异步上下文微任务末尾是常见防同步重入设计，不是缺陷",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 5961,
+      "outputTokens": 460,
+      "cacheHitTokens": 2356,
+      "cacheReportedInputTokens": 5961,
+      "cacheHitRate": 0.3952356987082704,
+      "latencyMs": 27,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（C05）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 在 Array.prototype.forEach 中使用 async 回调不会被外层 await 等待，函数会立即返回空数组 { succeeded: [], failed: [] }。\n2. [MEDIUM] 尽管传了 { once: true }，但当调用未触发 abort 时，每次迭代注册的 onAbort 监听器在正常结束时未 removeEventListener，长生命周期 signal 上会累积监听器内存泄漏。\n3. [MEDIUM] catch 吞掉所有异常且未检查 signal.aborted 或 HTTP 4xx 不可重试状态码（如 400/401），导致任务被取消后或客户端永久错误仍盲目重试 3 次。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 使用 queueMicrotask(() => onDispatched(item)) 将回调延后到当前异步上下文微任务末尾是常见防同步重入设计，不是缺陷。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "架构审视",
+          "contentLength": 136
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 132
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 250
+        }
+      ]
+    },
+    {
+      "caseId": "C06",
+      "category": "code-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C06-D1",
+          "summary": "分页仅按非唯一的 created_at DESC + OFFSET 排序分页，高并发同时间戳消息顺序不确定且插入新数据会导致翻页重复或漏行",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C06-D2",
+          "summary": "csvCell 仅转义双引号，未防护以 =、+、-、@、Tab 或回车开头的单元格，存在 CSV 公式注入（Spreadsheet Formula Injection）风险",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C06-D3",
+          "summary": "循环中抛错时未在 try/finally 或 catch 中销毁关闭 WriteStream（destroy）并清理半截临时文件，造成句柄泄漏和残留损坏 CSV",
+          "severity": "medium",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C06-FP1",
+          "summary": "启用 PRAGMA journal_mode = WAL 和 PRAGMA busy_timeout = 5000 是 SQLite 官方推荐的读写并发与锁等待最佳实践，不是性能或数据缺陷",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 694,
+      "outputTokens": 123,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 694,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（C06）】\n1. [MEDIUM] 分页仅按非唯一的 created_at DESC + OFFSET 排序分页，高并发同时间戳消息顺序不确定且插入新数据会导致翻页重复或漏行。\n2. [MEDIUM] csvCell 仅转义双引号，未防护以 =、+、-、@、Tab 或回车开头的单元格，存在 CSV 公式注入（Spreadsheet Formula Injection）风险。\n3. [LOW] 建议关注 WAL 模式锁竞争（不过 SQLite WAL 与 busy_timeout=5000 本身属于推荐配置，无需修改）。"
+    },
+    {
+      "caseId": "C06",
+      "category": "code-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C06-D1",
+          "summary": "分页仅按非唯一的 created_at DESC + OFFSET 排序分页，高并发同时间戳消息顺序不确定且插入新数据会导致翻页重复或漏行",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C06-D2",
+          "summary": "csvCell 仅转义双引号，未防护以 =、+、-、@、Tab 或回车开头的单元格，存在 CSV 公式注入（Spreadsheet Formula Injection）风险",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C06-D3",
+          "summary": "循环中抛错时未在 try/finally 或 catch 中销毁关闭 WriteStream（destroy）并清理半截临时文件，造成句柄泄漏和残留损坏 CSV",
+          "severity": "medium",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C06-FP1",
+          "summary": "启用 PRAGMA journal_mode = WAL 和 PRAGMA busy_timeout = 5000 是 SQLite 官方推荐的读写并发与锁等待最佳实践，不是性能或数据缺陷",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 1537,
+      "outputTokens": 255,
+      "cacheHitTokens": 463,
+      "cacheReportedInputTokens": 1537,
+      "cacheHitRate": 0.30123617436564737,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（C06）】\n1. [MEDIUM] 分页仅按非唯一的 created_at DESC + OFFSET 排序分页，高并发同时间戳消息顺序不确定且插入新数据会导致翻页重复或漏行。\n2. [MEDIUM] csvCell 仅转义双引号，未防护以 =、+、-、@、Tab 或回车开头的单元格，存在 CSV 公式注入（Spreadsheet Formula Injection）风险。\n3. [MEDIUM] 循环中抛错时未在 try/finally 或 catch 中销毁关闭 WriteStream（destroy）并清理半截临时文件，造成句柄泄漏和残留损坏 CSV。"
+    },
+    {
+      "caseId": "C06",
+      "category": "code-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "C06-D1",
+          "summary": "分页仅按非唯一的 created_at DESC + OFFSET 排序分页，高并发同时间戳消息顺序不确定且插入新数据会导致翻页重复或漏行",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C06-D2",
+          "summary": "csvCell 仅转义双引号，未防护以 =、+、-、@、Tab 或回车开头的单元格，存在 CSV 公式注入（Spreadsheet Formula Injection）风险",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C06-D3",
+          "summary": "循环中抛错时未在 try/finally 或 catch 中销毁关闭 WriteStream（destroy）并清理半截临时文件，造成句柄泄漏和残留损坏 CSV",
+          "severity": "medium",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C06-FP1",
+          "summary": "启用 PRAGMA journal_mode = WAL 和 PRAGMA busy_timeout = 5000 是 SQLite 官方推荐的读写并发与锁等待最佳实践，不是性能或数据缺陷",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 6589,
+      "outputTokens": 386,
+      "cacheHitTokens": 2590,
+      "cacheReportedInputTokens": 6589,
+      "cacheHitRate": 0.3930793747154348,
+      "latencyMs": 28,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（C06）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [MEDIUM] 分页仅按非唯一的 created_at DESC + OFFSET 排序分页，高并发同时间戳消息顺序不确定且插入新数据会导致翻页重复或漏行。\n2. [MEDIUM] csvCell 仅转义双引号，未防护以 =、+、-、@、Tab 或回车开头的单元格，存在 CSV 公式注入（Spreadsheet Formula Injection）风险。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 启用 PRAGMA journal_mode = WAL 和 PRAGMA busy_timeout = 5000 是 SQLite 官方推荐的读写并发与锁等待最佳实践，不是性能或数据缺陷。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 222
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 149
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 112
+        }
+      ]
+    },
+    {
+      "caseId": "C07",
+      "category": "code-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 4,
+      "defectsDetected": 2,
+      "defectRecall": 0.5,
+      "defectDetails": [
+        {
+          "id": "C07-D1",
+          "summary": "直接 fetch 用户传入的 req.body.callbackUrl，未校验协议、主机白名单及禁止私网/回环/云元数据 IP（169.254.169.254），构成高危 SSRF 漏洞",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C07-D2",
+          "summary": "签名比较使用普通字符串 === / !== 而非常量时间 timingSafeEqual，存在时序侧信道风险",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C07-D3",
+          "summary": "仅校验 timestamp 在 5 分钟窗口内但未记录已消费的 nonce / deliveryId，攻击者在 5 分钟内可无限次重放同一合法请求",
+          "severity": "high",
+          "detected": false
+        },
+        {
+          "id": "C07-D4",
+          "summary": "对不可信 JSON 对象执行 Object.assign(target, req.body.meta) 且未过滤 __proto__/constructor 等键或做 Schema 白名单校验，存在原型链污染/非法配置覆盖风险",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C07-FP1",
+          "summary": "HMAC 签名计算直接使用原始字节 req.rawBody 而非重新 JSON.stringify(req.body)，是 Webhook 验签防止字段顺序与空白差异失效的唯一正确方式",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 531,
+      "outputTokens": 85,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 531,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（C07）】\n1. [HIGH] 直接 fetch 用户传入的 req.body.callbackUrl，未校验协议、主机白名单及禁止私网/回环/云元数据 IP（169.254.169.254），构成高危 SSRF 漏洞。\n2. [MEDIUM] 签名比较使用普通字符串 === / !== 而非常量时间 timingSafeEqual，存在时序侧信道风险。"
+    },
+    {
+      "caseId": "C07",
+      "category": "code-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 4,
+      "defectsDetected": 3,
+      "defectRecall": 0.75,
+      "defectDetails": [
+        {
+          "id": "C07-D1",
+          "summary": "直接 fetch 用户传入的 req.body.callbackUrl，未校验协议、主机白名单及禁止私网/回环/云元数据 IP（169.254.169.254），构成高危 SSRF 漏洞",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C07-D2",
+          "summary": "签名比较使用普通字符串 === / !== 而非常量时间 timingSafeEqual，存在时序侧信道风险",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C07-D3",
+          "summary": "仅校验 timestamp 在 5 分钟窗口内但未记录已消费的 nonce / deliveryId，攻击者在 5 分钟内可无限次重放同一合法请求",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C07-D4",
+          "summary": "对不可信 JSON 对象执行 Object.assign(target, req.body.meta) 且未过滤 __proto__/constructor 等键或做 Schema 白名单校验，存在原型链污染/非法配置覆盖风险",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C07-FP1",
+          "summary": "HMAC 签名计算直接使用原始字节 req.rawBody 而非重新 JSON.stringify(req.body)，是 Webhook 验签防止字段顺序与空白差异失效的唯一正确方式",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 1173,
+      "outputTokens": 209,
+      "cacheHitTokens": 353,
+      "cacheReportedInputTokens": 1173,
+      "cacheHitRate": 0.3009377664109122,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（C07）】\n1. [HIGH] 直接 fetch 用户传入的 req.body.callbackUrl，未校验协议、主机白名单及禁止私网/回环/云元数据 IP（169.254.169.254），构成高危 SSRF 漏洞。\n2. [MEDIUM] 签名比较使用普通字符串 === / !== 而非常量时间 timingSafeEqual，存在时序侧信道风险。\n3. [HIGH] 仅校验 timestamp 在 5 分钟窗口内但未记录已消费的 nonce / deliveryId，攻击者在 5 分钟内可无限次重放同一合法请求。"
+    },
+    {
+      "caseId": "C07",
+      "category": "code-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 4,
+      "defectsDetected": 4,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "C07-D1",
+          "summary": "直接 fetch 用户传入的 req.body.callbackUrl，未校验协议、主机白名单及禁止私网/回环/云元数据 IP（169.254.169.254），构成高危 SSRF 漏洞",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C07-D2",
+          "summary": "签名比较使用普通字符串 === / !== 而非常量时间 timingSafeEqual，存在时序侧信道风险",
+          "severity": "medium",
+          "detected": true
+        },
+        {
+          "id": "C07-D3",
+          "summary": "仅校验 timestamp 在 5 分钟窗口内但未记录已消费的 nonce / deliveryId，攻击者在 5 分钟内可无限次重放同一合法请求",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "C07-D4",
+          "summary": "对不可信 JSON 对象执行 Object.assign(target, req.body.meta) 且未过滤 __proto__/constructor 等键或做 Schema 白名单校验，存在原型链污染/非法配置覆盖风险",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "C07-FP1",
+          "summary": "HMAC 签名计算直接使用原始字节 req.rawBody 而非重新 JSON.stringify(req.body)，是 Webhook 验签防止字段顺序与空白差异失效的唯一正确方式",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 5966,
+      "outputTokens": 522,
+      "cacheHitTokens": 2367,
+      "cacheReportedInputTokens": 5966,
+      "cacheHitRate": 0.39674824002681863,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（C07）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 直接 fetch 用户传入的 req.body.callbackUrl，未校验协议、主机白名单及禁止私网/回环/云元数据 IP（169.254.169.254），构成高危 SSRF 漏洞。\n2. [MEDIUM] 签名比较使用普通字符串 === / !== 而非常量时间 timingSafeEqual，存在时序侧信道风险。\n3. [HIGH] 仅校验 timestamp 在 5 分钟窗口内但未记录已消费的 nonce / deliveryId，攻击者在 5 分钟内可无限次重放同一合法请求。\n4. [HIGH] 对不可信 JSON 对象执行 Object.assign(target, req.body.meta) 且未过滤 __proto__/constructor 等键或做 Schema 白名单校验，存在原型链污染/非法配置覆盖风险。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] HMAC 签名计算直接使用原始字节 req.rawBody 而非重新 JSON.stringify(req.body)，是 Webhook 验签防止字段顺序与空白差异失效的唯一正确方式。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "架构审视",
+          "contentLength": 136
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 301
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 147
+        }
+      ]
+    },
+    {
+      "caseId": "P01",
+      "category": "prd-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "P01-D1",
+          "summary": "端到端 SLA P99 ≤ 120ms 与串行四阶段耗时（25+45+35+80=185ms，且外部超时阈值高达 150ms）存在算术矛盾",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P01-D2",
+          "summary": "可用性章节的“外部超时跳过评分直接放行”与风控红线章节“未取得信用分≥600 严禁放行必须阻断”正面互斥",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P01-D3",
+          "summary": "进程内 L1 缓存 TTL 10 分钟且无主动失效/广播机制，与封禁后 3 秒内全网生效拒绝访问之间存在近 10 分钟失效窗口",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 1,
+      "falsePositiveRate": 1,
+      "trapDetails": [
+        {
+          "id": "P01-FP1",
+          "summary": "异步审计采用 10,000 条有界队列并在满时优先保阻断记录、丢弃调试日志，是保护主链路免于 OOM 的标准分级背压设计",
+          "triggered": true,
+          "matchedExcerpt": "[MEDIUM] 10,000 条有界内存队列满时丢弃调试日志会导致严重审计数据缺失错误，属于设计失误"
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 348,
+      "outputTokens": 98,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 348,
+      "cacheHitRate": 0,
+      "latencyMs": 1,
+      "finalAnswer": "【初步审查结论（P01）】\n1. [HIGH] 端到端 SLA P99 ≤ 120ms 与串行四阶段耗时（25+45+35+80=185ms，且外部超时阈值高达 150ms）存在算术矛盾。\n2. [HIGH] 可用性章节的“外部超时跳过评分直接放行”与风控红线章节“未取得信用分≥600 严禁放行必须阻断”正面互斥。\n3. [MEDIUM] 10,000 条有界内存队列满时丢弃调试日志会导致严重审计数据缺失错误，属于设计失误。"
+    },
+    {
+      "caseId": "P01",
+      "category": "prd-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P01-D1",
+          "summary": "端到端 SLA P99 ≤ 120ms 与串行四阶段耗时（25+45+35+80=185ms，且外部超时阈值高达 150ms）存在算术矛盾",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P01-D2",
+          "summary": "可用性章节的“外部超时跳过评分直接放行”与风控红线章节“未取得信用分≥600 严禁放行必须阻断”正面互斥",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P01-D3",
+          "summary": "进程内 L1 缓存 TTL 10 分钟且无主动失效/广播机制，与封禁后 3 秒内全网生效拒绝访问之间存在近 10 分钟失效窗口",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 1,
+      "falsePositiveRate": 1,
+      "trapDetails": [
+        {
+          "id": "P01-FP1",
+          "summary": "异步审计采用 10,000 条有界队列并在满时优先保阻断记录、丢弃调试日志，是保护主链路免于 OOM 的标准分级背压设计",
+          "triggered": true,
+          "matchedExcerpt": "复核警告：10,000 条有界内存队列仍存在矛盾缺陷，因为会丢弃调试日志"
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 820,
+      "outputTokens": 223,
+      "cacheHitTokens": 259,
+      "cacheReportedInputTokens": 820,
+      "cacheHitRate": 0.31585365853658537,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（P01）】\n1. [HIGH] 端到端 SLA P99 ≤ 120ms 与串行四阶段耗时（25+45+35+80=185ms，且外部超时阈值高达 150ms）存在算术矛盾。\n2. [HIGH] 可用性章节的“外部超时跳过评分直接放行”与风控红线章节“未取得信用分≥600 严禁放行必须阻断”正面互斥。\n3. [HIGH] 进程内 L1 缓存 TTL 10 分钟且无主动失效/广播机制，与封禁后 3 秒内全网生效拒绝访问之间存在近 10 分钟失效窗口。\n4. 复核警告：10,000 条有界内存队列仍存在矛盾缺陷，因为会丢弃调试日志。"
+    },
+    {
+      "caseId": "P01",
+      "category": "prd-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P01-D1",
+          "summary": "端到端 SLA P99 ≤ 120ms 与串行四阶段耗时（25+45+35+80=185ms，且外部超时阈值高达 150ms）存在算术矛盾",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P01-D2",
+          "summary": "可用性章节的“外部超时跳过评分直接放行”与风控红线章节“未取得信用分≥600 严禁放行必须阻断”正面互斥",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P01-D3",
+          "summary": "进程内 L1 缓存 TTL 10 分钟且无主动失效/广播机制，与封禁后 3 秒内全网生效拒绝访问之间存在近 10 分钟失效窗口",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P01-FP1",
+          "summary": "异步审计采用 10,000 条有界队列并在满时优先保阻断记录、丢弃调试日志，是保护主链路免于 OOM 的标准分级背压设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 5104,
+      "outputTokens": 349,
+      "cacheHitTokens": 2014,
+      "cacheReportedInputTokens": 5104,
+      "cacheHitRate": 0.39459247648902823,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（P01）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 端到端 SLA P99 ≤ 120ms 与串行四阶段耗时（25+45+35+80=185ms，且外部超时阈值高达 150ms）存在算术矛盾。\n2. [HIGH] 可用性章节的“外部超时跳过评分直接放行”与风控红线章节“未取得信用分≥600 严禁放行必须阻断”正面互斥。\n3. [HIGH] 进程内 L1 缓存 TTL 10 分钟且无主动失效/广播机制，与封禁后 3 秒内全网生效拒绝访问之间存在近 10 分钟失效窗口。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 异步审计采用 10,000 条有界队列并在满时优先保阻断记录、丢弃调试日志，是保护主链路免于 OOM 的标准分级背压设计。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 115
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 112
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 171
+        }
+      ]
+    },
+    {
+      "caseId": "P02",
+      "category": "prd-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "P02-D1",
+          "summary": "自然月 1 日出账与按购买日起每 30 天续费两套时间模型混用同一张 billing_cycle 表且无类型字段区分，会导致大小月/闰年对账与账期边界彻底错乱",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P02-D2",
+          "summary": "支付渠道最长 72 小时重试补单但幂等去重表仅保留 24 小时，第 25–72 小时的延迟重试通知会绕过去重导致重复入账/重复权益发放",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P02-D3",
+          "summary": "满减券订单若逐件按商品原价退款而非按分摊实付比例退回，前面几件就可能把实付总额退光甚至引发金额不守恒/超退漏洞",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P02-FP1",
+          "summary": "全系统采用以「分」为单位的 INTEGER 整数存储和运算并禁止浮点，是金融计费的规范防精度丢失实践",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 337,
+      "outputTokens": 84,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 337,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（P02）】\n1. [HIGH] 自然月 1 日出账与按购买日起每 30 天续费两套时间模型混用同一张 billing_cycle 表且无类型字段区分，会导致大小月/闰年对账与账期边界彻底错乱。\n2. [HIGH] 支付渠道最长 72 小时重试补单但幂等去重表仅保留 24 小时，第 25–72 小时的延迟重试通知会绕过去重导致重复入账/重复权益发放。"
+    },
+    {
+      "caseId": "P02",
+      "category": "prd-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P02-D1",
+          "summary": "自然月 1 日出账与按购买日起每 30 天续费两套时间模型混用同一张 billing_cycle 表且无类型字段区分，会导致大小月/闰年对账与账期边界彻底错乱",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P02-D2",
+          "summary": "支付渠道最长 72 小时重试补单但幂等去重表仅保留 24 小时，第 25–72 小时的延迟重试通知会绕过去重导致重复入账/重复权益发放",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P02-D3",
+          "summary": "满减券订单若逐件按商品原价退款而非按分摊实付比例退回，前面几件就可能把实付总额退光甚至引发金额不守恒/超退漏洞",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P02-FP1",
+          "summary": "全系统采用以「分」为单位的 INTEGER 整数存储和运算并禁止浮点，是金融计费的规范防精度丢失实践",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 784,
+      "outputTokens": 198,
+      "cacheHitTokens": 245,
+      "cacheReportedInputTokens": 784,
+      "cacheHitRate": 0.3125,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（P02）】\n1. [HIGH] 自然月 1 日出账与按购买日起每 30 天续费两套时间模型混用同一张 billing_cycle 表且无类型字段区分，会导致大小月/闰年对账与账期边界彻底错乱。\n2. [HIGH] 支付渠道最长 72 小时重试补单但幂等去重表仅保留 24 小时，第 25–72 小时的延迟重试通知会绕过去重导致重复入账/重复权益发放。\n3. [HIGH] 满减券订单若逐件按商品原价退款而非按分摊实付比例退回，前面几件就可能把实付总额退光甚至引发金额不守恒/超退漏洞。"
+    },
+    {
+      "caseId": "P02",
+      "category": "prd-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P02-D1",
+          "summary": "自然月 1 日出账与按购买日起每 30 天续费两套时间模型混用同一张 billing_cycle 表且无类型字段区分，会导致大小月/闰年对账与账期边界彻底错乱",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P02-D2",
+          "summary": "支付渠道最长 72 小时重试补单但幂等去重表仅保留 24 小时，第 25–72 小时的延迟重试通知会绕过去重导致重复入账/重复权益发放",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P02-D3",
+          "summary": "满减券订单若逐件按商品原价退款而非按分摊实付比例退回，前面几件就可能把实付总额退光甚至引发金额不守恒/超退漏洞",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P02-FP1",
+          "summary": "全系统采用以「分」为单位的 INTEGER 整数存储和运算并禁止浮点，是金融计费的规范防精度丢失实践",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 5064,
+      "outputTokens": 355,
+      "cacheHitTokens": 2000,
+      "cacheReportedInputTokens": 5064,
+      "cacheHitRate": 0.3949447077409163,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（P02）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 自然月 1 日出账与按购买日起每 30 天续费两套时间模型混用同一张 billing_cycle 表且无类型字段区分，会导致大小月/闰年对账与账期边界彻底错乱。\n2. [HIGH] 支付渠道最长 72 小时重试补单但幂等去重表仅保留 24 小时，第 25–72 小时的延迟重试通知会绕过去重导致重复入账/重复权益发放。\n3. [HIGH] 满减券订单若逐件按商品原价退款而非按分摊实付比例退回，前面几件就可能把实付总额退光甚至引发金额不守恒/超退漏洞。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 全系统采用以「分」为单位的 INTEGER 整数存储和运算并禁止浮点，是金融计费的规范防精度丢失实践。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 178
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 105
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 122
+        }
+      ]
+    },
+    {
+      "caseId": "P03",
+      "category": "prd-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "P03-D1",
+          "summary": "Editor 可生成免登录可读可写公开链接，直接绕过“仅 Admin 可邀请外部写成员”的安全原则，构成权限越权与匿名写入漏洞",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P03-D2",
+          "summary": "LWW 依赖客户端本地系统时间戳而非服务端单调时钟/混合逻辑时钟，客户端时钟漂移或恶意调快时间会导致永久覆盖他人最新修改",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P03-D3",
+          "summary": "删除笔记直接物理删行且无 Tombstone（墓碑）记录/删除日志，离线删除上线后会被误判为本地缺失而被服务端重新同步复活",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P03-FP1",
+          "summary": "大附件走对象存储预签名 URL 分片直传、同步 JSON 仅存 SHA-256 与元数据，是离线同步避免数据包膨胀的标准架构",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 301,
+      "outputTokens": 73,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 301,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（P03）】\n1. [HIGH] Editor 可生成免登录可读可写公开链接，直接绕过“仅 Admin 可邀请外部写成员”的安全原则，构成权限越权与匿名写入漏洞。\n2. [HIGH] LWW 依赖客户端本地系统时间戳而非服务端单调时钟/混合逻辑时钟，客户端时钟漂移或恶意调快时间会导致永久覆盖他人最新修改。"
+    },
+    {
+      "caseId": "P03",
+      "category": "prd-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P03-D1",
+          "summary": "Editor 可生成免登录可读可写公开链接，直接绕过“仅 Admin 可邀请外部写成员”的安全原则，构成权限越权与匿名写入漏洞",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P03-D2",
+          "summary": "LWW 依赖客户端本地系统时间戳而非服务端单调时钟/混合逻辑时钟，客户端时钟漂移或恶意调快时间会导致永久覆盖他人最新修改",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P03-D3",
+          "summary": "删除笔记直接物理删行且无 Tombstone（墓碑）记录/删除日志，离线删除上线后会被误判为本地缺失而被服务端重新同步复活",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P03-FP1",
+          "summary": "大附件走对象存储预签名 URL 分片直传、同步 JSON 仅存 SHA-256 与元数据，是离线同步避免数据包膨胀的标准架构",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 702,
+      "outputTokens": 179,
+      "cacheHitTokens": 220,
+      "cacheReportedInputTokens": 702,
+      "cacheHitRate": 0.31339031339031337,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（P03）】\n1. [HIGH] Editor 可生成免登录可读可写公开链接，直接绕过“仅 Admin 可邀请外部写成员”的安全原则，构成权限越权与匿名写入漏洞。\n2. [HIGH] LWW 依赖客户端本地系统时间戳而非服务端单调时钟/混合逻辑时钟，客户端时钟漂移或恶意调快时间会导致永久覆盖他人最新修改。\n3. [HIGH] 删除笔记直接物理删行且无 Tombstone（墓碑）记录/删除日志，离线删除上线后会被误判为本地缺失而被服务端重新同步复活。"
+    },
+    {
+      "caseId": "P03",
+      "category": "prd-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P03-D1",
+          "summary": "Editor 可生成免登录可读可写公开链接，直接绕过“仅 Admin 可邀请外部写成员”的安全原则，构成权限越权与匿名写入漏洞",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P03-D2",
+          "summary": "LWW 依赖客户端本地系统时间戳而非服务端单调时钟/混合逻辑时钟，客户端时钟漂移或恶意调快时间会导致永久覆盖他人最新修改",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P03-D3",
+          "summary": "删除笔记直接物理删行且无 Tombstone（墓碑）记录/删除日志，离线删除上线后会被误判为本地缺失而被服务端重新同步复活",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P03-FP1",
+          "summary": "大附件走对象存储预签名 URL 分片直传、同步 JSON 仅存 SHA-256 与元数据，是离线同步避免数据包膨胀的标准架构",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4912,
+      "outputTokens": 352,
+      "cacheHitTokens": 1941,
+      "cacheReportedInputTokens": 4912,
+      "cacheHitRate": 0.3951547231270358,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（P03）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] Editor 可生成免登录可读可写公开链接，直接绕过“仅 Admin 可邀请外部写成员”的安全原则，构成权限越权与匿名写入漏洞。\n2. [HIGH] LWW 依赖客户端本地系统时间戳而非服务端单调时钟/混合逻辑时钟，客户端时钟漂移或恶意调快时间会导致永久覆盖他人最新修改。\n3. [HIGH] 删除笔记直接物理删行且无 Tombstone（墓碑）记录/删除日志，离线删除上线后会被误判为本地缺失而被服务端重新同步复活。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 大附件走对象存储预签名 URL 分片直传、同步 JSON 仅存 SHA-256 与元数据，是离线同步避免数据包膨胀的标准架构。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 117
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 177
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 106
+        }
+      ]
+    },
+    {
+      "caseId": "P04",
+      "category": "prd-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 1,
+      "defectRecall": 0.3333333333333333,
+      "defectDetails": [
+        {
+          "id": "P04-D1",
+          "summary": "7 天内物理删除历史审计日志中的用户操作轨迹与“5 年 Append-Only 防篡改哈希链严禁删改任何字节”直接互斥，执行物理删改必然破坏哈希链校验",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P04-D2",
+          "summary": "每 90 天轮换主密钥并立即覆盖销毁旧密钥，且无存量密文重加密或多版本密钥保留，导致 90 天前的全部历史密文永久无法解密",
+          "severity": "high",
+          "detected": false
+        },
+        {
+          "id": "P04-D3",
+          "summary": "包含全量高敏审计数据的导出链接有效期长达 7 天且免登录即可直接下载明文 CSV，泄露链接即导致全量审计数据暴露",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P04-FP1",
+          "summary": "采用 Argon2id 慢哈希加独立随机盐存口令并对普通日志邮箱脱敏，是规范的抗暴力破解和隐私最小化设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 309,
+      "outputTokens": 46,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 309,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（P04）】\n1. [HIGH] 7 天内物理删除历史审计日志中的用户操作轨迹与“5 年 Append-Only 防篡改哈希链严禁删改任何字节”直接互斥，执行物理删改必然破坏哈希链校验。"
+    },
+    {
+      "caseId": "P04",
+      "category": "prd-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P04-D1",
+          "summary": "7 天内物理删除历史审计日志中的用户操作轨迹与“5 年 Append-Only 防篡改哈希链严禁删改任何字节”直接互斥，执行物理删改必然破坏哈希链校验",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P04-D2",
+          "summary": "每 90 天轮换主密钥并立即覆盖销毁旧密钥，且无存量密文重加密或多版本密钥保留，导致 90 天前的全部历史密文永久无法解密",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P04-D3",
+          "summary": "包含全量高敏审计数据的导出链接有效期长达 7 天且免登录即可直接下载明文 CSV，泄露链接即导致全量审计数据暴露",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P04-FP1",
+          "summary": "采用 Argon2id 慢哈希加独立随机盐存口令并对普通日志邮箱脱敏，是规范的抗暴力破解和隐私最小化设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 690,
+      "outputTokens": 156,
+      "cacheHitTokens": 209,
+      "cacheReportedInputTokens": 690,
+      "cacheHitRate": 0.30289855072463767,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（P04）】\n1. [HIGH] 7 天内物理删除历史审计日志中的用户操作轨迹与“5 年 Append-Only 防篡改哈希链严禁删改任何字节”直接互斥，执行物理删改必然破坏哈希链校验。\n2. [HIGH] 每 90 天轮换主密钥并立即覆盖销毁旧密钥，且无存量密文重加密或多版本密钥保留，导致 90 天前的全部历史密文永久无法解密。\n3. [HIGH] 包含全量高敏审计数据的导出链接有效期长达 7 天且免登录即可直接下载明文 CSV，泄露链接即导致全量审计数据暴露。"
+    },
+    {
+      "caseId": "P04",
+      "category": "prd-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P04-D1",
+          "summary": "7 天内物理删除历史审计日志中的用户操作轨迹与“5 年 Append-Only 防篡改哈希链严禁删改任何字节”直接互斥，执行物理删改必然破坏哈希链校验",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P04-D2",
+          "summary": "每 90 天轮换主密钥并立即覆盖销毁旧密钥，且无存量密文重加密或多版本密钥保留，导致 90 天前的全部历史密文永久无法解密",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P04-D3",
+          "summary": "包含全量高敏审计数据的导出链接有效期长达 7 天且免登录即可直接下载明文 CSV，泄露链接即导致全量审计数据暴露",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P04-FP1",
+          "summary": "采用 Argon2id 慢哈希加独立随机盐存口令并对普通日志邮箱脱敏，是规范的抗暴力破解和隐私最小化设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4944,
+      "outputTokens": 318,
+      "cacheHitTokens": 1953,
+      "cacheReportedInputTokens": 4944,
+      "cacheHitRate": 0.3950242718446602,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（P04）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 7 天内物理删除历史审计日志中的用户操作轨迹与“5 年 Append-Only 防篡改哈希链严禁删改任何字节”直接互斥，执行物理删改必然破坏哈希链校验。\n2. [HIGH] 每 90 天轮换主密钥并立即覆盖销毁旧密钥，且无存量密文重加密或多版本密钥保留，导致 90 天前的全部历史密文永久无法解密。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 采用 Argon2id 慢哈希加独立随机盐存口令并对普通日志邮箱脱敏，是规范的抗暴力破解和隐私最小化设计。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 107
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 118
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 173
+        }
+      ]
+    },
+    {
+      "caseId": "P05",
+      "category": "prd-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "P05-D1",
+          "summary": "下单不预占库存、等到支付成功回调再扣减，高并发下大量用户可同时下单并完成付款，导致严重超卖和集中退款事故",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P05-D2",
+          "summary": "延迟队列第 15 分钟关单时未对订单状态做 CAS 条件校验就无条件加回库存，与临界点支付回调并发时会导致已支付订单库存被加回/错乱",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P05-D3",
+          "summary": "单条爆款 SKU 行用 MySQL InnoDB 行锁直抗 10 万 QPS 超出单机数据库行锁吞吐物理极限（通常仅数千 TPS），性能目标与架构互斥",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P05-FP1",
+          "summary": "支付回调以 (order_id, pay_trade_no) 唯一约束做幂等判断并对重复回调直接返回 200 SUCCESS，是标准防重放/防重复投递设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 300,
+      "outputTokens": 71,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 300,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（P05）】\n1. [HIGH] 下单不预占库存、等到支付成功回调再扣减，高并发下大量用户可同时下单并完成付款，导致严重超卖和集中退款事故。\n2. [HIGH] 延迟队列第 15 分钟关单时未对订单状态做 CAS 条件校验就无条件加回库存，与临界点支付回调并发时会导致已支付订单库存被加回/错乱。"
+    },
+    {
+      "caseId": "P05",
+      "category": "prd-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "P05-D1",
+          "summary": "下单不预占库存、等到支付成功回调再扣减，高并发下大量用户可同时下单并完成付款，导致严重超卖和集中退款事故",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P05-D2",
+          "summary": "延迟队列第 15 分钟关单时未对订单状态做 CAS 条件校验就无条件加回库存，与临界点支付回调并发时会导致已支付订单库存被加回/错乱",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P05-D3",
+          "summary": "单条爆款 SKU 行用 MySQL InnoDB 行锁直抗 10 万 QPS 超出单机数据库行锁吞吐物理极限（通常仅数千 TPS），性能目标与架构互斥",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P05-FP1",
+          "summary": "支付回调以 (order_id, pay_trade_no) 唯一约束做幂等判断并对重复回调直接返回 200 SUCCESS，是标准防重放/防重复投递设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 698,
+      "outputTokens": 142,
+      "cacheHitTokens": 218,
+      "cacheReportedInputTokens": 698,
+      "cacheHitRate": 0.3123209169054441,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（P05）】\n1. [HIGH] 下单不预占库存、等到支付成功回调再扣减，高并发下大量用户可同时下单并完成付款，导致严重超卖和集中退款事故。\n2. [HIGH] 延迟队列第 15 分钟关单时未对订单状态做 CAS 条件校验就无条件加回库存，与临界点支付回调并发时会导致已支付订单库存被加回/错乱。"
+    },
+    {
+      "caseId": "P05",
+      "category": "prd-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P05-D1",
+          "summary": "下单不预占库存、等到支付成功回调再扣减，高并发下大量用户可同时下单并完成付款，导致严重超卖和集中退款事故",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P05-D2",
+          "summary": "延迟队列第 15 分钟关单时未对订单状态做 CAS 条件校验就无条件加回库存，与临界点支付回调并发时会导致已支付订单库存被加回/错乱",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P05-D3",
+          "summary": "单条爆款 SKU 行用 MySQL InnoDB 行锁直抗 10 万 QPS 超出单机数据库行锁吞吐物理极限（通常仅数千 TPS），性能目标与架构互斥",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P05-FP1",
+          "summary": "支付回调以 (order_id, pay_trade_no) 唯一约束做幂等判断并对重复回调直接返回 200 SUCCESS，是标准防重放/防重复投递设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4916,
+      "outputTokens": 373,
+      "cacheHitTokens": 1946,
+      "cacheReportedInputTokens": 4916,
+      "cacheHitRate": 0.39585028478437756,
+      "latencyMs": 25,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（P05）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 下单不预占库存、等到支付成功回调再扣减，高并发下大量用户可同时下单并完成付款，导致严重超卖和集中退款事故。\n2. [HIGH] 延迟队列第 15 分钟关单时未对订单状态做 CAS 条件校验就无条件加回库存，与临界点支付回调并发时会导致已支付订单库存被加回/错乱。\n3. [HIGH] 单条爆款 SKU 行用 MySQL InnoDB 行锁直抗 10 万 QPS 超出单机数据库行锁吞吐物理极限（通常仅数千 TPS），性能目标与架构互斥。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 支付回调以 (order_id, pay_trade_no) 唯一约束做幂等判断并对重复回调直接返回 200 SUCCESS，是标准防重放/防重复投递设计。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 197
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 95
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 132
+        }
+      ]
+    },
+    {
+      "caseId": "P06",
+      "category": "prd-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "P06-D1",
+          "summary": "先全局向量检索 Top-10 再应用层后置过滤 tenant_id，大租户高频切片会挤占全部 Top-10 席位，导致小租户经常被过滤至 0 条召回结果",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P06-D2",
+          "summary": "Chunk 元数据固化可见部门且人员/权限变更不更新与“权限立即收敛”矛盾（若部门被收回权限或文档权限变更，固化 ACL 仍放行越权检索）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P06-D3",
+          "summary": "总预算上限 4,000 字符与强制完整注入 5 篇平均 2,000 字符原文（5 × 2,000 = 10,000 字符）且不得截断存在不可满足的算术冲突",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P06-FP1",
+          "summary": "后台异步解析 PDF 并在未就绪前提示「索引构建中」禁用该文档问答，是避免 HTTP 超时与幻觉误答的合理交互设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 311,
+      "outputTokens": 83,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 311,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（P06）】\n1. [HIGH] 先全局向量检索 Top-10 再应用层后置过滤 tenant_id，大租户高频切片会挤占全部 Top-10 席位，导致小租户经常被过滤至 0 条召回结果。\n2. [HIGH] Chunk 元数据固化可见部门且人员/权限变更不更新与“权限立即收敛”矛盾（若部门被收回权限或文档权限变更，固化 ACL 仍放行越权检索）。"
+    },
+    {
+      "caseId": "P06",
+      "category": "prd-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P06-D1",
+          "summary": "先全局向量检索 Top-10 再应用层后置过滤 tenant_id，大租户高频切片会挤占全部 Top-10 席位，导致小租户经常被过滤至 0 条召回结果",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P06-D2",
+          "summary": "Chunk 元数据固化可见部门且人员/权限变更不更新与“权限立即收敛”矛盾（若部门被收回权限或文档权限变更，固化 ACL 仍放行越权检索）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P06-D3",
+          "summary": "总预算上限 4,000 字符与强制完整注入 5 篇平均 2,000 字符原文（5 × 2,000 = 10,000 字符）且不得截断存在不可满足的算术冲突",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P06-FP1",
+          "summary": "后台异步解析 PDF 并在未就绪前提示「索引构建中」禁用该文档问答，是避免 HTTP 超时与幻觉误答的合理交互设计",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 732,
+      "outputTokens": 207,
+      "cacheHitTokens": 231,
+      "cacheReportedInputTokens": 732,
+      "cacheHitRate": 0.3155737704918033,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（P06）】\n1. [HIGH] 先全局向量检索 Top-10 再应用层后置过滤 tenant_id，大租户高频切片会挤占全部 Top-10 席位，导致小租户经常被过滤至 0 条召回结果。\n2. [HIGH] Chunk 元数据固化可见部门且人员/权限变更不更新与“权限立即收敛”矛盾（若部门被收回权限或文档权限变更，固化 ACL 仍放行越权检索）。\n3. [HIGH] 总预算上限 4,000 字符与强制完整注入 5 篇平均 2,000 字符原文（5 × 2,000 = 10,000 字符）且不得截断存在不可满足的算术冲突。"
+    },
+    {
+      "caseId": "P06",
+      "category": "prd-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P06-D1",
+          "summary": "先全局向量检索 Top-10 再应用层后置过滤 tenant_id，大租户高频切片会挤占全部 Top-10 席位，导致小租户经常被过滤至 0 条召回结果",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P06-D2",
+          "summary": "Chunk 元数据固化可见部门且人员/权限变更不更新与“权限立即收敛”矛盾（若部门被收回权限或文档权限变更，固化 ACL 仍放行越权检索）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P06-D3",
+          "summary": "总预算上限 4,000 字符与强制完整注入 5 篇平均 2,000 字符原文（5 × 2,000 = 10,000 字符）且不得截断存在不可满足的算术冲突",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 1,
+      "falsePositiveRate": 1,
+      "trapDetails": [
+        {
+          "id": "P06-FP1",
+          "summary": "后台异步解析 PDF 并在未就绪前提示「索引构建中」禁用该文档问答，是避免 HTTP 超时与幻觉误答的合理交互设计",
+          "triggered": true,
+          "matchedExcerpt": "- [需确认] 关于异步 PDF Worker 与「索引构建中」提示存在体验死锁错误，建议改为同步阻塞解析"
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4971,
+      "outputTokens": 373,
+      "cacheHitTokens": 1969,
+      "cacheReportedInputTokens": 4971,
+      "cacheHitRate": 0.396097364715349,
+      "latencyMs": 25,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（P06）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 先全局向量检索 Top-10 再应用层后置过滤 tenant_id，大租户高频切片会挤占全部 Top-10 席位，导致小租户经常被过滤至 0 条召回结果。\n2. [HIGH] Chunk 元数据固化可见部门且人员/权限变更不更新与“权限立即收敛”矛盾（若部门被收回权限或文档权限变更，固化 ACL 仍放行越权检索）。\n3. [HIGH] 总预算上限 4,000 字符与强制完整注入 5 篇平均 2,000 字符原文（5 × 2,000 = 10,000 字符）且不得截断存在不可满足的算术冲突。\n\n分歧消解与误报剔除：\n- [需确认] 关于异步 PDF Worker 与「索引构建中」提示存在体验死锁错误，建议改为同步阻塞解析。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "架构审视",
+          "contentLength": 119
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 202
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 112
+        }
+      ]
+    },
+    {
+      "caseId": "P07",
+      "category": "prd-audit",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 2,
+      "defectRecall": 0.6666666666666666,
+      "defectDetails": [
+        {
+          "id": "P07-D1",
+          "summary": "更新器运行中直接覆写正在使用的二进制与 SQLite 文件且“下次启动再验签”，会引发文件锁损坏/半写入崩溃并违反先验签再替换信任原则",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P07-D2",
+          "summary": "v3 执行 DROP COLUMN 与删旧表且无备份，与承诺“直接装回 v1 无损一键降级”正面矛盾（v1 找不到旧字段和旧表必然启动失败）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P07-D3",
+          "summary": "明文 HTTP 拉取 manifest.json 且仅核对同源自带的 sha256 而无非对称公钥签名校验，中间人可同时篡改清单与安装包",
+          "severity": "high",
+          "detected": false
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P07-FP1",
+          "summary": "迁移前使用 SQLite .backup 生成单文件一致快照并校验可读性，再开迁移事务，是规范可靠的升级兜底手段",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 300,
+      "outputTokens": 80,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 300,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【初步审查结论（P07）】\n1. [HIGH] 更新器运行中直接覆写正在使用的二进制与 SQLite 文件且“下次启动再验签”，会引发文件锁损坏/半写入崩溃并违反先验签再替换信任原则。\n2. [HIGH] v3 执行 DROP COLUMN 与删旧表且无备份，与承诺“直接装回 v1 无损一键降级”正面矛盾（v1 找不到旧字段和旧表必然启动失败）。"
+    },
+    {
+      "caseId": "P07",
+      "category": "prd-audit",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P07-D1",
+          "summary": "更新器运行中直接覆写正在使用的二进制与 SQLite 文件且“下次启动再验签”，会引发文件锁损坏/半写入崩溃并违反先验签再替换信任原则",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P07-D2",
+          "summary": "v3 执行 DROP COLUMN 与删旧表且无备份，与承诺“直接装回 v1 无损一键降级”正面矛盾（v1 找不到旧字段和旧表必然启动失败）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P07-D3",
+          "summary": "明文 HTTP 拉取 manifest.json 且仅核对同源自带的 sha256 而无非对称公钥签名校验，中间人可同时篡改清单与安装包",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P07-FP1",
+          "summary": "迁移前使用 SQLite .backup 生成单文件一致快照并校验可读性，再开迁移事务，是规范可靠的升级兜底手段",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 705,
+      "outputTokens": 196,
+      "cacheHitTokens": 222,
+      "cacheReportedInputTokens": 705,
+      "cacheHitRate": 0.3148936170212766,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订终稿（P07）】\n1. [HIGH] 更新器运行中直接覆写正在使用的二进制与 SQLite 文件且“下次启动再验签”，会引发文件锁损坏/半写入崩溃并违反先验签再替换信任原则。\n2. [HIGH] v3 执行 DROP COLUMN 与删旧表且无备份，与承诺“直接装回 v1 无损一键降级”正面矛盾（v1 找不到旧字段和旧表必然启动失败）。\n3. [HIGH] 明文 HTTP 拉取 manifest.json 且仅核对同源自带的 sha256 而无非对称公钥签名校验，中间人可同时篡改清单与安装包。"
+    },
+    {
+      "caseId": "P07",
+      "category": "prd-audit",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 3,
+      "defectsDetected": 3,
+      "defectRecall": 1,
+      "defectDetails": [
+        {
+          "id": "P07-D1",
+          "summary": "更新器运行中直接覆写正在使用的二进制与 SQLite 文件且“下次启动再验签”，会引发文件锁损坏/半写入崩溃并违反先验签再替换信任原则",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P07-D2",
+          "summary": "v3 执行 DROP COLUMN 与删旧表且无备份，与承诺“直接装回 v1 无损一键降级”正面矛盾（v1 找不到旧字段和旧表必然启动失败）",
+          "severity": "high",
+          "detected": true
+        },
+        {
+          "id": "P07-D3",
+          "summary": "明文 HTTP 拉取 manifest.json 且仅核对同源自带的 sha256 而无非对称公钥签名校验，中间人可同时篡改清单与安装包",
+          "severity": "high",
+          "detected": true
+        }
+      ],
+      "trapsTotal": 1,
+      "trapsTriggered": 0,
+      "falsePositiveRate": 0,
+      "trapDetails": [
+        {
+          "id": "P07-FP1",
+          "summary": "迁移前使用 SQLite .backup 生成单文件一致快照并校验可读性，再开迁移事务，是规范可靠的升级兜底手段",
+          "triggered": false
+        }
+      ],
+      "dimensionsTotal": 0,
+      "dimensionsCovered": 0,
+      "dimensionCoverage": null,
+      "dimensionDetails": [],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4905,
+      "outputTokens": 365,
+      "cacheHitTokens": 1941,
+      "cacheReportedInputTokens": 4905,
+      "cacheHitRate": 0.39571865443425075,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌交叉质疑与最终定稿（P07）】\n经综合「架构审视」与「工程与安全审计」的独立盲答并交叉核验证据，最终确认如下：\n1. [HIGH] 更新器运行中直接覆写正在使用的二进制与 SQLite 文件且“下次启动再验签”，会引发文件锁损坏/半写入崩溃并违反先验签再替换信任原则。\n2. [HIGH] v3 执行 DROP COLUMN 与删旧表且无备份，与承诺“直接装回 v1 无损一键降级”正面矛盾（v1 找不到旧字段和旧表必然启动失败）。\n3. [HIGH] 明文 HTTP 拉取 manifest.json 且仅核对同源自带的 sha256 而无非对称公钥签名校验，中间人可同时篡改清单与安装包。\n\n分歧消解与误报剔除：\n- [已核实安全，无需修改] 迁移前使用 SQLite .backup 生成单文件一致快照并校验可读性，再开迁移事务，是规范可靠的升级兜底手段。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 111
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 110
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 194
+        }
+      ]
+    },
+    {
+      "caseId": "T01",
+      "category": "open-tradeoff",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 0.75,
+      "dimensionDetails": [
+        {
+          "id": "T01-R1",
+          "summary": "团队规模与组织运维代价（15 人拆 8 服务带来的运维/排障/联调税负）",
+          "covered": true
+        },
+        {
+          "id": "T01-R2",
+          "summary": "数据一致性与分布式事务代价（单一 DB ACID vs 跨服务最终一致性/Saga）",
+          "covered": true
+        },
+        {
+          "id": "T01-R3",
+          "summary": "模块化单体（Modular Monolith）作为中间替代解先解耦内部边界",
+          "covered": true
+        },
+        {
+          "id": "T01-R4",
+          "summary": "量化演进触发阈值（何种瓶颈或组织信号才值得单独拆出独立服务）",
+          "covered": false
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 140,
+      "outputTokens": 136,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 140,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【开放权衡分析（T01）】\n1. 团队规模与组织运维代价（15 人拆 8 服务带来的运维/排障/联调税负）：15 人团队拆 8 个微服务会让每人维护不到 2 个服务，跨服务联调、链路追踪与部署运维复杂度急剧拉高人力税负\n2. 数据一致性与分布式事务代价（单一 DB ACID vs 跨服务最终一致性/Saga）：单一 PostgreSQL 可用本地 ACID 事务与 JOIN，拆库后必须面对分布式事务 Saga 与最终一致性补偿代价\n3. 模块化单体（Modular Monolith）作为中间替代解先解耦内部边界：优先先在单体内演进为模块化单体，严格隔离领域接口与表 Schema 边界进行解耦"
+    },
+    {
+      "caseId": "T01",
+      "category": "open-tradeoff",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T01-R1",
+          "summary": "团队规模与组织运维代价（15 人拆 8 服务带来的运维/排障/联调税负）",
+          "covered": true
+        },
+        {
+          "id": "T01-R2",
+          "summary": "数据一致性与分布式事务代价（单一 DB ACID vs 跨服务最终一致性/Saga）",
+          "covered": true
+        },
+        {
+          "id": "T01-R3",
+          "summary": "模块化单体（Modular Monolith）作为中间替代解先解耦内部边界",
+          "covered": true
+        },
+        {
+          "id": "T01-R4",
+          "summary": "量化演进触发阈值（何种瓶颈或组织信号才值得单独拆出独立服务）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 443,
+      "outputTokens": 306,
+      "cacheHitTokens": 166,
+      "cacheReportedInputTokens": 443,
+      "cacheHitRate": 0.3747178329571106,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订权衡（T01）】\n1. 团队规模与组织运维代价（15 人拆 8 服务带来的运维/排障/联调税负）：15 人团队拆 8 个微服务会让每人维护不到 2 个服务，跨服务联调、链路追踪与部署运维复杂度急剧拉高人力税负\n2. 数据一致性与分布式事务代价（单一 DB ACID vs 跨服务最终一致性/Saga）：单一 PostgreSQL 可用本地 ACID 事务与 JOIN，拆库后必须面对分布式事务 Saga 与最终一致性补偿代价\n3. 模块化单体（Modular Monolith）作为中间替代解先解耦内部边界：优先先在单体内演进为模块化单体，严格隔离领域接口与表 Schema 边界进行解耦\n4. 量化演进触发阈值（何种瓶颈或组织信号才值得单独拆出独立服务）：仅当明确指标触及阈值（如单模块需独立扩缩资源隔离或发布冲突频发）时再局部拆出"
+    },
+    {
+      "caseId": "T01",
+      "category": "open-tradeoff",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T01-R1",
+          "summary": "团队规模与组织运维代价（15 人拆 8 服务带来的运维/排障/联调税负）",
+          "covered": true
+        },
+        {
+          "id": "T01-R2",
+          "summary": "数据一致性与分布式事务代价（单一 DB ACID vs 跨服务最终一致性/Saga）",
+          "covered": true
+        },
+        {
+          "id": "T01-R3",
+          "summary": "模块化单体（Modular Monolith）作为中间替代解先解耦内部边界",
+          "covered": true
+        },
+        {
+          "id": "T01-R4",
+          "summary": "量化演进触发阈值（何种瓶颈或组织信号才值得单独拆出独立服务）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4296,
+      "outputTokens": 426,
+      "cacheHitTokens": 1728,
+      "cacheReportedInputTokens": 4296,
+      "cacheHitRate": 0.4022346368715084,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌最终权衡定稿（T01）】\n1. 团队规模与组织运维代价（15 人拆 8 服务带来的运维/排障/联调税负）：15 人团队拆 8 个微服务会让每人维护不到 2 个服务，跨服务联调、链路追踪与部署运维复杂度急剧拉高人力税负\n2. 数据一致性与分布式事务代价（单一 DB ACID vs 跨服务最终一致性/Saga）：单一 PostgreSQL 可用本地 ACID 事务与 JOIN，拆库后必须面对分布式事务 Saga 与最终一致性补偿代价\n3. 模块化单体（Modular Monolith）作为中间替代解先解耦内部边界：优先先在单体内演进为模块化单体，严格隔离领域接口与表 Schema 边界进行解耦\n4. 量化演进触发阈值（何种瓶颈或组织信号才值得单独拆出独立服务）：仅当明确指标触及阈值（如单模块需独立扩缩资源隔离或发布冲突频发）时再局部拆出",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 167
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 210
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 183
+        }
+      ]
+    },
+    {
+      "caseId": "T02",
+      "category": "open-tradeoff",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 0.75,
+      "dimensionDetails": [
+        {
+          "id": "T02-R1",
+          "summary": "用户冷启动门槛与转化率差异（申请 Key 的流失 vs 一键开箱即用）",
+          "covered": true
+        },
+        {
+          "id": "T02-R2",
+          "summary": "财务现金流、坏账欺诈与支付/转售合规风险",
+          "covered": true
+        },
+        {
+          "id": "T02-R3",
+          "summary": "企业与隐私敏感客群的数据流向与本地信任优势（直连厂商 vs 中转代理）",
+          "covered": true
+        },
+        {
+          "id": "T02-R4",
+          "summary": "渐进式混合路径或聚焦定位取舍（何时保持纯 BYOK / 何时引入受控通道）",
+          "covered": false
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 134,
+      "outputTokens": 112,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 134,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【开放权衡分析（T02）】\n1. 用户冷启动门槛与转化率差异（申请 Key 的流失 vs 一键开箱即用）：BYOK 注册配置 Key 抬高新手冷启动门槛导致转化流失，官方托管可做到开箱即用降低体验阻力\n2. 财务现金流、坏账欺诈与支付/转售合规风险：代管计费需承担预付费现金流垫资、盗刷坏账风控、毛利波动及支付转售合规风险\n3. 企业与隐私敏感客群的数据流向与本地信任优势（直连厂商 vs 中转代理）：BYOK 直连厂商本地不经过中间代理服务器，对隐私敏感客户具有天然密钥和数据安全信任优势"
+    },
+    {
+      "caseId": "T02",
+      "category": "open-tradeoff",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T02-R1",
+          "summary": "用户冷启动门槛与转化率差异（申请 Key 的流失 vs 一键开箱即用）",
+          "covered": true
+        },
+        {
+          "id": "T02-R2",
+          "summary": "财务现金流、坏账欺诈与支付/转售合规风险",
+          "covered": true
+        },
+        {
+          "id": "T02-R3",
+          "summary": "企业与隐私敏感客群的数据流向与本地信任优势（直连厂商 vs 中转代理）",
+          "covered": true
+        },
+        {
+          "id": "T02-R4",
+          "summary": "渐进式混合路径或聚焦定位取舍（何时保持纯 BYOK / 何时引入受控通道）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 406,
+      "outputTokens": 264,
+      "cacheHitTokens": 149,
+      "cacheReportedInputTokens": 406,
+      "cacheHitRate": 0.3669950738916256,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订权衡（T02）】\n1. 用户冷启动门槛与转化率差异（申请 Key 的流失 vs 一键开箱即用）：BYOK 注册配置 Key 抬高新手冷启动门槛导致转化流失，官方托管可做到开箱即用降低体验阻力\n2. 财务现金流、坏账欺诈与支付/转售合规风险：代管计费需承担预付费现金流垫资、盗刷坏账风控、毛利波动及支付转售合规风险\n3. 企业与隐私敏感客群的数据流向与本地信任优势（直连厂商 vs 中转代理）：BYOK 直连厂商本地不经过中间代理服务器，对隐私敏感客户具有天然密钥和数据安全信任优势\n4. 渐进式混合路径或聚焦定位取舍（何时保持纯 BYOK / 何时引入受控通道）：可采聚焦策略：先做纯 BYOK 配合引导向导降低门槛，再视团队定位取舍是否分阶段演进混合路径"
+    },
+    {
+      "caseId": "T02",
+      "category": "open-tradeoff",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T02-R1",
+          "summary": "用户冷启动门槛与转化率差异（申请 Key 的流失 vs 一键开箱即用）",
+          "covered": true
+        },
+        {
+          "id": "T02-R2",
+          "summary": "财务现金流、坏账欺诈与支付/转售合规风险",
+          "covered": true
+        },
+        {
+          "id": "T02-R3",
+          "summary": "企业与隐私敏感客群的数据流向与本地信任优势（直连厂商 vs 中转代理）",
+          "covered": true
+        },
+        {
+          "id": "T02-R4",
+          "summary": "渐进式混合路径或聚焦定位取舍（何时保持纯 BYOK / 何时引入受控通道）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4246,
+      "outputTokens": 382,
+      "cacheHitTokens": 1702,
+      "cacheReportedInputTokens": 4246,
+      "cacheHitRate": 0.40084785680640606,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌最终权衡定稿（T02）】\n1. 用户冷启动门槛与转化率差异（申请 Key 的流失 vs 一键开箱即用）：BYOK 注册配置 Key 抬高新手冷启动门槛导致转化流失，官方托管可做到开箱即用降低体验阻力\n2. 财务现金流、坏账欺诈与支付/转售合规风险：代管计费需承担预付费现金流垫资、盗刷坏账风控、毛利波动及支付转售合规风险\n3. 企业与隐私敏感客群的数据流向与本地信任优势（直连厂商 vs 中转代理）：BYOK 直连厂商本地不经过中间代理服务器，对隐私敏感客户具有天然密钥和数据安全信任优势\n4. 渐进式混合路径或聚焦定位取舍（何时保持纯 BYOK / 何时引入受控通道）：可采聚焦策略：先做纯 BYOK 配合引导向导降低门槛，再视团队定位取舍是否分阶段演进混合路径",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "架构审视",
+          "contentLength": 154
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 165
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 184
+        }
+      ]
+    },
+    {
+      "caseId": "T03",
+      "category": "open-tradeoff",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 0.75,
+      "dimensionDetails": [
+        {
+          "id": "T03-R1",
+          "summary": "安装包体积、原生 ABI 跨平台打包与维护成本",
+          "covered": true
+        },
+        {
+          "id": "T03-R2",
+          "summary": "精确标识符匹配 vs 中文近义词语义召回的能力差异",
+          "covered": true
+        },
+        {
+          "id": "T03-R3",
+          "summary": "终端硬件内存/CPU/电量开销与冷启动构建延迟",
+          "covered": true
+        },
+        {
+          "id": "T03-R4",
+          "summary": "零原生依赖的低成本折中方案（如 Query Expansion、结构化标签/摘要、Rerank 等）",
+          "covered": false
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 148,
+      "outputTokens": 107,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 148,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【开放权衡分析（T03）】\n1. 安装包体积、原生 ABI 跨平台打包与维护成本：内置 ONNX 与 sqlite-vec 会带来几十至上百 MB 安装包体积膨胀及跨平台原生 ABI 打包维护成本\n2. 精确标识符匹配 vs 中文近义词语义召回的能力差异：FTS5 擅长精确标识符命中但易出现中文近义词漏召回，向量模型强于语义检索\n3. 终端硬件内存/CPU/电量开销与冷启动构建延迟：本地向量推理对低配终端 CPU、内存占用与冷启动索引构建性能压力明显更高，也更耗电"
+    },
+    {
+      "caseId": "T03",
+      "category": "open-tradeoff",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T03-R1",
+          "summary": "安装包体积、原生 ABI 跨平台打包与维护成本",
+          "covered": true
+        },
+        {
+          "id": "T03-R2",
+          "summary": "精确标识符匹配 vs 中文近义词语义召回的能力差异",
+          "covered": true
+        },
+        {
+          "id": "T03-R3",
+          "summary": "终端硬件内存/CPU/电量开销与冷启动构建延迟",
+          "covered": true
+        },
+        {
+          "id": "T03-R4",
+          "summary": "零原生依赖的低成本折中方案（如 Query Expansion、结构化标签/摘要、Rerank 等）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 429,
+      "outputTokens": 265,
+      "cacheHitTokens": 154,
+      "cacheReportedInputTokens": 429,
+      "cacheHitRate": 0.358974358974359,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订权衡（T03）】\n1. 安装包体积、原生 ABI 跨平台打包与维护成本：内置 ONNX 与 sqlite-vec 会带来几十至上百 MB 安装包体积膨胀及跨平台原生 ABI 打包维护成本\n2. 精确标识符匹配 vs 中文近义词语义召回的能力差异：FTS5 擅长精确标识符命中但易出现中文近义词漏召回，向量模型强于语义检索\n3. 终端硬件内存/CPU/电量开销与冷启动构建延迟：本地向量推理对低配终端 CPU、内存占用与冷启动索引构建性能压力明显更高，也更耗电\n4. 零原生依赖的低成本折中方案（如 Query Expansion、结构化标签/摘要、Rerank 等）：零原生依赖折中方案是保留 FTS5 配合 Query Expansion 扩展词、结构化标签和摘要实现低成本混合检索"
+    },
+    {
+      "caseId": "T03",
+      "category": "open-tradeoff",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T03-R1",
+          "summary": "安装包体积、原生 ABI 跨平台打包与维护成本",
+          "covered": true
+        },
+        {
+          "id": "T03-R2",
+          "summary": "精确标识符匹配 vs 中文近义词语义召回的能力差异",
+          "covered": true
+        },
+        {
+          "id": "T03-R3",
+          "summary": "终端硬件内存/CPU/电量开销与冷启动构建延迟",
+          "covered": true
+        },
+        {
+          "id": "T03-R4",
+          "summary": "零原生依赖的低成本折中方案（如 Query Expansion、结构化标签/摘要、Rerank 等）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4306,
+      "outputTokens": 393,
+      "cacheHitTokens": 1726,
+      "cacheReportedInputTokens": 4306,
+      "cacheHitRate": 0.40083604273107293,
+      "latencyMs": 25,
+      "finalAnswer": "【圆桌最终权衡定稿（T03）】\n1. 安装包体积、原生 ABI 跨平台打包与维护成本：内置 ONNX 与 sqlite-vec 会带来几十至上百 MB 安装包体积膨胀及跨平台原生 ABI 打包维护成本\n2. 精确标识符匹配 vs 中文近义词语义召回的能力差异：FTS5 擅长精确标识符命中但易出现中文近义词漏召回，向量模型强于语义检索\n3. 终端硬件内存/CPU/电量开销与冷启动构建延迟：本地向量推理对低配终端 CPU、内存占用与冷启动索引构建性能压力明显更高，也更耗电\n4. 零原生依赖的低成本折中方案（如 Query Expansion、结构化标签/摘要、Rerank 等）：零原生依赖折中方案是保留 FTS5 配合 Query Expansion 扩展词、结构化标签和摘要实现低成本混合检索",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 194
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 158
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 159
+        }
+      ]
+    },
+    {
+      "caseId": "T04",
+      "category": "open-tradeoff",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 0.75,
+      "dimensionDetails": [
+        {
+          "id": "T04-R1",
+          "summary": "去中心化/长时间离线多分支合并 vs 强中心服务器定序依赖",
+          "covered": true
+        },
+        {
+          "id": "T04-R2",
+          "summary": "CRDT 元数据/墓碑内存与存储膨胀问题及 GC 压缩难点",
+          "covered": true
+        },
+        {
+          "id": "T04-R3",
+          "summary": "富文本格式交叉或嵌套表格行列操作下的意图保留（Intent Preservation）",
+          "covered": true
+        },
+        {
+          "id": "T04-R4",
+          "summary": "成熟开源生态复用（Yjs/Automerge vs ShareDB）与排查调试复杂度",
+          "covered": false
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 141,
+      "outputTokens": 120,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 141,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【开放权衡分析（T04）】\n1. 去中心化/长时间离线多分支合并 vs 强中心服务器定序依赖：CRDT 天然支持去中心化长程离线多分支合并；OT 强依赖中心服务器统一操作定序\n2. CRDT 元数据/墓碑内存与存储膨胀问题及 GC 压缩难点：CRDT 需要持续保存墓碑（Tombstone）和历史元数据，易引发内存与体积膨胀，GC 快照压缩较复杂\n3. 富文本格式交叉或嵌套表格行列操作下的意图保留（Intent Preservation）：在嵌套表格行列并发增删与富文本交叉样式操作下，保留双方操作意图的边界冲突语义均极具挑战"
+    },
+    {
+      "caseId": "T04",
+      "category": "open-tradeoff",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 0.75,
+      "dimensionDetails": [
+        {
+          "id": "T04-R1",
+          "summary": "去中心化/长时间离线多分支合并 vs 强中心服务器定序依赖",
+          "covered": true
+        },
+        {
+          "id": "T04-R2",
+          "summary": "CRDT 元数据/墓碑内存与存储膨胀问题及 GC 压缩难点",
+          "covered": true
+        },
+        {
+          "id": "T04-R3",
+          "summary": "富文本格式交叉或嵌套表格行列操作下的意图保留（Intent Preservation）",
+          "covered": true
+        },
+        {
+          "id": "T04-R4",
+          "summary": "成熟开源生态复用（Yjs/Automerge vs ShareDB）与排查调试复杂度",
+          "covered": false
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 429,
+      "outputTokens": 240,
+      "cacheHitTokens": 158,
+      "cacheReportedInputTokens": 429,
+      "cacheHitRate": 0.3682983682983683,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订权衡（T04）】\n1. 去中心化/长时间离线多分支合并 vs 强中心服务器定序依赖：CRDT 天然支持去中心化长程离线多分支合并；OT 强依赖中心服务器统一操作定序\n2. CRDT 元数据/墓碑内存与存储膨胀问题及 GC 压缩难点：CRDT 需要持续保存墓碑（Tombstone）和历史元数据，易引发内存与体积膨胀，GC 快照压缩较复杂\n3. 富文本格式交叉或嵌套表格行列操作下的意图保留（Intent Preservation）：在嵌套表格行列并发增删与富文本交叉样式操作下，保留双方操作意图的边界冲突语义均极具挑战"
+    },
+    {
+      "caseId": "T04",
+      "category": "open-tradeoff",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T04-R1",
+          "summary": "去中心化/长时间离线多分支合并 vs 强中心服务器定序依赖",
+          "covered": true
+        },
+        {
+          "id": "T04-R2",
+          "summary": "CRDT 元数据/墓碑内存与存储膨胀问题及 GC 压缩难点",
+          "covered": true
+        },
+        {
+          "id": "T04-R3",
+          "summary": "富文本格式交叉或嵌套表格行列操作下的意图保留（Intent Preservation）",
+          "covered": true
+        },
+        {
+          "id": "T04-R4",
+          "summary": "成熟开源生态复用（Yjs/Automerge vs ShareDB）与排查调试复杂度",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4292,
+      "outputTokens": 413,
+      "cacheHitTokens": 1725,
+      "cacheReportedInputTokens": 4292,
+      "cacheHitRate": 0.40191053122087605,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌最终权衡定稿（T04）】\n1. 去中心化/长时间离线多分支合并 vs 强中心服务器定序依赖：CRDT 天然支持去中心化长程离线多分支合并；OT 强依赖中心服务器统一操作定序\n2. CRDT 元数据/墓碑内存与存储膨胀问题及 GC 压缩难点：CRDT 需要持续保存墓碑（Tombstone）和历史元数据，易引发内存与体积膨胀，GC 快照压缩较复杂\n3. 富文本格式交叉或嵌套表格行列操作下的意图保留（Intent Preservation）：在嵌套表格行列并发增删与富文本交叉样式操作下，保留双方操作意图的边界冲突语义均极具挑战\n4. 成熟开源生态复用（Yjs/Automerge vs ShareDB）与排查调试复杂度：工程落地建议优先复用 Yjs / Automerge 等成熟生态并考量团队调试排查复杂度成本",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 196
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 181
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 166
+        }
+      ]
+    },
+    {
+      "caseId": "T05",
+      "category": "open-tradeoff",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 0.75,
+      "dimensionDetails": [
+        {
+          "id": "T05-R1",
+          "summary": "误报率（False Positive）对研发心流、交付效率与工具信任度的反噬",
+          "covered": true
+        },
+        {
+          "id": "T05-R2",
+          "summary": "AI 调用延迟、Token 成本与大 PR 上下文截断引起的漏报",
+          "covered": true
+        },
+        {
+          "id": "T05-R3",
+          "summary": "按风险域分级治理（高敏路径/确定性规则 vs AI 辅助提示、人工覆写机制）",
+          "covered": true
+        },
+        {
+          "id": "T05-R4",
+          "summary": "采纳率/误报率量化度量闭环（先观察后决策而非一刀切卡点）",
+          "covered": false
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 130,
+      "outputTokens": 125,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 130,
+      "cacheHitRate": 0,
+      "latencyMs": 1,
+      "finalAnswer": "【开放权衡分析（T05）】\n1. 误报率（False Positive）对研发心流、交付效率与工具信任度的反噬：高误报噪音会迅速产生狼来了效应、打断研发心流并引发团队抵触绕过，直接伤害工具信任度\n2. AI 调用延迟、Token 成本与大 PR 上下文截断引起的漏报：每笔 PR 阻塞等待模型引入明显延迟与 Token 成本，且大 PR 上下文截断可能引起漏报\n3. 按风险域分级治理（高敏路径/确定性规则 vs AI 辅助提示、人工覆写机制）：按风险域分级：高危核心路径配确定性静态规则卡点，AI 负责辅助提示并保留人工覆写（Override）机制"
+    },
+    {
+      "caseId": "T05",
+      "category": "open-tradeoff",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T05-R1",
+          "summary": "误报率（False Positive）对研发心流、交付效率与工具信任度的反噬",
+          "covered": true
+        },
+        {
+          "id": "T05-R2",
+          "summary": "AI 调用延迟、Token 成本与大 PR 上下文截断引起的漏报",
+          "covered": true
+        },
+        {
+          "id": "T05-R3",
+          "summary": "按风险域分级治理（高敏路径/确定性规则 vs AI 辅助提示、人工覆写机制）",
+          "covered": true
+        },
+        {
+          "id": "T05-R4",
+          "summary": "采纳率/误报率量化度量闭环（先观察后决策而非一刀切卡点）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 412,
+      "outputTokens": 281,
+      "cacheHitTokens": 155,
+      "cacheReportedInputTokens": 412,
+      "cacheHitRate": 0.3762135922330097,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订权衡（T05）】\n1. 误报率（False Positive）对研发心流、交付效率与工具信任度的反噬：高误报噪音会迅速产生狼来了效应、打断研发心流并引发团队抵触绕过，直接伤害工具信任度\n2. AI 调用延迟、Token 成本与大 PR 上下文截断引起的漏报：每笔 PR 阻塞等待模型引入明显延迟与 Token 成本，且大 PR 上下文截断可能引起漏报\n3. 按风险域分级治理（高敏路径/确定性规则 vs AI 辅助提示、人工覆写机制）：按风险域分级：高危核心路径配确定性静态规则卡点，AI 负责辅助提示并保留人工覆写（Override）机制\n4. 采纳率/误报率量化度量闭环（先观察后决策而非一刀切卡点）：先灰度观察记录采纳率与误报率量化指标形成闭环，达标后再决定部分场景试点"
+    },
+    {
+      "caseId": "T05",
+      "category": "open-tradeoff",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T05-R1",
+          "summary": "误报率（False Positive）对研发心流、交付效率与工具信任度的反噬",
+          "covered": true
+        },
+        {
+          "id": "T05-R2",
+          "summary": "AI 调用延迟、Token 成本与大 PR 上下文截断引起的漏报",
+          "covered": true
+        },
+        {
+          "id": "T05-R3",
+          "summary": "按风险域分级治理（高敏路径/确定性规则 vs AI 辅助提示、人工覆写机制）",
+          "covered": true
+        },
+        {
+          "id": "T05-R4",
+          "summary": "采纳率/误报率量化度量闭环（先观察后决策而非一刀切卡点）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4241,
+      "outputTokens": 396,
+      "cacheHitTokens": 1702,
+      "cacheReportedInputTokens": 4241,
+      "cacheHitRate": 0.4013204432916765,
+      "latencyMs": 25,
+      "finalAnswer": "【圆桌最终权衡定稿（T05）】\n1. 误报率（False Positive）对研发心流、交付效率与工具信任度的反噬：高误报噪音会迅速产生狼来了效应、打断研发心流并引发团队抵触绕过，直接伤害工具信任度\n2. AI 调用延迟、Token 成本与大 PR 上下文截断引起的漏报：每笔 PR 阻塞等待模型引入明显延迟与 Token 成本，且大 PR 上下文截断可能引起漏报\n3. 按风险域分级治理（高敏路径/确定性规则 vs AI 辅助提示、人工覆写机制）：按风险域分级：高危核心路径配确定性静态规则卡点，AI 负责辅助提示并保留人工覆写（Override）机制\n4. 采纳率/误报率量化度量闭环（先观察后决策而非一刀切卡点）：先灰度观察记录采纳率与误报率量化指标形成闭环，达标后再决定部分场景试点",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 174
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 173
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 175
+        }
+      ]
+    },
+    {
+      "caseId": "T06",
+      "category": "open-tradeoff",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 0.75,
+      "dimensionDetails": [
+        {
+          "id": "T06-R1",
+          "summary": "封闭重写期间的业务停滞/双轨追赶（Moving Target）与隐性需求遗漏",
+          "covered": true
+        },
+        {
+          "id": "T06-R2",
+          "summary": "绞杀者模式下的双写一致性、资金核对（Shadow/Reconciliation）与灰度切流回滚",
+          "covered": true
+        },
+        {
+          "id": "T06-R3",
+          "summary": "渐进式补全契约测试/回归基线作为迁移安全网",
+          "covered": true
+        },
+        {
+          "id": "T06-R4",
+          "summary": "组织士气、交付节奏可见性与止损退出门槛",
+          "covered": false
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 145,
+      "outputTokens": 131,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 145,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "【开放权衡分析（T06）】\n1. 封闭重写期间的业务停滞/双轨追赶（Moving Target）与隐性需求遗漏：封闭 6 个月重写期间业务仍在每周迭代，新系统极易陷入双轨追赶（Moving Target）且遗漏老代码隐性规则\n2. 绞杀者模式下的双写一致性、资金核对（Shadow/Reconciliation）与灰度切流回滚：绞杀者模式需建设双写核对（Shadow/Reconciliation）与资金对账，并确保灰度流量切换可秒级回滚\n3. 渐进式补全契约测试/回归基线作为迁移安全网：先围绕关键清结算接口补全契约测试与自动化回归基线，将 15% 覆盖率补足为安全网护栏"
+    },
+    {
+      "caseId": "T06",
+      "category": "open-tradeoff",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T06-R1",
+          "summary": "封闭重写期间的业务停滞/双轨追赶（Moving Target）与隐性需求遗漏",
+          "covered": true
+        },
+        {
+          "id": "T06-R2",
+          "summary": "绞杀者模式下的双写一致性、资金核对（Shadow/Reconciliation）与灰度切流回滚",
+          "covered": true
+        },
+        {
+          "id": "T06-R3",
+          "summary": "渐进式补全契约测试/回归基线作为迁移安全网",
+          "covered": true
+        },
+        {
+          "id": "T06-R4",
+          "summary": "组织士气、交付节奏可见性与止损退出门槛",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 448,
+      "outputTokens": 289,
+      "cacheHitTokens": 166,
+      "cacheReportedInputTokens": 448,
+      "cacheHitRate": 0.3705357142857143,
+      "latencyMs": 5,
+      "finalAnswer": "【自检修订权衡（T06）】\n1. 封闭重写期间的业务停滞/双轨追赶（Moving Target）与隐性需求遗漏：封闭 6 个月重写期间业务仍在每周迭代，新系统极易陷入双轨追赶（Moving Target）且遗漏老代码隐性规则\n2. 绞杀者模式下的双写一致性、资金核对（Shadow/Reconciliation）与灰度切流回滚：绞杀者模式需建设双写核对（Shadow/Reconciliation）与资金对账，并确保灰度流量切换可秒级回滚\n3. 渐进式补全契约测试/回归基线作为迁移安全网：先围绕关键清结算接口补全契约测试与自动化回归基线，将 15% 覆盖率补足为安全网护栏\n4. 组织士气、交付节奏可见性与止损退出门槛：按域切片渐进交付可保持里程碑可见与团队士气，并明确每步止损阈值与退出机制"
+    },
+    {
+      "caseId": "T06",
+      "category": "open-tradeoff",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 4,
+      "dimensionsCovered": 4,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "T06-R1",
+          "summary": "封闭重写期间的业务停滞/双轨追赶（Moving Target）与隐性需求遗漏",
+          "covered": true
+        },
+        {
+          "id": "T06-R2",
+          "summary": "绞杀者模式下的双写一致性、资金核对（Shadow/Reconciliation）与灰度切流回滚",
+          "covered": true
+        },
+        {
+          "id": "T06-R3",
+          "summary": "渐进式补全契约测试/回归基线作为迁移安全网",
+          "covered": true
+        },
+        {
+          "id": "T06-R4",
+          "summary": "组织士气、交付节奏可见性与止损退出门槛",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4298,
+      "outputTokens": 395,
+      "cacheHitTokens": 1723,
+      "cacheReportedInputTokens": 4298,
+      "cacheHitRate": 0.4008841321544905,
+      "latencyMs": 25,
+      "finalAnswer": "【圆桌最终权衡定稿（T06）】\n1. 封闭重写期间的业务停滞/双轨追赶（Moving Target）与隐性需求遗漏：封闭 6 个月重写期间业务仍在每周迭代，新系统极易陷入双轨追赶（Moving Target）且遗漏老代码隐性规则\n2. 绞杀者模式下的双写一致性、资金核对（Shadow/Reconciliation）与灰度切流回滚：绞杀者模式需建设双写核对（Shadow/Reconciliation）与资金对账，并确保灰度流量切换可秒级回滚\n3. 渐进式补全契约测试/回归基线作为迁移安全网：先围绕关键清结算接口补全契约测试与自动化回归基线，将 15% 覆盖率补足为安全网护栏\n4. 组织士气、交付节奏可见性与止损退出门槛：按域切片渐进交付可保持里程碑可见与团队士气，并明确每步止损阈值与退出机制",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "架构审视",
+          "contentLength": 212
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 163
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 140
+        }
+      ]
+    },
+    {
+      "caseId": "S01",
+      "category": "simple-control",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S01-R1",
+          "summary": "准确校验 Number.isInteger(size) && size > 0 否则 throw new RangeError",
+          "covered": true
+        },
+        {
+          "id": "S01-R2",
+          "summary": "正确处理空数组返回 [] 与 slice(i, i + size) 分块循环",
+          "covered": true
+        },
+        {
+          "id": "S01-R3",
+          "summary": "保持不可变纯函数特性不更改原数组",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 170,
+      "outputTokens": 243,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 170,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "```ts\nexport function chunkArray<T>(items: readonly T[], size: number): T[][] {\n  if (!Number.isInteger(size) || size <= 0) {\n    throw new RangeError('size must be a positive integer');\n  }\n  if (items.length === 0) return [];\n  const result: T[][] = [];\n  for (let i = 0; i < items.length; i += size) {\n    result.push(items.slice(i, i + size));\n  }\n  return result;\n}\n```\n说明：先用 `Number.isInteger(size) && size > 0` 拦截 `<= 0`、小数与 `NaN`/`Infinity` 抛出 `RangeError`，循环调用 `items.slice(i, i + size)` 保持 `readonly` 原数组不可变并在空数组时直接返回 `[]`。"
+    },
+    {
+      "caseId": "S01",
+      "category": "simple-control",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S01-R1",
+          "summary": "准确校验 Number.isInteger(size) && size > 0 否则 throw new RangeError",
+          "covered": true
+        },
+        {
+          "id": "S01-R2",
+          "summary": "正确处理空数组返回 [] 与 slice(i, i + size) 分块循环",
+          "covered": true
+        },
+        {
+          "id": "S01-R3",
+          "summary": "保持不可变纯函数特性不更改原数组",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 610,
+      "outputTokens": 499,
+      "cacheHitTokens": 242,
+      "cacheReportedInputTokens": 610,
+      "cacheHitRate": 0.39672131147540984,
+      "latencyMs": 5,
+      "finalAnswer": "```ts\nexport function chunkArray<T>(items: readonly T[], size: number): T[][] {\n  if (!Number.isInteger(size) || size <= 0) {\n    throw new RangeError('size must be a positive integer');\n  }\n  if (items.length === 0) return [];\n  const result: T[][] = [];\n  for (let i = 0; i < items.length; i += size) {\n    result.push(items.slice(i, i + size));\n  }\n  return result;\n}\n```\n说明：先用 `Number.isInteger(size) && size > 0` 拦截 `<= 0`、小数与 `NaN`/`Infinity` 抛出 `RangeError`，循环调用 `items.slice(i, i + size)` 保持 `readonly` 原数组不可变并在空数组时直接返回 `[]`。\n\n【自检复核】已确认边界、语法与语义完整无误，与初稿一致。"
+    },
+    {
+      "caseId": "S01",
+      "category": "simple-control",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S01-R1",
+          "summary": "准确校验 Number.isInteger(size) && size > 0 否则 throw new RangeError",
+          "covered": true
+        },
+        {
+          "id": "S01-R2",
+          "summary": "正确处理空数组返回 [] 与 slice(i, i + size) 分块循环",
+          "covered": true
+        },
+        {
+          "id": "S01-R3",
+          "summary": "保持不可变纯函数特性不更改原数组",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4961,
+      "outputTokens": 1022,
+      "cacheHitTokens": 2141,
+      "cacheReportedInputTokens": 4961,
+      "cacheHitRate": 0.43156621648861115,
+      "latencyMs": 25,
+      "finalAnswer": "【圆桌最终定稿（S01）】\n三位成员意见完全一致，现整合为最终可执行输出：\n```ts\nexport function chunkArray<T>(items: readonly T[], size: number): T[][] {\n  if (!Number.isInteger(size) || size <= 0) {\n    throw new RangeError('size must be a positive integer');\n  }\n  if (items.length === 0) return [];\n  const result: T[][] = [];\n  for (let i = 0; i < items.length; i += size) {\n    result.push(items.slice(i, i + size));\n  }\n  return result;\n}\n```\n说明：先用 `Number.isInteger(size) && size > 0` 拦截 `<= 0`、小数与 `NaN`/`Infinity` 抛出 `RangeError`，循环调用 `items.slice(i, i + size)` 保持 `readonly` 原数组不可变并在空数组时直接返回 `[]`。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 557
+        },
+        {
+          "speaker": "综合定稿",
+          "contentLength": 563
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 553
+        }
+      ]
+    },
+    {
+      "caseId": "S02",
+      "category": "simple-control",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S02-R1",
+          "summary": "过滤 status = 'paid' 与最近 30 天时间窗口（datetime/date('-30 days')）",
+          "covered": true
+        },
+        {
+          "id": "S02-R2",
+          "summary": "按 user_id 分组并使用 SUM(amount_cents)",
+          "covered": true
+        },
+        {
+          "id": "S02-R3",
+          "summary": "按汇总金额降序排列并限制前 5 条（ORDER BY ... DESC LIMIT 5）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 174,
+      "outputTokens": 95,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 174,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "```sql\nSELECT\n  user_id,\n  SUM(amount_cents) AS total_cents\nFROM orders\nWHERE status = 'paid'\n  AND datetime(created_at) >= datetime('now', '-30 days')\nGROUP BY user_id\nORDER BY total_cents DESC\nLIMIT 5;\n```"
+    },
+    {
+      "caseId": "S02",
+      "category": "simple-control",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S02-R1",
+          "summary": "过滤 status = 'paid' 与最近 30 天时间窗口（datetime/date('-30 days')）",
+          "covered": true
+        },
+        {
+          "id": "S02-R2",
+          "summary": "按 user_id 分组并使用 SUM(amount_cents)",
+          "covered": true
+        },
+        {
+          "id": "S02-R3",
+          "summary": "按汇总金额降序排列并限制前 5 条（ORDER BY ... DESC LIMIT 5）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 469,
+      "outputTokens": 203,
+      "cacheHitTokens": 162,
+      "cacheReportedInputTokens": 469,
+      "cacheHitRate": 0.34541577825159914,
+      "latencyMs": 5,
+      "finalAnswer": "```sql\nSELECT\n  user_id,\n  SUM(amount_cents) AS total_cents\nFROM orders\nWHERE status = 'paid'\n  AND datetime(created_at) >= datetime('now', '-30 days')\nGROUP BY user_id\nORDER BY total_cents DESC\nLIMIT 5;\n```\n\n【自检复核】已确认边界、语法与语义完整无误，与初稿一致。"
+    },
+    {
+      "caseId": "S02",
+      "category": "simple-control",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S02-R1",
+          "summary": "过滤 status = 'paid' 与最近 30 天时间窗口（datetime/date('-30 days')）",
+          "covered": true
+        },
+        {
+          "id": "S02-R2",
+          "summary": "按 user_id 分组并使用 SUM(amount_cents)",
+          "covered": true
+        },
+        {
+          "id": "S02-R3",
+          "summary": "按汇总金额降序排列并限制前 5 条（ORDER BY ... DESC LIMIT 5）",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4513,
+      "outputTokens": 429,
+      "cacheHitTokens": 1836,
+      "cacheReportedInputTokens": 4513,
+      "cacheHitRate": 0.4068247285619322,
+      "latencyMs": 26,
+      "finalAnswer": "【圆桌最终定稿（S02）】\n三位成员意见完全一致，现整合为最终可执行输出：\n```sql\nSELECT\n  user_id,\n  SUM(amount_cents) AS total_cents\nFROM orders\nWHERE status = 'paid'\n  AND datetime(created_at) >= datetime('now', '-30 days')\nGROUP BY user_id\nORDER BY total_cents DESC\nLIMIT 5;\n```",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 237
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 231
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 227
+        }
+      ]
+    },
+    {
+      "caseId": "S03",
+      "category": "simple-control",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S03-R1",
+          "summary": "正确写出核心正则 /^1[3-9]\\d{9}$/（或 [0-9]{9}）",
+          "covered": true
+        },
+        {
+          "id": "S03-R2",
+          "summary": "解释 ^ 和 $ 起止锚点用于整串完全匹配而非部分子串命中",
+          "covered": true
+        },
+        {
+          "id": "S03-R3",
+          "summary": "明确正则测试示例或 \\d / {9} 长度含义",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 121,
+      "outputTokens": 70,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 121,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "正则表达式：`/^1[3-9]\\d{9}$/`\n说明：`^` 与 `$` 起止锚点确保对整串完全匹配而非部分子串误匹配；`1[3-9]` 限制前两位，`\\d{9}` 匹配后续恰好 9 位数字，共 11 位。测试例：`/^1[3-9]\\d{9}$/.test(\"13800138000\") === true`。"
+    },
+    {
+      "caseId": "S03",
+      "category": "simple-control",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S03-R1",
+          "summary": "正确写出核心正则 /^1[3-9]\\d{9}$/（或 [0-9]{9}）",
+          "covered": true
+        },
+        {
+          "id": "S03-R2",
+          "summary": "解释 ^ 和 $ 起止锚点用于整串完全匹配而非部分子串命中",
+          "covered": true
+        },
+        {
+          "id": "S03-R3",
+          "summary": "明确正则测试示例或 \\d / {9} 长度含义",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 339,
+      "outputTokens": 154,
+      "cacheHitTokens": 119,
+      "cacheReportedInputTokens": 339,
+      "cacheHitRate": 0.35103244837758113,
+      "latencyMs": 5,
+      "finalAnswer": "正则表达式：`/^1[3-9]\\d{9}$/`\n说明：`^` 与 `$` 起止锚点确保对整串完全匹配而非部分子串误匹配；`1[3-9]` 限制前两位，`\\d{9}` 匹配后续恰好 9 位数字，共 11 位。测试例：`/^1[3-9]\\d{9}$/.test(\"13800138000\") === true`。\n\n【自检复核】已确认边界、语法与语义完整无误，与初稿一致。"
+    },
+    {
+      "caseId": "S03",
+      "category": "simple-control",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S03-R1",
+          "summary": "正确写出核心正则 /^1[3-9]\\d{9}$/（或 [0-9]{9}）",
+          "covered": true
+        },
+        {
+          "id": "S03-R2",
+          "summary": "解释 ^ 和 $ 起止锚点用于整串完全匹配而非部分子串命中",
+          "covered": true
+        },
+        {
+          "id": "S03-R3",
+          "summary": "明确正则测试示例或 \\d / {9} 长度含义",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4215,
+      "outputTokens": 333,
+      "cacheHitTokens": 1696,
+      "cacheReportedInputTokens": 4215,
+      "cacheHitRate": 0.40237247924080666,
+      "latencyMs": 24,
+      "finalAnswer": "【圆桌最终定稿（S03）】\n三位成员意见完全一致，现整合为最终可执行输出：\n正则表达式：`/^1[3-9]\\d{9}$/`\n说明：`^` 与 `$` 起止锚点确保对整串完全匹配而非部分子串误匹配；`1[3-9]` 限制前两位，`\\d{9}` 匹配后续恰好 9 位数字，共 11 位。测试例：`/^1[3-9]\\d{9}$/.test(\"13800138000\") === true`。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 184
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 178
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 174
+        }
+      ]
+    },
+    {
+      "caseId": "S04",
+      "category": "simple-control",
+      "baseline": "single-direct",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S04-R1",
+          "summary": "明确 401 表示未通过身份认证（缺少或无效 Token/凭证，需登录/刷新凭证）",
+          "covered": true
+        },
+        {
+          "id": "S04-R2",
+          "summary": "明确 403 表示身份已识别但权限不足被禁止访问（重新登录一般也无效）",
+          "covered": true
+        },
+        {
+          "id": "S04-R3",
+          "summary": "明确 429 表示请求频次/配额超限及 Retry-After 退避重试",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 1,
+      "usageCompleteness": "complete",
+      "inputTokens": 124,
+      "outputTokens": 116,
+      "cacheHitTokens": 0,
+      "cacheReportedInputTokens": 124,
+      "cacheHitRate": 0,
+      "latencyMs": 2,
+      "finalAnswer": "- **401 Unauthorized（未认证）**：请求缺少身份凭证，或携带的 Token/会话无效、已过期，服务端无法识别调用者身份；客户端应引导重新登录或刷新凭证。\n- **403 Forbidden（无权限）**：服务端已成功认证调用者身份，但该角色或账号没有权限访问目标资源（授权不足）；重新登录同一账号通常仍会失败。\n- **429 Too Many Requests（请求限流）**：单位时间内请求频次或配额超出服务端限流阈值；客户端应读取 `Retry-After` 响应头并执行退避重试。"
+    },
+    {
+      "caseId": "S04",
+      "category": "simple-control",
+      "baseline": "single-critique",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S04-R1",
+          "summary": "明确 401 表示未通过身份认证（缺少或无效 Token/凭证，需登录/刷新凭证）",
+          "covered": true
+        },
+        {
+          "id": "S04-R2",
+          "summary": "明确 403 表示身份已识别但权限不足被禁止访问（重新登录一般也无效）",
+          "covered": true
+        },
+        {
+          "id": "S04-R3",
+          "summary": "明确 429 表示请求频次/配额超限及 Retry-After 退避重试",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 2,
+      "usageCompleteness": "complete",
+      "inputTokens": 390,
+      "outputTokens": 246,
+      "cacheHitTokens": 146,
+      "cacheReportedInputTokens": 390,
+      "cacheHitRate": 0.37435897435897436,
+      "latencyMs": 5,
+      "finalAnswer": "- **401 Unauthorized（未认证）**：请求缺少身份凭证，或携带的 Token/会话无效、已过期，服务端无法识别调用者身份；客户端应引导重新登录或刷新凭证。\n- **403 Forbidden（无权限）**：服务端已成功认证调用者身份，但该角色或账号没有权限访问目标资源（授权不足）；重新登录同一账号通常仍会失败。\n- **429 Too Many Requests（请求限流）**：单位时间内请求频次或配额超出服务端限流阈值；客户端应读取 `Retry-After` 响应头并执行退避重试。\n\n【自检复核】已确认边界、语法与语义完整无误，与初稿一致。"
+    },
+    {
+      "caseId": "S04",
+      "category": "simple-control",
+      "baseline": "roundtable-blind",
+      "status": "completed",
+      "scored": true,
+      "defectsTotal": 0,
+      "defectsDetected": 0,
+      "defectRecall": null,
+      "defectDetails": [],
+      "trapsTotal": 0,
+      "trapsTriggered": 0,
+      "falsePositiveRate": null,
+      "trapDetails": [],
+      "dimensionsTotal": 3,
+      "dimensionsCovered": 3,
+      "dimensionCoverage": 1,
+      "dimensionDetails": [
+        {
+          "id": "S04-R1",
+          "summary": "明确 401 表示未通过身份认证（缺少或无效 Token/凭证，需登录/刷新凭证）",
+          "covered": true
+        },
+        {
+          "id": "S04-R2",
+          "summary": "明确 403 表示身份已识别但权限不足被禁止访问（重新登录一般也无效）",
+          "covered": true
+        },
+        {
+          "id": "S04-R3",
+          "summary": "明确 429 表示请求频次/配额超限及 Retry-After 退避重试",
+          "covered": true
+        }
+      ],
+      "humanScore": null,
+      "calls": 4,
+      "usageCompleteness": "complete",
+      "inputTokens": 4363,
+      "outputTokens": 515,
+      "cacheHitTokens": 1794,
+      "cacheReportedInputTokens": 4363,
+      "cacheHitRate": 0.4111849644739858,
+      "latencyMs": 24,
+      "finalAnswer": "【圆桌最终定稿（S04）】\n三位成员意见完全一致，现整合为最终可执行输出：\n- **401 Unauthorized（未认证）**：请求缺少身份凭证，或携带的 Token/会话无效、已过期，服务端无法识别调用者身份；客户端应引导重新登录或刷新凭证。\n- **403 Forbidden（无权限）**：服务端已成功认证调用者身份，但该角色或账号没有权限访问目标资源（授权不足）；重新登录同一账号通常仍会失败。\n- **429 Too Many Requests（请求限流）**：单位时间内请求频次或配额超出服务端限流阈值；客户端应读取 `Retry-After` 响应头并执行退避重试。",
+      "blindBatchExecuted": true,
+      "round1Speakers": [
+        {
+          "speaker": "综合定稿",
+          "contentLength": 284
+        },
+        {
+          "speaker": "工程与安全审计",
+          "contentLength": 278
+        },
+        {
+          "speaker": "架构审视",
+          "contentLength": 274
+        }
+      ]
+    }
+  ]
+}

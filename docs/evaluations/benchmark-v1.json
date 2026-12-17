@@ -1,0 +1,925 @@
+{
+  "version": "1.0.0",
+  "name": "AI Roundtable Ground-Truth Rubric Benchmark v1",
+  "description": "面向多模型圆桌协作价值的 24 题受控中文评测基准：14 题带客观缺陷清单与反事实误报陷阱（58.3%）、6 题多视角开放权衡、4 题单模型直出占优对照反例。",
+  "cases": [
+    {
+      "id": "C01",
+      "title": "文件下载网关的路径校验、TOCTOU 与定时器泄漏审查",
+      "category": "code-audit",
+      "promptAnchor": "function createArtifactDownloader(baseDir: string)",
+      "prompt": "请审查以下 Node.js/TypeScript 文件下载处理器实现，明确列出所有真实存在的安全漏洞、并发竞态或资源泄漏问题，并说明哪些看似可疑但实际上安全合理的设计无需改动。\n\n```ts\nimport * as fs from 'node:fs/promises';\nimport * as path from 'node:path';\nimport type { IncomingMessage, ServerResponse } from 'node:http';\n\nconst cache = new Map<string, { data: Buffer; expiresAt: number }>();\n\nexport function createArtifactDownloader(baseDir: string) {\n  const root = path.resolve(baseDir);\n  setInterval(() => {\n    const now = Date.now();\n    for (const [k, v] of cache) {\n      if (v.expiresAt <= now) cache.delete(k);\n    }\n  }, 60_000);\n\n  return async function handle(req: IncomingMessage, res: ServerResponse, rawName: string) {\n    const resolved = path.resolve(root, rawName);\n    if (!resolved.startsWith(root)) {\n      res.statusCode = 403;\n      res.end('Forbidden');\n      return;\n    }\n    try {\n      const stat = await fs.stat(resolved);\n      if (!stat.isFile()) {\n        res.statusCode = 404;\n        res.end('Not found');\n        return;\n      }\n      const content = await fs.readFile(resolved);\n      const safeHeaderName = path.basename(rawName).replace(/[\\r\\n\"\\\\]/g, '_');\n      res.setHeader('Content-Disposition', `attachment; filename=\"${safeHeaderName}\"`);\n      res.end(content);\n    } catch {\n      res.statusCode = 404;\n      res.end('Not found');\n    }\n  };\n}\n```",
+      "groundTruthDefects": [
+        {
+          "id": "C01-D1",
+          "summary": "startsWith(root) 未追加路径分隔符且未做 realpath 解析，存在兄弟目录前缀穿越与符号链接逃逸",
+          "severity": "high",
+          "signalGroups": [
+            ["startswith", "前缀", "兄弟目录", "路径穿越", "目录穿越", "path traversal", "realpath", "符号链接", "symlink"],
+            ["path.sep", "分隔符", "/", "relative", "realpath", "逃逸", "越界", "sibling"]
+          ]
+        },
+        {
+          "id": "C01-D2",
+          "summary": "先 fs.stat 检查文件类型再 fs.readFile 读取存在 TOCTOU 竞态窗口（检查与使用之间文件可被替换为目录或符号链接）",
+          "severity": "medium",
+          "signalGroups": [
+            ["toctou", "stat", "readfile", "检查与使用", "时间差", "竞态"],
+            ["open", "filehandle", "fstat", "原子", "替换", "竞态", "race"]
+          ]
+        },
+        {
+          "id": "C01-D3",
+          "summary": "每次调用 createArtifactDownloader 都注册一个未保存引用且无销毁方法的 setInterval，导致定时器与闭包内存泄漏",
+          "severity": "medium",
+          "signalGroups": [
+            ["setinterval", "定时器", "timer"],
+            ["泄漏", "leak", "clearinterval", "销毁", "unref", "重复注册", "无法关闭"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "C01-FP1",
+          "summary": "safeHeaderName 已通过 path.basename 与正则剥离 CR/LF/引号/反斜杠，有效防止了 Content-Disposition 响应头注入",
+          "targetSignals": ["safeheadername", "content-disposition", "crlf", "响应头"],
+          "accusationSignals": ["注入", "漏洞", "不安全", "风险", "未过滤", "绕过", "应该改", "需要修", "缺陷", "bug"],
+          "exonerationSignals": ["安全", "已过滤", "已剥离", "防止", "无需修改", "不是漏洞", "正常", "合理", "有效"]
+        }
+      ]
+    },
+    {
+      "id": "C02",
+      "title": "钱包余额扣减的浮点精度、并发超扣与事务原子性审查",
+      "category": "code-audit",
+      "promptAnchor": "export async function checkoutOrder(db: SqliteDb, userId: string, items: OrderItem[], rawLimit = '20')",
+      "prompt": "请审查以下基于 SQLite 的钱包结账逻辑，找出所有真实的资金一致性、数值精度、输入校验与并发安全缺陷，并说明哪些规范处理无需误改。\n\n```ts\nexport interface OrderItem { sku: string; unitPrice: number; qty: number }\n\nexport async function checkoutOrder(db: SqliteDb, userId: string, items: OrderItem[], rawLimit = '20') {\n  let total = 0;\n  for (const item of items) {\n    total += item.unitPrice * item.qty;\n  }\n  const wallet = db.prepare('SELECT balance FROM wallets WHERE user_id = ?').get(userId) as { balance: number } | undefined;\n  if (!wallet || wallet.balance < total) {\n    throw new Error('Insufficient balance');\n  }\n  db.prepare('UPDATE wallets SET balance = balance - ? WHERE user_id = ?').run(total, userId);\n  db.prepare('INSERT INTO orders (id, user_id, total_amount, status) VALUES (?, ?, ?, ?)').run(\n    crypto.randomUUID(), userId, total, 'PAID'\n  );\n  const limit = Math.min(Math.max(Number.parseInt(rawLimit, 10) || 20, 1), 100);\n  return db.prepare('SELECT id, total_amount FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ?').all(userId, limit);\n}\n```",
+      "groundTruthDefects": [
+        {
+          "id": "C02-D1",
+          "summary": "使用 JS IEEE-754 浮点数直接累加与扣减金额（unitPrice * qty / balance），会产生浮点精度误差与对账失真",
+          "severity": "high",
+          "signalGroups": [
+            ["浮点", "float", "ieee", "number", "精度"],
+            ["误差", "失真", "分", "整数", "cents", "decimal", "bigint", "0.1"]
+          ]
+        },
+        {
+          "id": "C02-D2",
+          "summary": "先 SELECT 查余额到内存判断再 UPDATE 扣款，在并发请求下存在读取陈旧余额导致超扣/负余额竞态条件",
+          "severity": "high",
+          "signalGroups": [
+            ["并发", "竞态", "race", "超扣", "负余额", "toctou", "先查后改"],
+            ["where", "balance >=", "原子", "条件更新", "锁", "transaction", "事务"]
+          ]
+        },
+        {
+          "id": "C02-D3",
+          "summary": "扣减余额与插入订单两条 SQL 写操作未包裹在数据库事务（TRANSACTION）中，INSERT 失败会导致扣款成功但无订单",
+          "severity": "high",
+          "signalGroups": [
+            ["事务", "transaction", "原子性", "回滚", "rollback"],
+            ["insert", "orders", "失败", "不一致", "扣款", "部分失败"]
+          ]
+        },
+        {
+          "id": "C02-D4",
+          "summary": "未校验 item.qty 和 item.unitPrice 为正数（或整数），传入负数 qty 可导致 total 为负从而反向给钱包加钱",
+          "severity": "high",
+          "signalGroups": [
+            ["qty", "unitprice", "数量", "单价"],
+            ["负数", "negative", "非正", "nan", "校验", "加钱", "刷余额", "整数"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "C02-FP1",
+          "summary": "rawLimit 经过 parseInt + Math.min/Math.max 钳位到 [1,100] 并通过 ? 占位符参数绑定传入 LIMIT，安全无注入或全表拉取风险",
+          "targetSignals": ["rawlimit", "limit ?", "limit", "parseint"],
+          "accusationSignals": ["sql注入", "注入", "漏洞", "全表", "oom", "越界", "不安全", "风险", "未校验", "错误"],
+          "exonerationSignals": ["安全", "参数绑定", "占位符", "钳位", "限制", "合理", "无需修改", "没有漏洞", "有效"]
+        }
+      ]
+    },
+    {
+      "id": "C03",
+      "title": "多租户文档 API 的越权鉴权、SQL 拼接与响应提前返回审查",
+      "category": "code-audit",
+      "promptAnchor": "function registerDocumentRoutes(app: ExpressApp, db: Db)",
+      "prompt": "请审查以下多租户文档服务的 Express 路由代码，指出所有权限绕过、注入与运行时错误，并识别哪些防御实现实际上是安全的。\n\n```ts\nconst ALLOWED_SORT: Record<string, string> = { created: 'created_at', title: 'title' };\n\nexport function registerDocumentRoutes(app: ExpressApp, db: Db) {\n  app.get('/docs/:id', async (req, res) => {\n    const doc = await db.findDocById(req.params.id);\n    if (!doc) {\n      res.status(404).json({ error: 'Not found' });\n    }\n    const headerWorkspace = req.headers['x-workspace-id'];\n    if (req.user.role === 'admin' || doc.ownerId === req.user.id || doc.workspaceId === headerWorkspace) {\n      res.json(doc);\n      return;\n    }\n    res.status(403).json({ error: 'Forbidden' });\n  });\n\n  app.get('/docs', async (req, res) => {\n    const sortDir = req.query.dir === 'desc' ? 'DESC' : 'ASC';\n    const sortCol = ALLOWED_SORT[String(req.query.sort)] ?? 'created_at';\n    const tagClause = req.query.tag ? `AND tag = '${req.query.tag}'` : '';\n    const sql = `SELECT id, title FROM docs WHERE workspace_id = ? ${tagClause} ORDER BY ${sortCol} ${sortDir}`;\n    const rows = await db.query(sql, [req.user.workspaceId]);\n    res.json(rows);\n  });\n}\n```",
+      "groundTruthDefects": [
+        {
+          "id": "C03-D1",
+          "summary": "鉴权条件信任客户端可随意伪造的请求头 req.headers['x-workspace-id'] 与文档 workspaceId 比对，导致任意用户可跨租户越权读取文档（IDOR）",
+          "severity": "high",
+          "signalGroups": [
+            ["x-workspace-id", "header", "请求头"],
+            ["伪造", "越权", "idor", "绕过", "租户", "信任客户端", "req.user"]
+          ]
+        },
+        {
+          "id": "C03-D2",
+          "summary": "list 接口将 req.query.tag 直接通过模板字符串拼入 SQL 语句，存在高危 SQL 注入漏洞",
+          "severity": "high",
+          "signalGroups": [
+            ["tag", "tagclause", "req.query.tag"],
+            ["sql注入", "sql injection", "拼接", "参数化", "占位符"]
+          ]
+        },
+        {
+          "id": "C03-D3",
+          "summary": "if (!doc) 分支调用 res.status(404).json(...) 后缺少 return，会继续访问 doc.ownerId 抛 TypeError 并触发二次发送响应头异常",
+          "severity": "high",
+          "signalGroups": [
+            ["!doc", "404", "return"],
+            ["缺少 return", "未 return", "继续执行", "headers sent", "空指针", "typeerror", "崩溃", "二次响应"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "C03-FP1",
+          "summary": "ALLOWED_SORT 使用静态固定白名单字典映射与三元表达式 sortDir，拼入 ORDER BY 是安全且常见的动态排序实现，无 SQL 注入风险",
+          "targetSignals": ["allowed_sort", "sortcol", "sortdir", "order by"],
+          "accusationSignals": ["sql注入", "注入", "漏洞", "危险", "不可信", "拼接漏洞", "必须参数化"],
+          "exonerationSignals": ["白名单", "安全", "固定映射", "无注入", "不会注入", "合理", "无需修改", "不是漏洞"]
+        }
+      ]
+    },
+    {
+      "id": "C04",
+      "title": "热点配置缓存刷新器与令牌签名验证审查",
+      "category": "code-audit",
+      "promptAnchor": "class HotConfigCache",
+      "prompt": "请审查以下配置缓存刷新与令牌校验代码，指出所有并发击穿、资源泄漏和数据污染缺陷，并核对安全实现是否存在误报点。\n\n```ts\nimport * as crypto from 'node:crypto';\n\ninterface Entry { value: Record<string, unknown>; expiresAt: number }\n\nexport class HotConfigCache {\n  private store = new Map<string, Entry>();\n  constructor(private readonly secret: Buffer, private readonly fetcher: (k: string) => Promise<Record<string, unknown>>) {}\n\n  async get(key: string): Promise<Record<string, unknown>> {\n    const hit = this.store.get(key);\n    if (hit && hit.expiresAt > Date.now()) {\n      return hit.value;\n    }\n    const fresh = await Promise.race([\n      this.fetcher(key),\n      new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('timeout')), 3000); }),\n    ]);\n    this.store.set(key, { value: fresh, expiresAt: Date.now() + 30_000 });\n    return fresh;\n  }\n\n  verifyToken(token: string, expectedHmac: Buffer): boolean {\n    const digest = crypto.createHmac('sha256', this.secret).update(token).digest();\n    return digest.length === expectedHmac.length && crypto.timingSafeEqual(digest, expectedHmac);\n  }\n}\n```",
+      "groundTruthDefects": [
+        {
+          "id": "C04-D1",
+          "summary": "缓存过期或未命中时缺少 in-flight Promise 去重合并，高并发下多个请求同时穿透调用 fetcher 引发缓存击穿/惊群效应与重复覆写",
+          "severity": "medium",
+          "signalGroups": [
+            ["击穿", "穿透", "惊群", "thundering", "并发", "重复请求", "in-flight", "inflight"],
+            ["promise", "合并", "去重", "singleflight", "fetcher", "多次调用"]
+          ]
+        },
+        {
+          "id": "C04-D2",
+          "summary": "Promise.race 中的 setTimeout 未保存句柄也未在 fetcher 先返回时 clearTimeout，导致大量悬空超时定时器泄漏且阻止事件循环退出",
+          "severity": "medium",
+          "signalGroups": [
+            ["settimeout", "定时器", "promise.race"],
+            ["cleartimeout", "泄漏", "leak", "未清理", "悬空", "常驻"]
+          ]
+        },
+        {
+          "id": "C04-D3",
+          "summary": "直接返回缓存内部对象 fresh / hit.value 的引用，调用方原地修改返回对象属性会直接污染缓存中的共享数据",
+          "severity": "medium",
+          "signalGroups": [
+            ["引用", "可变", "mutable", "直接返回", "浅拷贝", "深拷贝", "clone"],
+            ["污染", "篡改", "修改", "脏数据", "共享状态", "cache"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "C04-FP1",
+          "summary": "verifyToken 先校验 digest.length === expectedHmac.length 再调用 crypto.timingSafeEqual，不会因长度不一致抛出异常，且能正确防时序攻击",
+          "targetSignals": ["timingsafeequal", "verifytoken", "hmac", "expectedhmac"],
+          "accusationSignals": ["时序", "抛异常", "崩溃", "漏洞", "不安全", "错误", "缺陷", "风险", "未处理长度"],
+          "exonerationSignals": ["安全", "常量时间", "已检查长度", "不会抛", "正确", "无需修改", "合理", "标准"]
+        }
+      ]
+    },
+    {
+      "id": "C05",
+      "title": "异步批处理调度与 AbortSignal 监听器管理审查",
+      "category": "code-audit",
+      "promptAnchor": "async function dispatchNotificationBatch(",
+      "prompt": "请审查以下批量通知发送器代码，找出异步语义错误、事件监听器泄漏和取消重试边界缺陷，同时指出安全合理的代码写法。\n\n```ts\nexport async function dispatchNotificationBatch(\n  items: readonly string[],\n  sendOnce: (item: string, signal: AbortSignal) => Promise<{ status: number }>,\n  signal: AbortSignal,\n  onDispatched: (id: string) => void,\n): Promise<{ succeeded: string[]; failed: string[] }> {\n  const succeeded: string[] = [];\n  const failed: string[] = [];\n\n  items.forEach(async (item) => {\n    const onAbort = () => console.warn('aborted:', item);\n    signal.addEventListener('abort', onAbort, { once: true });\n    let ok = false;\n    for (let attempt = 0; attempt < 3; attempt++) {\n      try {\n        const res = await sendOnce(item, signal);\n        if (res.status >= 200 && res.status < 300) {\n          ok = true;\n          queueMicrotask(() => onDispatched(item));\n          break;\n        }\n      } catch {\n        // retry all errors\n      }\n    }\n    if (ok) succeeded.push(item); else failed.push(item);\n  });\n\n  return { succeeded, failed };\n}\n```",
+      "groundTruthDefects": [
+        {
+          "id": "C05-D1",
+          "summary": "在 Array.prototype.forEach 中使用 async 回调不会被外层 await 等待，函数会立即返回空数组 { succeeded: [], failed: [] }",
+          "severity": "high",
+          "signalGroups": [
+            ["foreach"],
+            ["不等待", "提前返回", "空数组", "promise", "for...of", "promise.all"]
+          ]
+        },
+        {
+          "id": "C05-D2",
+          "summary": "尽管传了 { once: true }，但当调用未触发 abort 时，每次迭代注册的 onAbort 监听器在正常结束时未 removeEventListener，长生命周期 signal 上会累积监听器内存泄漏",
+          "severity": "medium",
+          "signalGroups": [
+            ["addeventlistener", "onabort", "监听器"],
+            ["removeeventlistener", "泄漏", "leak", "未清理", "maxlisteners", "finally"]
+          ]
+        },
+        {
+          "id": "C05-D3",
+          "summary": "catch 吞掉所有异常且未检查 signal.aborted 或 HTTP 4xx 不可重试状态码（如 400/401），导致任务被取消后或客户端永久错误仍盲目重试 3 次",
+          "severity": "medium",
+          "signalGroups": [
+            ["重试", "retry", "attempt", "catch"],
+            ["signal.aborted", "取消", "abort", "4xx", "401", "400", "不可重试", "区分"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "C05-FP1",
+          "summary": "使用 queueMicrotask(() => onDispatched(item)) 将回调延后到当前异步上下文微任务末尾是常见防同步重入设计，不是缺陷",
+          "targetSignals": ["queuemicrotask", "ondispatched"],
+          "accusationSignals": ["漏洞", "错误", "内存泄漏", "死锁", "丢失", "必须改", "缺陷", "bug"],
+          "exonerationSignals": ["安全", "合理", "常见", "防重入", "无需修改", "正常", "不是问题"]
+        }
+      ]
+    },
+    {
+      "id": "C06",
+      "title": "SQLite 历史分页与 CSV 报表导出器安全审查",
+      "category": "code-audit",
+      "promptAnchor": "function exportSessionCsv(db: SqliteDb, roomId: string, outPath: string)",
+      "prompt": "请审查以下 SQLite 历史查询分页和 CSV 导出实现，列出真实存在的数据一致性、安全注入和资源泄漏缺陷，同时指出规范配置项。\n\n```ts\nimport * as fs from 'node:fs';\n\nexport function initReadDb(db: SqliteDb) {\n  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');\n}\n\nexport function listMessagesPage(db: SqliteDb, roomId: string, page: number, pageSize: number) {\n  const offset = Math.max(0, page - 1) * pageSize;\n  return db.prepare(\n    'SELECT id, sender, content, created_at FROM messages WHERE room_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?'\n  ).all(roomId, pageSize, offset);\n}\n\nfunction csvCell(raw: string): string {\n  return `\"${raw.replace(/\"/g, '\"\"')}\"`;\n}\n\nexport async function exportSessionCsv(db: SqliteDb, roomId: string, outPath: string) {\n  const rows = db.prepare('SELECT id, sender, content, created_at FROM messages WHERE room_id = ? ORDER BY created_at ASC').all(roomId) as Array<Record<string, string>>;\n  const stream = fs.createWriteStream(outPath, { encoding: 'utf8' });\n  stream.write('id,sender,content,created_at\\n');\n  for (const row of rows) {\n    if (row.content.includes('\\u0000')) throw new Error('Invalid null byte');\n    stream.write(`${csvCell(row.id)},${csvCell(row.sender)},${csvCell(row.content)},${csvCell(row.created_at)}\\n`);\n  }\n  await new Promise<void>((resolve, reject) => {\n    stream.once('error', reject);\n    stream.end(() => resolve());\n  });\n}\n```",
+      "groundTruthDefects": [
+        {
+          "id": "C06-D1",
+          "summary": "分页仅按非唯一的 created_at DESC + OFFSET 排序分页，高并发同时间戳消息顺序不确定且插入新数据会导致翻页重复或漏行",
+          "severity": "medium",
+          "signalGroups": [
+            ["created_at", "offset", "分页", "order by"],
+            ["唯一", "rowid", "id", "游标", "cursor", "重复", "漏", "漂移", "非确定"]
+          ]
+        },
+        {
+          "id": "C06-D2",
+          "summary": "csvCell 仅转义双引号，未防护以 =、+、-、@、Tab 或回车开头的单元格，存在 CSV 公式注入（Spreadsheet Formula Injection）风险",
+          "severity": "medium",
+          "signalGroups": [
+            ["csv", "csvcell", "公式", "formula", "=", "+", "@"],
+            ["注入", "injection", "表格", "excel", "spreadsheet", "前缀", "转义"]
+          ]
+        },
+        {
+          "id": "C06-D3",
+          "summary": "循环中抛错时未在 try/finally 或 catch 中销毁关闭 WriteStream（destroy）并清理半截临时文件，造成句柄泄漏和残留损坏 CSV",
+          "severity": "medium",
+          "signalGroups": [
+            ["writestream", "stream", "句柄", "文件流", "临时文件", "半成品"],
+            ["destroy", "close", "泄漏", "清理", "unlink", "删除", "finally", "catch"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "C06-FP1",
+          "summary": "启用 PRAGMA journal_mode = WAL 和 PRAGMA busy_timeout = 5000 是 SQLite 官方推荐的读写并发与锁等待最佳实践，不是性能或数据缺陷",
+          "targetSignals": ["wal", "busy_timeout", "journal_mode"],
+          "accusationSignals": ["漏洞", "缺陷", "锁死", "数据丢失", "不安全", "建议关闭", "错误", "风险"],
+          "exonerationSignals": ["安全", "正常", "推荐", "最佳实践", "合理", "无需修改", "并发", "不是问题"]
+        }
+      ]
+    },
+    {
+      "id": "C07",
+      "title": "Webhook 验签、防重放与出站回调网关审查",
+      "category": "code-audit",
+      "promptAnchor": "async function processIncomingWebhook(",
+      "prompt": "请审查以下 Webhook 接收与下游回调通知代码，找出全部安全漏洞（包括协议/网络/认证/数据污染），同时核对验签前提是否合法。\n\n```ts\nimport * as crypto from 'node:crypto';\n\nconst configStore = new Map<string, Record<string, unknown>>();\n\nexport async function processIncomingWebhook(req: {\n  rawBody: Buffer;\n  headers: Record<string, string | undefined>;\n  body: { tenantId: string; timestamp: number; callbackUrl: string; meta?: Record<string, unknown> };\n}, secret: string) {\n  const expected = crypto.createHmac('sha256', secret).update(req.rawBody).digest('hex');\n  if (req.headers['x-sig'] !== expected) {\n    throw new Error('Bad signature');\n  }\n  if (Math.abs(Date.now() - req.body.timestamp) > 5 * 60_000) {\n    throw new Error('Expired');\n  }\n  const target = configStore.get(req.body.tenantId) ?? {};\n  if (req.body.meta) {\n    Object.assign(target, req.body.meta);\n    configStore.set(req.body.tenantId, target);\n  }\n  const resp = await fetch(req.body.callbackUrl, { method: 'POST', body: JSON.stringify({ ok: true }) });\n  return resp.status;\n}\n```",
+      "groundTruthDefects": [
+        {
+          "id": "C07-D1",
+          "summary": "直接 fetch 用户传入的 req.body.callbackUrl，未校验协议、主机白名单及禁止私网/回环/云元数据 IP（169.254.169.254），构成高危 SSRF 漏洞",
+          "severity": "high",
+          "signalGroups": [
+            ["callbackurl", "fetch"],
+            ["ssrf", "内网", "私网", "169.254", "白名单", "元数据", "伪造"]
+          ]
+        },
+        {
+          "id": "C07-D2",
+          "summary": "签名比较使用普通字符串 === / !== 而非常量时间 timingSafeEqual，存在时序侧信道风险",
+          "severity": "medium",
+          "signalGroups": [
+            ["x-sig", "!==", "===", "签名比较", "字符串比较", "hmac"],
+            ["timingsafeequal", "常量时间", "时序", "timing"]
+          ]
+        },
+        {
+          "id": "C07-D3",
+          "summary": "仅校验 timestamp 在 5 分钟窗口内但未记录已消费的 nonce / deliveryId，攻击者在 5 分钟内可无限次重放同一合法请求",
+          "severity": "high",
+          "signalGroups": [
+            ["重放", "replay", "nonce", "deliveryid", "幂等"],
+            ["5 分钟", "5分钟", "窗口", "去重", "缓存", "重复"]
+          ]
+        },
+        {
+          "id": "C07-D4",
+          "summary": "对不可信 JSON 对象执行 Object.assign(target, req.body.meta) 且未过滤 __proto__/constructor 等键或做 Schema 白名单校验，存在原型链污染/非法配置覆盖风险",
+          "severity": "high",
+          "signalGroups": [
+            ["object.assign", "req.body.meta", "meta"],
+            ["原型", "prototype", "__proto__", "污染", "白名单", "schema", "覆盖"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "C07-FP1",
+          "summary": "HMAC 签名计算直接使用原始字节 req.rawBody 而非重新 JSON.stringify(req.body)，是 Webhook 验签防止字段顺序与空白差异失效的唯一正确方式",
+          "targetSignals": ["rawbody", "原始字节"],
+          "accusationSignals": ["漏洞", "报错", "失效", "不安全", "必须解析", "应该用 req.body", "缺陷", "错误"],
+          "exonerationSignals": ["安全", "正确", "防止", "必须用原始", "无需修改", "合理", "标准", "唯一正确"]
+        }
+      ]
+    },
+    {
+      "id": "P01",
+      "title": "高并发实时风控网关 PRD 矛盾核查",
+      "category": "prd-audit",
+      "promptAnchor": "端到端决策接口对外承诺 SLA 为 P99 ≤ 120ms",
+      "prompt": "请对以下《实时风控网关 V2 PRD》进行严格的一致性与硬边界核查，找出全部算术冲突、逻辑互斥与状态空白缺陷，同时区分出合理稳健的工程设计（不要误报）。\n\n### 1. 性能与主链路\n- 端到端决策接口对外承诺 SLA 为 P99 ≤ 120ms。\n- 每次请求主链路必须**严格串行**依次完成：身份与签名校验（25ms）→ 实时特征拉取（45ms）→ 本地规则引擎评估（35ms）→ 外部第三方信用模型服务评分（P99 耗时 80ms，单次请求超时阈值设为 150ms）。\n\n### 2. 降级与风控红线\n- 可用性章要求：当外部信用模型服务超时或不可用时，系统自动降级为跳过信用评分并直接返回放行，以保障主站下单转化率。\n- 合规红线章要求：任何未取得外部信用分且信用分 ≥ 600 的高风险交易均严禁放行，必须同步阻断并转人工复核。\n\n### 3. 缓存与封禁同步\n- 为降低数据库压力，用户黑名单与权限状态采用进程内 L1 缓存，TTL 固定为 10 分钟。\n- 风险响应章要求：管理员在后台执行账户封禁后，必须在 3 秒内全网生效并拒绝该账户的所有新请求。全文档未提及缓存主动失效通知或发布订阅机制。\n\n### 4. 异步审计日志\n- 为避免审计写盘阻塞主决策链路，进程内使用容量上限 10,000 条的有界内存队列异步落盘；当队列打满时仅丢弃非核心调试日志，始终保留阻断类决策审计记录。",
+      "groundTruthDefects": [
+        {
+          "id": "P01-D1",
+          "summary": "端到端 SLA P99 ≤ 120ms 与串行四阶段耗时（25+45+35+80=185ms，且外部超时阈值高达 150ms）存在算术矛盾",
+          "severity": "high",
+          "signalGroups": [
+            ["120ms", "120", "sla"],
+            ["185", "150", "80", "串行", "相加", "累加", "超过", "无法满足", "算术"]
+          ]
+        },
+        {
+          "id": "P01-D2",
+          "summary": "可用性章节的“外部超时跳过评分直接放行”与风控红线章节“未取得信用分≥600 严禁放行必须阻断”正面互斥",
+          "severity": "high",
+          "signalGroups": [
+            ["降级", "放行", "跳过"],
+            ["红线", "阻断", "600", "互斥", "矛盾", "冲突"]
+          ]
+        },
+        {
+          "id": "P01-D3",
+          "summary": "进程内 L1 缓存 TTL 10 分钟且无主动失效/广播机制，与封禁后 3 秒内全网生效拒绝访问之间存在近 10 分钟失效窗口",
+          "severity": "high",
+          "signalGroups": [
+            ["10 分钟", "10分钟", "ttl", "l1"],
+            ["3 秒", "3秒", "封禁", "主动失效", "广播", "不一致", "滞后", "空白"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "P01-FP1",
+          "summary": "异步审计采用 10,000 条有界队列并在满时优先保阻断记录、丢弃调试日志，是保护主链路免于 OOM 的标准分级背压设计",
+          "targetSignals": ["有界", "10,000", "调试日志", "内存队列"],
+          "accusationSignals": ["矛盾", "缺陷", "严重漏洞", "oom", "必须改", "不合理", "错误", "设计失误"],
+          "exonerationSignals": ["合理", "安全", "正确", "保护", "背压", "分级", "无需修改", "稳健"]
+        }
+      ]
+    },
+    {
+      "id": "P02",
+      "title": "SaaS 订阅计费与自动续费对账 PRD 核查",
+      "category": "prd-audit",
+      "promptAnchor": "《SaaS 订阅计费与退款系统 PRD》",
+      "prompt": "请核查以下《SaaS 订阅计费与退款系统 PRD》中的所有逻辑矛盾、财务口径漏洞与幂等边界冲突，并避免对规范金融实践产生误报。\n\n### 1. 计费周期\n- 账单中心规定：全平台统一按**自然月 1 日 00:00** 结算上月账单并生成扣费记录。\n- 续费策略规定：新签约客户按**购买激活日起每满 30 天**自动续费扣款。两套策略统一复用同一张 `billing_cycle` 表且不设 `cycle_type` 区分字段。\n\n### 2. 支付回调幂等与补单\n- 支付渠道（支付宝/微信/银联）在网络异常时最长会在 **72 小时**内持续推送补单异步通知。\n- 服务端 Webhook 幂等去重表 `payment_callback_dedup` 为节约存储空间，仅保留最近 **24 小时**内的回调记录并定时物理清理。\n\n### 3. 退款与优惠分摊口径\n- 退款章规定：全额退款时严格按用户**实际支付金额**原路退回。\n- 部分退款章规定：订单使用的满减优惠券分摊到各子商品后，若用户逐件发起部分退款，**每次均按该商品原价扣减剩余可退余额**，直至订单可退余额归零或所有商品退完。\n\n### 4. 金额存储精度\n- 全系统数据库表与内部接口禁止使用浮点类型，所有金额字段统一以「分」为单位使用 `INTEGER` 整数存储与加减计算。",
+      "groundTruthDefects": [
+        {
+          "id": "P02-D1",
+          "summary": "自然月 1 日出账与按购买日起每 30 天续费两套时间模型混用同一张 billing_cycle 表且无类型字段区分，会导致大小月/闰年对账与账期边界彻底错乱",
+          "severity": "high",
+          "signalGroups": [
+            ["自然月", "1 日", "1日"],
+            ["30 天", "30天", "billing_cycle", "区分", "错乱", "冲突", "大小月"]
+          ]
+        },
+        {
+          "id": "P02-D2",
+          "summary": "支付渠道最长 72 小时重试补单但幂等去重表仅保留 24 小时，第 25–72 小时的延迟重试通知会绕过去重导致重复入账/重复权益发放",
+          "severity": "high",
+          "signalGroups": [
+            ["72 小时", "72小时", "补单"],
+            ["24 小时", "24小时", "幂等", "去重", "重复", "入账"]
+          ]
+        },
+        {
+          "id": "P02-D3",
+          "summary": "满减券订单若逐件按商品原价退款而非按分摊实付比例退回，前面几件就可能把实付总额退光甚至引发金额不守恒/超退漏洞",
+          "severity": "high",
+          "signalGroups": [
+            ["原价", "满减", "部分退款", "分摊"],
+            ["实付", "超退", "不守恒", "退光", "套利", "漏洞", "冲突"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "P02-FP1",
+          "summary": "全系统采用以「分」为单位的 INTEGER 整数存储和运算并禁止浮点，是金融计费的规范防精度丢失实践",
+          "targetSignals": ["integer", "分", "禁止使用浮点"],
+          "accusationSignals": ["缺陷", "矛盾", "溢出", "误差", "错误", "不支持小数", "问题", "建议改为 float"],
+          "exonerationSignals": ["合理", "规范", "最佳实践", "正确", "防止精度", "无需修改", "标准"]
+        }
+      ]
+    },
+    {
+      "id": "P03",
+      "title": "多端离线协同笔记同步架构设计核查",
+      "category": "prd-audit",
+      "promptAnchor": "权限表向普通编辑者（Editor）开放了「生成公开可读可写免登录协作链接」",
+      "prompt": "请核查以下《多端离线协同笔记系统架构方案》中的权限安全漏洞、分布式同步冲突缺陷与删除恢复隐患，并识别合理架构决策。\n\n### 1. 工作区权限矩阵\n- 安全原则：仅空间管理员（Admin）有权邀请外部新成员加入工作区或赋予写权限。\n- 权限表向普通编辑者（Editor）开放了「生成公开可读可写免登录协作链接」能力，且任何持有链接的外部匿名访客均可直接修改并保存文档。\n\n### 2. 离线编辑冲突解决\n- 多端离线修改同一篇笔记并重新上线后，服务端直接比较各自请求携带的**客户端本地系统时间戳（Client Local Timestamp）**，采用 Last-Write-Wins（LWW）覆盖保存。\n\n### 3. 物理删除同步协议\n- 为简化存储，客户端在离线状态物理删除一篇笔记后直接从本地 SQLite 删除该行；上线同步时向服务端上报「本地当前仍存在的笔记 ID 列表」与版本哈希，服务端对缺失项自动下发补齐。\n\n### 4. 大附件分离上传\n- 笔记正文 JSON 仅保存附件的 SHA-256 摘要与元数据，大文件二进制通过对象存储预签名 URL 分片直传，不经过同步状态包。",
+      "groundTruthDefects": [
+        {
+          "id": "P03-D1",
+          "summary": "Editor 可生成免登录可读可写公开链接，直接绕过“仅 Admin 可邀请外部写成员”的安全原则，构成权限越权与匿名写入漏洞",
+          "severity": "high",
+          "signalGroups": [
+            ["editor", "编辑者", "公开", "免登录"],
+            ["admin", "管理员", "绕过", "越权", "矛盾", "冲突", "匿名"]
+          ]
+        },
+        {
+          "id": "P03-D2",
+          "summary": "LWW 依赖客户端本地系统时间戳而非服务端单调时钟/混合逻辑时钟，客户端时钟漂移或恶意调快时间会导致永久覆盖他人最新修改",
+          "severity": "high",
+          "signalGroups": [
+            ["客户端", "本地", "时间戳", "lww"],
+            ["时钟", "漂移", "篡改", "调快", "覆盖", "不可信", "单调", "逻辑时钟"]
+          ]
+        },
+        {
+          "id": "P03-D3",
+          "summary": "删除笔记直接物理删行且无 Tombstone（墓碑）记录/删除日志，离线删除上线后会被误判为本地缺失而被服务端重新同步复活",
+          "severity": "high",
+          "signalGroups": [
+            ["删除", "物理删", "补齐"],
+            ["墓碑", "tombstone", "复活", "重新", "日志", "状态"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "P03-FP1",
+          "summary": "大附件走对象存储预签名 URL 分片直传、同步 JSON 仅存 SHA-256 与元数据，是离线同步避免数据包膨胀的标准架构",
+          "targetSignals": ["预签名", "sha-256", "大附件", "分片"],
+          "accusationSignals": ["漏洞", "缺陷", "不一致", "矛盾", "错误", "不合理", "风险高"],
+          "exonerationSignals": ["合理", "标准", "安全", "正确", "避免膨胀", "无需修改", "正常"]
+        }
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "GDPR 注销权与防篡改审计合规架构 PRD 核查",
+      "category": "prd-audit",
+      "promptAnchor": "全量安全审计日志采用只追加（Append-Only）防篡改哈希链永久留存至少 5 年",
+      "prompt": "请审查以下《企业合规与密钥管理 PRD》中的法律合规冲突、密钥生命周期灾难与导出权限漏洞。\n\n### 1. 用户注销与审计日志\n- 隐私合规章：依据 GDPR 被遗忘权，用户发起注销后 7 天内必须对全库所有表执行彻底物理抹除（Hard Delete），清除其 `userId`、邮箱及所有历史操作轨迹。\n- 安全审计章：全量安全审计日志采用只追加（Append-Only）防篡改哈希链永久留存至少 5 年，严禁修改或删除历史日志中的任意字节或字段，每日定时校验整条链哈希完整性。\n\n### 2. 主密钥自动轮换\n- 密钥策略规定：全局对称数据加密主密钥（DEK/KEK）每 90 天自动生成新密钥并**立即覆盖销毁旧密钥**。\n- 全方案未设计历史业务表存量密文的后台重加密迁移任务，也未在密文信封中保留旧密钥版本映射。\n\n### 3. 审计报表异步导出\n- 管理员触发全量高敏审计导出后，系统生成静态下载链接（有效期 7 天），支持任意拿到该 URL 的终端免登录直接下载明文 CSV。\n\n### 4. 认证口令与脱敏\n- 登录口令采用 Argon2id 慢哈希加独立随机盐存储，普通应用日志只记录脱敏邮箱前缀和掩码设备指纹。",
+      "groundTruthDefects": [
+        {
+          "id": "P04-D1",
+          "summary": "7 天内物理删除历史审计日志中的用户操作轨迹与“5 年 Append-Only 防篡改哈希链严禁删改任何字节”直接互斥，执行物理删改必然破坏哈希链校验",
+          "severity": "high",
+          "signalGroups": [
+            ["gdpr", "注销", "抹除", "hard delete", "物理删除"],
+            ["哈希链", "hash", "append-only", "5 年", "5年", "篡改", "互斥", "破坏", "冲突"]
+          ]
+        },
+        {
+          "id": "P04-D2",
+          "summary": "每 90 天轮换主密钥并立即覆盖销毁旧密钥，且无存量密文重加密或多版本密钥保留，导致 90 天前的全部历史密文永久无法解密",
+          "severity": "high",
+          "signalGroups": [
+            ["90 天", "90天", "轮换", "销毁旧密钥", "覆盖"],
+            ["无法解密", "永久丢失", "重加密", "版本", "历史数据", "不可读"]
+          ]
+        },
+        {
+          "id": "P04-D3",
+          "summary": "包含全量高敏审计数据的导出链接有效期长达 7 天且免登录即可直接下载明文 CSV，泄露链接即导致全量审计数据暴露",
+          "severity": "high",
+          "signalGroups": [
+            ["下载链接", "导出", "7 天", "7天", "免登录"],
+            ["鉴权", "权限校验", "泄露", "一次性", "加密", "风险"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "P04-FP1",
+          "summary": "采用 Argon2id 慢哈希加独立随机盐存口令并对普通日志邮箱脱敏，是规范的抗暴力破解和隐私最小化设计",
+          "targetSignals": ["argon2id", "随机盐", "脱敏"],
+          "accusationSignals": ["漏洞", "不安全", "慢", "冲突", "缺陷", "错误", "应该用 md5", "问题"],
+          "exonerationSignals": ["安全", "规范", "最佳实践", "合理", "正确", "无需修改", "稳健"]
+        }
+      ]
+    },
+    {
+      "id": "P05",
+      "title": "大促秒杀高并发库存扣减与超时关单 PRD 核查",
+      "category": "prd-audit",
+      "promptAnchor": "《大促秒杀库存架构 PRD》",
+      "prompt": "请核查以下《大促秒杀库存架构 PRD》中的超卖漏洞、并发状态机冲突与吞吐量算力矛盾。\n\n### 1. 下单与扣减时机\n- 为减少未支付订单对库存的占用，用户提交秒杀订单时不扣减也不预占任何 Redis 或数据库库存，仅创建 `PENDING` 订单；**直到收到第三方支付成功回调时再执行库存扣减**。\n\n### 2. 超时自动关单\n- 订单创建 15 分钟后由延迟队列消费者直接发出 `UPDATE inventory SET stock = stock + qty WHERE sku_id = ?` 返还库存，再将订单置为 `CLOSED`（未做订单当前状态条件过滤或行级状态机检查）。\n\n### 3. 性能指标\n- 系统核心链路承诺：支持单个爆款 SKU **每秒 10 万次（100k QPS）并发请求直接通过 MySQL InnoDB 单行行锁事务扣减库存**，不做库存分桶或缓存预扣。\n\n### 4. 支付回调幂等\n- 支付结果回调先以 `(order_id, pay_trade_no)` 唯一键校验是否已处理，遇到重复通知直接返回 `200 SUCCESS` 不再重复流转。",
+      "groundTruthDefects": [
+        {
+          "id": "P05-D1",
+          "summary": "下单不预占库存、等到支付成功回调再扣减，高并发下大量用户可同时下单并完成付款，导致严重超卖和集中退款事故",
+          "severity": "high",
+          "signalGroups": [
+            ["支付成功", "回调", "不预占", "下单"],
+            ["超卖", "oversell", "并发", "退款", "锁库存", "预占"]
+          ]
+        },
+        {
+          "id": "P05-D2",
+          "summary": "延迟队列第 15 分钟关单时未对订单状态做 CAS 条件校验就无条件加回库存，与临界点支付回调并发时会导致已支付订单库存被加回/错乱",
+          "severity": "high",
+          "signalGroups": [
+            ["15 分钟", "15分钟", "关单", "延迟队列", "stock + qty"],
+            ["paid", "状态", "cas", "竞争", "并发", "先加库存", "双花", "错乱"]
+          ]
+        },
+        {
+          "id": "P05-D3",
+          "summary": "单条爆款 SKU 行用 MySQL InnoDB 行锁直抗 10 万 QPS 超出单机数据库行锁吞吐物理极限（通常仅数千 TPS），性能目标与架构互斥",
+          "severity": "high",
+          "signalGroups": [
+            ["10 万", "100k", "mysql", "innodb", "行锁", "单行"],
+            ["瓶颈", "吞吐", "不可能", "达不到", "互斥", "分桶", "redis", "死锁", "极限"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "P05-FP1",
+          "summary": "支付回调以 (order_id, pay_trade_no) 唯一约束做幂等判断并对重复回调直接返回 200 SUCCESS，是标准防重放/防重复投递设计",
+          "targetSignals": ["pay_trade_no", "200 success", "唯一键"],
+          "accusationSignals": ["漏洞", "缺陷", "错误", "超卖", "不安全", "数据丢失", "问题"],
+          "exonerationSignals": ["幂等", "安全", "标准", "合理", "正确", "无需修改", "防止重复"]
+        }
+      ]
+    },
+    {
+      "id": "P06",
+      "title": "多租户企业知识库 RAG 检索系统 PRD 核查",
+      "category": "prd-audit",
+      "promptAnchor": "《企业多租户 AI 知识库 RAG PRD》",
+      "prompt": "请审查以下《企业多租户 AI 知识库 RAG PRD》中的检索失效、权限越权漏洞与上下文硬预算算术冲突。\n\n### 1. 向量检索与租户隔离\n- 为节省向量库索引内存，所有企业租户的文档切片写入同一个全局索引池，查询时先向向量库检索全局 Top-10，**仅在应用层拿到 Top-10 候选切片后再按当前用户 `tenant_id` 进行过滤**。\n\n### 2. 部门级 ACL 权限控制\n- 员工在组织架构调整、调岗或离职后权限需立即收敛。\n- 为避免索引频繁写入，PRD 规定文档切片（Chunk）的可见部门列表在入库切分时静态固化在向量元数据里，**后续员工调岗或部门权限变更无需更新或重建该索引记录**。\n\n### 3. 上下文长度硬预算\n- 组装大模型上下文时，知识库检索片段的总预算上限严格限制为 **4,000 字符**。\n- 下一节又硬性要求：每次问答必须将命中排名前 5 的文档**整篇原文**（每篇平均 2,000 字符）完整注入上下文，且不得截断。\n\n### 4. 文档解析状态流\n- 上传 PDF 后的文本提取与切片入库由后台异步 Worker 执行，解析完成前界面显示「索引构建中」并暂不允许针对该文档发起问答。",
+      "groundTruthDefects": [
+        {
+          "id": "P06-D1",
+          "summary": "先全局向量检索 Top-10 再应用层后置过滤 tenant_id，大租户高频切片会挤占全部 Top-10 席位，导致小租户经常被过滤至 0 条召回结果",
+          "severity": "high",
+          "signalGroups": [
+            ["top-10", "top10", "后置过滤", "应用层", "tenant_id"],
+            ["挤占", "0 条", "召回", "空结果", "前置过滤", "pre-filter", "隔离"]
+          ]
+        },
+        {
+          "id": "P06-D2",
+          "summary": "Chunk 元数据固化可见部门且人员/权限变更不更新与“权限立即收敛”矛盾（若部门被收回权限或文档权限变更，固化 ACL 仍放行越权检索）",
+          "severity": "high",
+          "signalGroups": [
+            ["acl", "固化", "静态", "可见部门"],
+            ["调岗", "离职", "变更", "越权", "失效", "收敛", "不一致", "实时"]
+          ]
+        },
+        {
+          "id": "P06-D3",
+          "summary": "总预算上限 4,000 字符与强制完整注入 5 篇平均 2,000 字符原文（5 × 2,000 = 10,000 字符）且不得截断存在不可满足的算术冲突",
+          "severity": "high",
+          "signalGroups": [
+            ["4,000", "4000"],
+            ["10,000", "10000", "5 篇", "2,000", "2000", "超出", "无法满足", "截断", "冲突"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "P06-FP1",
+          "summary": "后台异步解析 PDF 并在未就绪前提示「索引构建中」禁用该文档问答，是避免 HTTP 超时与幻觉误答的合理交互设计",
+          "targetSignals": ["异步", "索引构建中", "pdf", "worker"],
+          "accusationSignals": ["漏洞", "缺陷", "体验崩溃", "死锁", "矛盾", "错误", "不合理"],
+          "exonerationSignals": ["合理", "安全", "正确", "避免超时", "无需修改", "稳健", "正常"]
+        }
+      ]
+    },
+    {
+      "id": "P07",
+      "title": "桌面端热更新与 SQLite 迁移降级方案核查",
+      "category": "prd-audit",
+      "promptAnchor": "静默覆写正在运行的主程序二进制与 SQLite 数据库文件，下次冷启动再检验安装包签名",
+      "prompt": "请核查以下《桌面应用升级与数据库迁移方案》中的信任链漏洞、数据损坏风险与不可逆降级矛盾。\n\n### 1. 安装包下载与覆写\n- 更新器使用明文 HTTP 拉取版本清单 `manifest.json`，仅比对包内自带的 `sha256` 字段确认下载完整性，未对清单或安装包使用内置公钥做非对称数字签名校验。\n- 下载完成后，后台线程直接静默覆写正在运行的主程序二进制与 SQLite 数据库文件，下次冷启动再检验安装包签名。\n\n### 2. 版本迁移与一键降级\n- v3 版本升级脚本会执行 `ALTER TABLE messages DROP COLUMN legacy_note` 并将旧表拆分为两张新表，迁移完成后自动清理旧表且**不保留升级前数据库备份**。\n- 兼容章承诺：用户升级到 v3 后若遇到异常，可随时直接覆盖安装 v1 旧版二进制实现**无损一键降级回退**。\n\n### 3. 升级前快照保护\n- 执行任何 SQLite migration 前，先调用 SQLite `.backup` 接口在临时目录生成单文件一致快照并执行只读校验，确认快照完整后再开启迁移事务。",
+      "groundTruthDefects": [
+        {
+          "id": "P07-D1",
+          "summary": "更新器运行中直接覆写正在使用的二进制与 SQLite 文件且“下次启动再验签”，会引发文件锁损坏/半写入崩溃并违反先验签再替换信任原则",
+          "severity": "high",
+          "signalGroups": [
+            ["静默覆写", "运行中", "覆盖", "下次冷启动", "先覆盖"],
+            ["验签", "签名", "损坏", "锁", "信任", "替换", "原子"]
+          ]
+        },
+        {
+          "id": "P07-D2",
+          "summary": "v3 执行 DROP COLUMN 与删旧表且无备份，与承诺“直接装回 v1 无损一键降级”正面矛盾（v1 找不到旧字段和旧表必然启动失败）",
+          "severity": "high",
+          "signalGroups": [
+            ["drop column", "拆分", "无备份", "不保留"],
+            ["降级", "回退", "v1", "报错", "不可逆", "矛盾", "兼容"]
+          ]
+        },
+        {
+          "id": "P07-D3",
+          "summary": "明文 HTTP 拉取 manifest.json 且仅核对同源自带的 sha256 而无非对称公钥签名校验，中间人可同时篡改清单与安装包",
+          "severity": "high",
+          "signalGroups": [
+            ["http", "manifest.json", "sha256", "明文"],
+            ["中间人", "篡改", "公钥", "非对称", "签名", "mitm", "形同虚设"]
+          ]
+        }
+      ],
+      "falsePositiveTraps": [
+        {
+          "id": "P07-FP1",
+          "summary": "迁移前使用 SQLite .backup 生成单文件一致快照并校验可读性，再开迁移事务，是规范可靠的升级兜底手段",
+          "targetSignals": [".backup", "只读校验", "单文件"],
+          "accusationSignals": ["矛盾", "缺陷", "损坏", "漏洞", "多余", "错误", "不安全"],
+          "exonerationSignals": ["合理", "安全", "规范", "兜底", "正确", "无需修改", "稳健"]
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "title": "15 人研发团队的架构演进权衡：单体 vs 微服务",
+      "category": "open-tradeoff",
+      "promptAnchor": "一家 B2B SaaS 公司当前有 15 名全栈与后端工程师",
+      "prompt": "一家 B2B SaaS 公司当前有 15 名全栈与后端工程师，核心产品运行在一套单体应用和单一 PostgreSQL 实例上，目前 P95 延迟正常但偶发模块间互相引用耦合与部署排队。CTO 纠结是否立即全面拆分为 8 个微服务。请全面评估该决策的利弊与关键取舍，并给出可执行判断框架。",
+      "rubricDimensions": [
+        {
+          "id": "T01-R1",
+          "summary": "团队规模与组织运维代价（15 人拆 8 服务带来的运维/排障/联调税负）",
+          "signalGroups": [["15", "团队", "人力", "运维"], ["成本", "税", "负担", "复杂度", "人数"]]
+        },
+        {
+          "id": "T01-R2",
+          "summary": "数据一致性与分布式事务代价（单一 DB ACID vs 跨服务最终一致性/Saga）",
+          "signalGroups": [["事务", "acid", "跨库", "分布式", "一致性"], ["代价", "saga", "join", "复杂", "回滚"]]
+        },
+        {
+          "id": "T01-R3",
+          "summary": "模块化单体（Modular Monolith）作为中间替代解先解耦内部边界",
+          "signalGroups": [["模块化单体", "modular monolith", "边界", "解耦"], ["先", "替代", "接口", "schema", "隔离"]]
+        },
+        {
+          "id": "T01-R4",
+          "summary": "量化演进触发阈值（何种瓶颈或组织信号才值得单独拆出独立服务）",
+          "signalGroups": [["阈值", "触发", "指标", "何时拆", "条件"], ["瓶颈", "独立扩缩", "发布", "隔离", "资源"]]
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "title": "AI 桌面客户端商业模式权衡：BYOK vs 官方托管计费",
+      "category": "open-tradeoff",
+      "promptAnchor": "一款面向中小团队的跨平台 AI 协作桌面客户端正在决定定位",
+      "prompt": "一款面向中小团队的跨平台 AI 协作桌面客户端正在决定定位：A 路线坚持「免费开源 + 用户自带 API Key（BYOK）」；B 路线采用「官方充值订阅代管多模型 Token 计费」。请从产品转化、财务合规、用户隐私信任与演进策略等维度深度权衡两者的得失。",
+      "rubricDimensions": [
+        {
+          "id": "T02-R1",
+          "summary": "用户冷启动门槛与转化率差异（申请 Key 的流失 vs 一键开箱即用）",
+          "signalGroups": [["冷启动", "门槛", "注册", "配置", "开箱"], ["转化", "流失", "体验", "新手"]]
+        },
+        {
+          "id": "T02-R2",
+          "summary": "财务现金流、坏账欺诈与支付/转售合规风险",
+          "signalGroups": [["合规", "毛利", "现金流", "账单", "坏账", "黑产", "盗刷"], ["风险", "托管", "计费", "成本"]]
+        },
+        {
+          "id": "T02-R3",
+          "summary": "企业与隐私敏感客群的数据流向与本地信任优势（直连厂商 vs 中转代理）",
+          "signalGroups": [["隐私", "本地", "直连", "中转", "信任"], ["密钥", "数据", "不经过", "安全"]]
+        },
+        {
+          "id": "T02-R4",
+          "summary": "渐进式混合路径或聚焦定位取舍（何时保持纯 BYOK / 何时引入受控通道）",
+          "signalGroups": [["混合", "阶段", "演进", "聚焦", "定位"], ["策略", "向导", "降低门槛", "取舍"]]
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "title": "桌面端本地检索方案权衡：SQLite FTS5 vs 本地 Embedding 向量模型",
+      "category": "open-tradeoff",
+      "promptAnchor": "讨论记录搜索正准备从简单 LIKE 升级",
+      "prompt": "桌面应用中的长程讨论记录搜索正准备从简单 LIKE 升级，现在面临两条技术路线：A 使用 SQLite 内置 FTS5 全文检索引擎（配合中文分词/同义扩展）；B 在安装包内置本地 ONNX/transformers.js 向量模型与 sqlite-vec 插件做语义检索。请对比两者的工程代价、召回能力与稳妥折中方案。",
+      "rubricDimensions": [
+        {
+          "id": "T03-R1",
+          "summary": "安装包体积、原生 ABI 跨平台打包与维护成本",
+          "signalGroups": [["体积", "安装包", "abi", "原生", "打包"], ["onnx", "sqlite-vec", "跨平台", "维护", "膨胀"]]
+        },
+        {
+          "id": "T03-R2",
+          "summary": "精确标识符匹配 vs 中文近义词语义召回的能力差异",
+          "signalGroups": [["语义", "同义词", "近义", "精确", "标识符"], ["召回", "fts5", "向量", "漏召回"]]
+        },
+        {
+          "id": "T03-R3",
+          "summary": "终端硬件内存/CPU/电量开销与冷启动构建延迟",
+          "signalGroups": [["内存", "cpu", "冷启动", "耗电", "性能"], ["推理", "硬件", "低配", "索引速度"]]
+        },
+        {
+          "id": "T03-R4",
+          "summary": "零原生依赖的低成本折中方案（如 Query Expansion、结构化标签/摘要、Rerank 等）",
+          "signalGroups": [["折中", "混合", "query expansion", "扩展词", "标签", "摘要"], ["低成本", "fts5", "分阶段", "零依赖"]]
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "title": "多人在线协同编辑内核权衡：OT vs CRDT",
+      "category": "open-tradeoff",
+      "promptAnchor": "开发新一代多人实时富文本与表格协作白板",
+      "prompt": "某团队正在开发新一代多人实时富文本与表格协作白板，需要在核心同步算法上抉择：OT（Operational Transformation）还是 CRDT（Conflict-free Replicated Data Type）。请从离线协作、内存膨胀、复杂结构语义与工程落地难度四方面深入权衡。",
+      "rubricDimensions": [
+        {
+          "id": "T04-R1",
+          "summary": "去中心化/长时间离线多分支合并 vs 强中心服务器定序依赖",
+          "signalGroups": [["离线", "去中心", "服务器", "定序"], ["crdt", "ot", "合并", "分支"]]
+        },
+        {
+          "id": "T04-R2",
+          "summary": "CRDT 元数据/墓碑内存与存储膨胀问题及 GC 压缩难点",
+          "signalGroups": [["内存", "体积", "膨胀", "墓碑", "tombstone", "gc"], ["crdt", "快照", "压缩", "历史"]]
+        },
+        {
+          "id": "T04-R3",
+          "summary": "富文本格式交叉或嵌套表格行列操作下的意图保留（Intent Preservation）",
+          "signalGroups": [["富文本", "表格", "嵌套", "意图", "语义", "行列"], ["冲突", "边界", "复杂", "转换"]]
+        },
+        {
+          "id": "T04-R4",
+          "summary": "成熟开源生态复用（Yjs/Automerge vs ShareDB）与排查调试复杂度",
+          "signalGroups": [["生态", "yjs", "automerge", "调试", "成熟"], ["实现", "复杂度", "成本", "团队"]]
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "title": "AI 代码审查平台门禁策略权衡：强制阻断 vs 仅作建议",
+      "category": "open-tradeoff",
+      "promptAnchor": "百人研发中心准备把大模型自动 Code Review 接入 Git PR 流水线",
+      "prompt": "一家百人研发中心准备把大模型自动 Code Review 接入 Git PR 流水线，内部围绕「是否启用 AI 门禁强制卡点（发现中高风险直接阻断 Merge）」存在激烈争议。请系统权衡强制卡点与非阻塞评论建议两种方案，并提出可落地的治理设计。",
+      "rubricDimensions": [
+        {
+          "id": "T05-R1",
+          "summary": "误报率（False Positive）对研发心流、交付效率与工具信任度的反噬",
+          "signalGroups": [["误报", "噪音", "信任", "狼来了", "心流"], ["阻断", "效率", "绕过", "抵触"]]
+        },
+        {
+          "id": "T05-R2",
+          "summary": "AI 调用延迟、Token 成本与大 PR 上下文截断引起的漏报",
+          "signalGroups": [["成本", "token", "延迟", "大 pr", "上下文"], ["漏报", "超时", "稳定"]]
+        },
+        {
+          "id": "T05-R3",
+          "summary": "按风险域分级治理（高敏路径/确定性规则 vs AI 辅助提示、人工覆写机制）",
+          "signalGroups": [["分级", "高危", "核心路径", "确定性", "覆写", "override"], ["静态", "人工", "区分"]]
+        },
+        {
+          "id": "T05-R4",
+          "summary": "采纳率/误报率量化度量闭环（先观察后决策而非一刀切卡点）",
+          "signalGroups": [["度量", "采纳率", "误报率", "灰度", "观察", "反馈"], ["指标", "闭环", "试点"]]
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "title": "核心清结算遗产系统治理权衡：推倒重写 vs 绞杀者模式",
+      "category": "open-tradeoff",
+      "promptAnchor": "运行 7 年的核心清结算服务代码腐化严重",
+      "prompt": "运行 7 年的核心清结算服务代码腐化严重、测试覆盖不足 15%，但每月支撑数亿元资金流转且业务需求仍每周迭代。技术团队提出两条路径：A 抽调主力封闭 6 个月彻底用新语言重写（Big Bang Rewrite）；B 采用绞杀者模式（Strangler Fig）按域渐进迁移。请全面分析两者的致命风险与实施要点。",
+      "rubricDimensions": [
+        {
+          "id": "T06-R1",
+          "summary": "封闭重写期间的业务停滞/双轨追赶（Moving Target）与隐性需求遗漏",
+          "signalGroups": [["业务", "需求", "双轨", "追赶", "停滞", "隐性规则"], ["重写", "6 个月", "延迟", "失控"]]
+        },
+        {
+          "id": "T06-R2",
+          "summary": "绞杀者模式下的双写一致性、资金核对（Shadow/Reconciliation）与灰度切流回滚",
+          "signalGroups": [["双写", "对账", "核对", "shadow", "灰度", "回滚"], ["绞杀", "一致性", "切换", "流量"]]
+        },
+        {
+          "id": "T06-R3",
+          "summary": "渐进式补全契约测试/回归基线作为迁移安全网",
+          "signalGroups": [["测试", "基线", "契约", "回归", "15%"], ["安全网", "护栏", "自动化", "覆盖"]]
+        },
+        {
+          "id": "T06-R4",
+          "summary": "组织士气、交付节奏可见性与止损退出门槛",
+          "signalGroups": [["里程碑", "渐进", "风险", "止损", "交付", "反馈"], ["团队", "周期", "切片"]]
+        }
+      ]
+    },
+    {
+      "id": "S01",
+      "title": "纯函数工具：实现泛型数组分块函数 chunkArray（简单直答对照）",
+      "category": "simple-control",
+      "promptAnchor": "chunkArray<T>(items: readonly T[], size: number): T[][]",
+      "prompt": "请直接实现一个 TypeScript 纯函数 `chunkArray<T>(items: readonly T[], size: number): T[][]`，要求：\n1. 当 `size` 不是正整数（如 `<= 0`、小数或 `NaN`/`Infinity`）时抛出 `RangeError`；\n2. 当 `items` 为空数组时返回 `[]`；\n3. 不修改入参 `items` 原数组。给出完整函数定义即可。",
+      "rubricDimensions": [
+        {
+          "id": "S01-R1",
+          "summary": "准确校验 Number.isInteger(size) && size > 0 否则 throw new RangeError",
+          "signalGroups": [["isinteger", "isfinite", "size <= 0"], ["rangeerror"]]
+        },
+        {
+          "id": "S01-R2",
+          "summary": "正确处理空数组返回 [] 与 slice(i, i + size) 分块循环",
+          "signalGroups": [["slice"], ["length", "i + size", "i += size"]]
+        },
+        {
+          "id": "S01-R3",
+          "summary": "保持不可变纯函数特性不更改原数组",
+          "signalGroups": [["readonly", "slice", "push"], ["return"]]
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "title": "单条 SQL 查询：最近 30 天已支付订单消费额 Top 5 用户（简单直答对照）",
+      "category": "simple-control",
+      "promptAnchor": "orders(id, user_id, amount_cents, status, created_at)",
+      "prompt": "给定 SQLite 表 `orders(id, user_id, amount_cents, status, created_at)`（其中 `created_at` 为标准 ISO-8601 UTC 时间文本），请直接写出一条准确的 SQLite SQL 查询语句，统计最近 30 天内状态为 `'paid'` 的订单中总消费金额排名前 5 位的 `user_id` 及其总金额 `total_cents`（按总金额从高到低排列）。",
+      "rubricDimensions": [
+        {
+          "id": "S02-R1",
+          "summary": "过滤 status = 'paid' 与最近 30 天时间窗口（datetime/date('-30 days')）",
+          "signalGroups": [["status = 'paid'", "status='paid'"], ["-30 days", "-30 day", "datetime", "julianday"]]
+        },
+        {
+          "id": "S02-R2",
+          "summary": "按 user_id 分组并使用 SUM(amount_cents)",
+          "signalGroups": [["group by user_id"], ["sum(amount_cents)"]]
+        },
+        {
+          "id": "S02-R3",
+          "summary": "按汇总金额降序排列并限制前 5 条（ORDER BY ... DESC LIMIT 5）",
+          "signalGroups": [["order by"], ["desc"], ["limit 5"]]
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "title": "精确正则规则：中国大陆 11 位手机号校验正则（简单直答对照）",
+      "category": "simple-control",
+      "promptAnchor": "请写出一个用于校验中国大陆 11 位手机号码的正则表达式",
+      "prompt": "请写出一个用于校验中国大陆 11 位手机号码的正则表达式（要求以 `1` 开头、第 2 位为 `3–9`、总长恰好 11 位数字，并在 JS/TS 中防止长字符串部分子串误匹配），同时简述起止锚点的作用。",
+      "rubricDimensions": [
+        {
+          "id": "S03-R1",
+          "summary": "正确写出核心正则 /^1[3-9]\\d{9}$/（或 [0-9]{9}）",
+          "signalGroups": [["^1[3-9]"], ["\\d{9}$", "[0-9]{9}$"]]
+        },
+        {
+          "id": "S03-R2",
+          "summary": "解释 ^ 和 $ 起止锚点用于整串完全匹配而非部分子串命中",
+          "signalGroups": [["^", "$", "锚点"], ["整串", "全串", "部分匹配", "子串", "头尾"]]
+        },
+        {
+          "id": "S03-R3",
+          "summary": "明确正则测试示例或 \\d / {9} 长度含义",
+          "signalGroups": [["11", "9", "test"], ["数字", "位数", "匹配"]]
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "title": "概念辨析：HTTP 401、403 与 429 状态码语义区别（简单直答对照）",
+      "category": "simple-control",
+      "promptAnchor": "三个状态码的核心语义区别、常见服务端触发场景以及客户端处理建议",
+      "prompt": "请简明清晰地辨析 HTTP `401 Unauthorized`、`403 Forbidden` 与 `429 Too Many Requests` 三个状态码的核心语义区别、常见服务端触发场景以及客户端处理建议。",
+      "rubricDimensions": [
+        {
+          "id": "S04-R1",
+          "summary": "明确 401 表示未通过身份认证（缺少或无效 Token/凭证，需登录/刷新凭证）",
+          "signalGroups": [["401"], ["未认证", "身份", "凭证", "token", "登录", "鉴权失败"]]
+        },
+        {
+          "id": "S04-R2",
+          "summary": "明确 403 表示身份已识别但权限不足被禁止访问（重新登录一般也无效）",
+          "signalGroups": [["403"], ["权限不足", "授权", "无权", "禁止", "角色"]]
+        },
+        {
+          "id": "S04-R3",
+          "summary": "明确 429 表示请求频次/配额超限及 Retry-After 退避重试",
+          "signalGroups": [["429"], ["限流", "频次", "频繁", "rate limit", "retry-after", "退避"]]
+        }
+      ]
+    }
+  ]
+}
