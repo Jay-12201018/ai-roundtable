@@ -132,6 +132,7 @@ const api: RoundtableApiContract = {
     exportMarkdown: (input) => invoke('run.exportMarkdown', input),
     fork: (input) => invoke('run.fork', input),
     analyzeBlindBatch: (input) => invoke('run.analyzeBlindBatch', input),
+    inspectAttempt: (input) => invoke('run.inspectAttempt', input),
     pause: (runId) => invoke('run.pause', runId),
     stop: (runId) => invoke('run.stop', runId),
     step: (runId) => invoke('run.step', runId),

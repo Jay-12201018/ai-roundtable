@@ -617,3 +617,13 @@ R13A 子会话（分支 `codex/r13a-real-model-enable`，基线 R12 `15e2e30`）
 | Shared `scenarios.ts` | 4 套场景预设（`tech-review`/`business-debate`/`prd-polish`/`red-blue`）的 12 位成员 `displayName` 改为纯职能名（与 `roleTemplateId` 一致），去除 `systemPrompt` 中的“你叫XX”假名 | 纯静态默认值更新，数据结构与 IPC/Schema 零变化 |
 | Shared `groupChat.ts` | `namedMembers` 对内置通用职能名（默认阵容/角色模板/场景预设共 24 个高频词）收紧为仅匹配明确直接呼唤或催促沉默句式，防止话题中的“工程复杂度”“产品定位”“用户体验”“总结一下”误劫持开放提问/并行盲答 | 函数签名与返回类型零变化；显式 `@角色名` 与用户自定义人名（含所有历史 D163 用例）100% 保持原行为 |
 
+## v1.2 任务 9A · 「实际发送上下文与缓存命中」只读透视抽屉（2026-12-17，总控冻结契约，0 migration）
+
+决策见 D192。零数据库迁移，复用既有 `request_attempts.input_snapshot` 与 `request_usage`，新增 1 个受限只读 typed IPC `'run.inspectAttempt'`。
+
+| 层 | 变化 | 兼容性 |
+| --- | --- | --- |
+| Database | 0 SQLite migration，无表结构变更 | migration 1–25 原文不变 |
+| Shared `schemas/run.ts`、`contracts/run.ts`、`contracts/ipc.ts` | 新增 `inspectAttemptInputSchema`、`inspectedContextMessageSchema`、`attemptInspectionGuardsSchema`、`attemptInspectionSchema`；`RunApiContract.inspectAttempt?` 可选；注册 `'run.inspectAttempt'` 并校验返回 `runId`/`requestId` 与请求一致 | 纯新增可选只读接口；`RunSnapshot` 保持轻量化不含 `inputSnapshot`；`.strict()` 禁止透出 Key 或 `providerRequestId` |
+| Preload / Main | Preload 暴露 `window.roundtable.run.inspectAttempt`；Main `registerIpc` 接线至 `RunService.inspectAttempt` | 新增 1 个受限只读 typed 方法，无通用 invoke/send |
+

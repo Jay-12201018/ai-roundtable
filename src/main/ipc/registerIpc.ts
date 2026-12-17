@@ -82,6 +82,7 @@ export function registerIpc(window: BrowserWindow, services: { app?: AppApiContr
     'run.exportMarkdown': (input) => discussionExport ? discussionExport.exportMarkdown(window, input) : unsupported(),
     'run.fork': (input) => service.forkRun(input),
     'run.analyzeBlindBatch': (input) => service.analyzeBlindBatch(input),
+    'run.inspectAttempt': (input) => service.inspectAttempt(input),
     'run.pause': (runId) => service.pause(runId),
     'run.stop': (runId) => service.stop(runId),
     'run.step': (runId) => service.step(runId),

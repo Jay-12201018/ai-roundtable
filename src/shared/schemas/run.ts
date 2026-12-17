@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { messageStatusValues, runStatusValues, turnStatusValues } from '../types/run';
-import { idSchema, PROTOCOL_VERSION, sequenceSchema, timestampSchema, workflowSnapshotSchema } from './common';
+import { idSchema, modelIdSchema, PROTOCOL_VERSION, sequenceSchema, timestampSchema, workflowSnapshotSchema } from './common';
 import { apiErrorSchema, errorCodeSchema } from './error';
 import { executionMetadataSchema, attemptSnapshotSchema } from './persistence';
 
@@ -252,6 +252,59 @@ export const analyzeBlindBatchResultSchema = z.object({
   runId: idSchema,
   batch: blindBatchSchema,
 }).strict();
+/** D192: on-demand read-only context & prompt-cache inspection for one persisted Attempt (never returns keys or providerRequestId). */
+export const inspectAttemptInputSchema = z.object({
+  runId: idSchema,
+  requestId: idSchema,
+}).strict();
+export const inspectedContextMessageSchema = z.object({
+  index: sequenceSchema,
+  role: z.enum(['system', 'user', 'assistant']),
+  section: z.enum(['static_prefix', 'dynamic_history']),
+  text: z.string(),
+  charCount: sequenceSchema,
+  estimatedTokens: sequenceSchema,
+  imageCount: sequenceSchema,
+  hasQuotedDocument: z.boolean(),
+}).strict();
+export const attemptInspectionGuardsSchema = z.object({
+  staticPrefixCount: sequenceSchema,
+  staticPrefixChars: sequenceSchema,
+  staticPrefixEstimatedTokens: sequenceSchema,
+  dynamicMessageCount: sequenceSchema,
+  dynamicChars: sequenceSchema,
+  dynamicEstimatedTokens: sequenceSchema,
+  reasoningStripped: z.literal(true),
+  runReasoningMessageCount: sequenceSchema,
+  documentSafeQuoted: z.boolean(),
+  blindIsolated: z.boolean(),
+}).strict();
+export const attemptInspectionSchema = z.object({
+  runId: idSchema,
+  requestId: idSchema,
+  turnId: idSchema,
+  messageId: idSchema,
+  agentId: idSchema.optional(),
+  agentName: z.string().trim().min(1).max(200).optional(),
+  providerId: idSchema.optional(),
+  modelId: modelIdSchema,
+  status: z.enum(turnStatusValues),
+  finishReason: z.enum(['stop', 'length']).optional(),
+  reasoningEffort: reasoningEffortSchema.optional(),
+  fastReply: z.boolean().optional(),
+  outputTokenLimit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  createdAt: timestampSchema,
+  usage: requestUsageSchema.optional(),
+  cacheHitRate: z.number().min(0).max(1).optional(),
+  available: z.boolean(),
+  unavailableReason: z.string().trim().min(1).max(200).optional(),
+  guards: attemptInspectionGuardsSchema.optional(),
+  messages: z.array(inspectedContextMessageSchema),
+}).strict();
+export type InspectAttemptInput = z.infer<typeof inspectAttemptInputSchema>;
+export type InspectedContextMessage = z.infer<typeof inspectedContextMessageSchema>;
+export type AttemptInspectionGuards = z.infer<typeof attemptInspectionGuardsSchema>;
+export type AttemptInspection = z.infer<typeof attemptInspectionSchema>;
 export type RunForkOrigin = z.infer<typeof runForkOriginSchema>;
 export type RunSnapshotInput = z.input<typeof runSnapshotSchema>;
 export type RunEventInput = z.input<typeof runEventSchema>;

@@ -1,4 +1,5 @@
-import type { AnalyzeBlindBatchInput, AnalyzeBlindBatchResult, ForkRunInput, ForkRunResult, RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
+import type { AnalyzeBlindBatchInput, AnalyzeBlindBatchResult, AttemptInspection, ForkRunInput, ForkRunResult, InspectAttemptInput, RenameRunInput, RenameRunResult, StartRunInput } from '../../shared/contracts/run';
+import { ContractError } from '../../shared/contracts/errors';
 import type { ArtifactCommandResult, ArtifactGenerateInput, ArtifactPreview, ArtifactPreviewInput } from '../../shared/schemas/artifact';
 import type { ImageAttachment } from '../../shared/schemas/attachment';
 import type { ContinuationPreview, ContinuationPreviewInput, ContinueDiscussionInput, ContinueDiscussionResult } from '../../shared/schemas/continuation';
@@ -130,6 +131,11 @@ export class RunService {
   /** D186: explicitly synthesize consensus & divergences for one completed parallel blind-answer batch. */
   analyzeBlindBatch(rawInput: AnalyzeBlindBatchInput): Promise<AnalyzeBlindBatchResult> {
     return this.blindSynthesis.analyzeBlindBatch(rawInput);
+  }
+
+  /** D192: on-demand read-only context & prompt-cache inspection for one persisted Attempt (implemented in task 9A). */
+  inspectAttempt(_input: InspectAttemptInput): AttemptInspection {
+    throw new ContractError('unsupported');
   }
 
   getMessages(roomId: string) {

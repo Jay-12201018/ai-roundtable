@@ -14,6 +14,8 @@ export type ForkRunInput = import('zod').infer<typeof import('../schemas/run').f
 export type ForkRunResult = import('zod').infer<typeof import('../schemas/run').forkRunResultSchema>;
 export type AnalyzeBlindBatchInput = import('zod').infer<typeof import('../schemas/run').analyzeBlindBatchInputSchema>;
 export type AnalyzeBlindBatchResult = import('zod').infer<typeof import('../schemas/run').analyzeBlindBatchResultSchema>;
+export type InspectAttemptInput = import('zod').infer<typeof import('../schemas/run').inspectAttemptInputSchema>;
+export type AttemptInspection = import('zod').infer<typeof import('../schemas/run').attemptInspectionSchema>;
 
 export interface RunApiContract {
   previewWorkflow(input: import('../schemas/workflow').WorkflowPreviewInput): Promise<import('../schemas/workflow').WorkflowPreview>;
@@ -28,6 +30,8 @@ export interface RunApiContract {
   fork?(input: ForkRunInput): Promise<ForkRunResult>;
   /** D186: explicitly synthesize consensus & divergences for one completed parallel blind-answer batch. */
   analyzeBlindBatch?(input: AnalyzeBlindBatchInput): Promise<AnalyzeBlindBatchResult>;
+  /** D192: on-demand read-only context & prompt-cache inspection for one persisted Attempt. */
+  inspectAttempt?(input: InspectAttemptInput): Promise<AttemptInspection>;
   pause(runId: string): Promise<void>;
   stop(runId: string): Promise<void>;
   step(runId: string): Promise<void>;
