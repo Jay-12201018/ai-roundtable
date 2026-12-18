@@ -1,5 +1,30 @@
 # 变更记录
 
+## 1.2.0（2026-12-19）
+
+面向「可验证决策引擎」的三大核心差异化能力与三大历史巨石文件零行为变更 Facade 门面重构（SQLite 数据库 `v25 → v26`，零新增原生依赖）。
+
+### 核心能力升级（阶段 2：9A–9C）
+- **「实际发送上下文与缓存命中」只读透视抽屉（9A，D192，0 migration）**：
+  - 新增受限只读 IPC `run.inspectAttempt` 与 `AttemptInspector`，按需读取 `request_attempts.input_snapshot` 与 `request_usage`，保持 `RunSnapshot` 轻量不膨胀；
+  - 在成员消息「用量标签 → 请求详情」底部新增克制入口 **「透视实际上下文」**（同时支持并行盲答并排卡片），滑出毛玻璃只读抽屉展示：输入 / 缓存命中（含实报命中率 % 与进度条）/ 输出三栏指标（未上报缓存的厂商诚实标注，绝不伪造 `0%`）、静态前缀缓存区 vs 动态历史区切分、思考过程已剥离 / 文档 `> ` 逐行引用 / 并行盲答隔离工程守卫徽章，以及一键复制脱敏 JSON（严禁透出 API Key 或 `providerRequestId`）；历史无快照记录优雅降级。
+- **架构决策记录（ADR）第 5 类结构化产物（9B，D193，`migration 26`）**：
+  - `migration 26` 按 SQLite 官方 12 步无损重建流程扩展 `artifacts.kind` 支持 `'adr'`，并在事务内校验全部外键完整保留历史产物与来源引用；
+  - 新增严格 `adrContentSchema`（校验状态、候选方案唯一 ID、`decision.chosenOptionId` 跨字段引用及 `#N` 来源编号），贯通主进程提示词、`SearchService` FTS5 全文提取与 `⌘K` 天平图标直跳、整场 Markdown 导出及上游消息修改失效提醒；
+  - 右侧双浮岛工作台新增双主题 ADR 决策视图（四态徽标、决策背景、高亮最终决策卡、候选方案双列优缺点对比、三色影响后果与复核条件，点击 `#N` 原地滚动高亮左侧原发言）。
+- **外置 CLI Ground-Truth Rubric 量化评测基准（9C，D194，0 应用内侵入）**：
+  - 新增 `pnpm eval` 零落盘外置评测工具（`scripts/eval/*`）与 24 道固定中文题集（`docs/evaluations/benchmark-v1.json`，含 14 题 / 58.3% 带 44 项二维信号组客观缺陷与 14 项反事实安全陷阱 + 6 题开放权衡 + 4 题简单直答对照反例）；
+  - 真实复用 `Database(':memory:') + RunService` 公平对比 `single-direct` / `single-critique` / `roundtable-blind` 的缺陷检出率、陷阱防御率、Token 成本与耗时；默认严格拒绝付费调用，强制 `--paid-ok`、环境变量读取 Key、内置 8 家白名单、预算熔断与输出脱敏四重守门，并随库附带明确标注 Mock 演练的 `PROTOCOL.md` 与 `mock-rehearsal-report.{md,json}`。
+
+### 核心架构重构（阶段 1：8A–8C，D190，0 测试改写）
+- **`Database.ts` Facade 门面重构（8A）**：从 2,710 行缩减至 546 行薄门面，拆出 `repositories/*`（13 个无环领域 Repository 与共享上下文模块），100% 保留全部 174 公有方法与 `v1–v25` 原位迁移定义。
+- **`RunService.ts` Facade 门面重构（8B）**：从 3,156 行缩减至 303 行薄门面，拆出 `services/run/*`（19 个 Layer 0–7 严格无环协作模块），100% 保留全部 38 公有方法与 8 参构造。
+- **`App.tsx` Custom Hooks 拆分（8C）**：从 1,510 行缩减至 408 行纯组装壳，抽离 `renderer/hooks/*`（12 个无环 Hooks 模块）；全量既有单测与 E2E 零改写透过门面继续验证有效。
+
+### 平台与实测说明
+- 安装包继续面向 **macOS arm64（Apple Silicon）**，采用 ad-hoc 封装（不做 Apple Developer ID 签名与公证）；Windows 与 Linux 打包目标尚未实测验证。
+- 已在隔离 `pnpm trial` 使用 **DeepSeek（`deepseek-flash`）、豆包（`doubao-seed-evolving`）、Kimi（`kimi-k3.1-pro`）** 完成第 3 层联合实测（0 缺陷）：实测捕获 DeepSeek 第 2 轮真实 Prompt Cache 命中（调度 64.8% / 发言 54.6%）、未上报厂商诚实显示、6/6 发言完整留存 `input_snapshot`；单次请求一次性通过严格 `adrContentSchema` 校验并自动入库 `artifacts_fts`。9C 外置评测 CLI 当前仅完成本地 Mock 演练，真实模型全集跑分待按需触发；其余 5 家内置服务暂未全部用真实 Key 跑完完整讨论。
+
 ## 1.1.0（2026-12-16）
 
 面向深度多模型协作的五大核心能力升级、全新「纯白流光浮岛」桌面界面体系、全站去拟人假名纯职能角色与远端 CI 落地（SQLite 数据库 `v20 → v25`）。
