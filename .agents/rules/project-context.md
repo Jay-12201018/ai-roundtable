@@ -24,4 +24,4 @@ trigger: always_on
 6. zsh 里不要用以 `=` 开头的参数（如 `echo ===`）。
 
 ## 当前待办（见 STATUS）
-`v1.1.0` 已于 2026-12-16 正式公开发布（Tag `v1.1.0` @ `f88fda9`）；**`v1.2` 阶段 1（8A `Database.ts` + 8B `RunService.ts` + 8C `App.tsx` 零测试改动 Facade 门面重构）与阶段 2（9A 上下文与缓存命中只读透视抽屉 + 9B ADR 第 5 类结构化产物与 `migration 26` + 9C 外置 CLI Ground-Truth Rubric 24 题量化评测基准）已全部合入 `main` 并清理全部 Worktree（180 文件 / 2,470 项单测、71 项 E2E）** → 待用户授权下一步：隔离 `pnpm trial` 第 3 层联合实测 / 按需小预算 `pnpm eval --paid-ok`、`v1.2.0` 门面文档更新与发布，或按需评估 D190 阶段 3（只读上下文采集器 / 超长文档按需召回）。
+`v1.1.0` 已于 2026-12-16 正式公开发布（Tag `v1.1.0` @ `f88fda9`）；**`v1.2` 阶段 1（8A/8B/8C 门面重构）与阶段 2（9A 上下文与缓存命中透视 + 9B ADR 决策产物与 `migration 26` + 9C 外置 CLI Ground-Truth Rubric 24 题量化评测基准）已全部合入 `main`（180 文件 / 2,470 单测、71 E2E），且 9A/9B/门面重构已于 2026-12-19 通过隔离 `pnpm trial` 第 3 层真实模型联合实测（DeepSeek 实报最高 64.8% Prompt Cache 命中、ADR 一次通过严格校验，0 缺陷）** → 待用户授权下一步：启动 `v1.2.0` 门面文档更新与发版准备、按需小预算 `pnpm eval --paid-ok` 真实跑分，或按需评估 D190 阶段 3。
