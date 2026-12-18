@@ -7,7 +7,7 @@ trigger: always_on
 项目从 Codex → Claude Code → Antigravity 接力开发。**规范的唯一权威来源是根目录 `AGENTS.md`**（含总控/子对话规程、六步闭环、操作红线）；现状以 `docs/STATUS.md` 顶部「现行决定」为准；历史记忆索引在 `.agents/memories/MEMORY.md`，与 STATUS 冲突时以 STATUS 为准。本文只做导航，不重复 AGENTS.md 的内容。
 
 ## 基本事实
-- 仓库路径：`<workspace>`；远程 `Jay-12201018/ai-roundtable`（已公开发布 `v1.0.0`、`v1.1.0`）。
+- 仓库路径：`<workspace>`；远程 `Jay-12201018/ai-roundtable`（已公开发布 `v1.0.0`、`v1.1.0`、`v1.2.0`）。
 - Electron + React + TypeScript + SQLite；只接内置目录的 8 家国产模型（`src/shared/serviceCatalog.ts`），共用一个 OpenAI 兼容适配器；MIT；用户自备 Key。
 
 ## 总控与子对话（2026-12-02 升级，详见 AGENTS.md）
@@ -24,4 +24,4 @@ trigger: always_on
 6. zsh 里不要用以 `=` 开头的参数（如 `echo ===`）。
 
 ## 当前待办（见 STATUS）
-`v1.1.0` 已于 2026-12-16 正式公开发布（Tag `v1.1.0` @ `f88fda9`）；**`v1.2` 阶段 1（8A/8B/8C 门面重构）与阶段 2（9A 上下文与缓存命中透视 + 9B ADR 决策产物与 `migration 26` + 9C 外置 CLI Ground-Truth Rubric 24 题量化评测基准）已全部合入 `main`（180 文件 / 2,470 单测、71 E2E），且 9A/9B/门面重构已于 2026-12-19 通过隔离 `pnpm trial` 第 3 层真实模型联合实测（DeepSeek 实报最高 64.8% Prompt Cache 命中、ADR 一次通过严格校验，0 缺陷）** → 待用户授权下一步：启动 `v1.2.0` 门面文档更新与发版准备、按需小预算 `pnpm eval --paid-ok` 真实跑分，或按需评估 D190 阶段 3。
+**`v1.2.0` 已于 2026-12-19 正式公开发布（Tag `v1.2.0` @ `505cc86`）**，涵盖阶段 1（8A/8B/8C 零测试改写 Facade 门面重构）、阶段 2（9A 上下文与缓存命中只读透视抽屉 + 9B ADR 决策记录第 5 类结构化产物与 `migration 26` + 9C 外置 CLI Ground-Truth Rubric 24 题量化评测基准）及 `⌘K` 重开竞态修复（180 文件 / 2,471 单测、71 开发态 + 3 打包态 E2E、第 3 层 DeepSeek/豆包/Kimi 真机实测 0 缺陷、正式库副本 `v20 → v26` 升级演练通过） → 待用户按需规划下一里程碑（小预算 `pnpm eval --paid-ok` 真实模型跑分，或评估 D190 阶段 3 只读上下文采集器 / 超长文档按需召回）。
