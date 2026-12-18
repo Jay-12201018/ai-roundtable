@@ -130,10 +130,22 @@ export function CommandPalette({
   onSelectRun, onOpenRoom, onNewDiscussion, onNewRoom, onSetTheme, onOpenSettings, onOpenUsage, onToggleSidebar, onTogglePanel,
   onCopyMarkdown, onSearch, onSelectSearchHit,
 }: CommandPaletteProps) {
+  const [prevOpen, setPrevOpen] = useState(open);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [remoteHits, setRemoteHits] = useState<SearchHit[]>([]);
   const [remoteState, setRemoteState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  // Reset query/selection before commit when reopening ⌘K so stale text never flashes
+  // on frame 1 or races with immediate typing right after input focus.
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setQuery('');
+      setActiveIndex(0);
+      setRemoteHits([]);
+      setRemoteState('idle');
+    }
+  }
   const searchSeqRef = useRef(0);
   const composingRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -147,6 +159,8 @@ export function CommandPalette({
   useEffect(() => {
     if (!open) {
       searchSeqRef.current += 1;
+      setQuery('');
+      setActiveIndex(0);
       setRemoteHits([]);
       setRemoteState('idle');
       lastPointerRef.current = null;
@@ -155,10 +169,6 @@ export function CommandPalette({
     previousFocusRef.current = document.activeElement;
     suppressHoverUntilRef.current = Date.now() + 240;
     lastPointerRef.current = null;
-    setQuery('');
-    setActiveIndex(0);
-    setRemoteHits([]);
-    setRemoteState('idle');
     inputRef.current?.focus();
   }, [open]);
 

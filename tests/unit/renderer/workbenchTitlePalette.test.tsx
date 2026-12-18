@@ -357,6 +357,42 @@ describe('CommandPalette fuzzy search, keyboard navigation, IME guard & focus re
     expect(onClose).toHaveBeenCalledTimes(1);
     trigger.remove();
   });
+
+  it('clears query before reopen commit so fast re-entry of the same search term is never wiped', () => {
+    const baseProps = {
+      onClose: vi.fn(),
+      recent: [standaloneItem('s-1', '测试热切换灰度开关', ['工程'], { title: '热切换灰度开关' })],
+      projectRuns: [],
+      rooms: [],
+      theme: 'light' as const,
+      sidebarCollapsed: false,
+      panelAvailable: false,
+      panelOpen: false,
+      onSelectRun: vi.fn(),
+      onOpenRoom: vi.fn(),
+      onNewDiscussion: vi.fn(),
+      onNewRoom: vi.fn(),
+      onSetTheme: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onOpenUsage: vi.fn(),
+      onToggleSidebar: vi.fn(),
+    };
+
+    const { rerender } = render(<CommandPalette open {...baseProps} />);
+    const firstInput = screen.getByRole('combobox', { name: '搜索讨论、项目或命令' }) as HTMLInputElement;
+    fireEvent.change(firstInput, { target: { value: '热切换灰度开关' } });
+    expect(firstInput.value).toBe('热切换灰度开关');
+
+    // Close and immediately reopen ⌘K, then re-enter the exact same query on focus.
+    rerender(<CommandPalette open={false} {...baseProps} />);
+    rerender(<CommandPalette open {...baseProps} />);
+
+    const reopenedInput = screen.getByRole('combobox', { name: '搜索讨论、项目或命令' }) as HTMLInputElement;
+    expect(reopenedInput.value).toBe('');
+    expect(document.activeElement).toBe(reopenedInput);
+    fireEvent.change(reopenedInput, { target: { value: '热切换灰度开关' } });
+    expect(reopenedInput.value).toBe('热切换灰度开关');
+  });
 });
 
 describe('App global shortcuts & inline rename synchronization', () => {

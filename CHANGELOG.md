@@ -20,6 +20,7 @@
 - **`Database.ts` Facade 门面重构（8A）**：从 2,710 行缩减至 546 行薄门面，拆出 `repositories/*`（13 个无环领域 Repository 与共享上下文模块），100% 保留全部 174 公有方法与 `v1–v25` 原位迁移定义。
 - **`RunService.ts` Facade 门面重构（8B）**：从 3,156 行缩减至 303 行薄门面，拆出 `services/run/*`（19 个 Layer 0–7 严格无环协作模块），100% 保留全部 38 公有方法与 8 参构造。
 - **`App.tsx` Custom Hooks 拆分（8C）**：从 1,510 行缩减至 408 行纯组装壳，抽离 `renderer/hooks/*`（12 个无环 Hooks 模块）；全量既有单测与 E2E 零改写透过门面继续验证有效。
+- **体验细节修复**：修复 `⌘K` 命令面板关闭后重开时偶发旧搜索词闪现 1 帧并覆盖紧随输入的竞态（改为重开渲染期同步清空并补齐回归单测）。
 
 ### 平台与实测说明
 - 安装包继续面向 **macOS arm64（Apple Silicon）**，采用 ad-hoc 封装（不做 Apple Developer ID 签名与公证）；Windows 与 Linux 打包目标尚未实测验证。

@@ -108,6 +108,6 @@ flowchart TB
   - 零 UI、零 IPC、零应用库侵入；24 道固定中文题（14 题 ≥58% 带 44 项二维 AND-of-OR 客观缺陷与 14 项分句级反事实安全陷阱 + 6 题开放权衡 + 4 题简单直答对照反例）；
   - `roundtable-blind` 真实复用 `Database(':memory:') + RunService` 驱动并行盲答与交叉质疑；默认纯本地 `--mock` 演练，真实模型调用受 `--paid-ok` + 环境变量 Key + 内置 8 家白名单 + `--max-tokens` 预算熔断四重守门。
 - **三层验收体系与 CI 守门**：
-  1. **自动化单测与集成测试（180 文件 / 2,470 项）**：经 `scripts/electron-node.cjs` 在 Electron 内置 Node（ABI139）运行 Vitest；接入 GitHub Actions `macos-latest` CI（`.github/workflows/check.yml`）；
+  1. **自动化单测与集成测试（180 文件 / 2,471 项）**：经 `scripts/electron-node.cjs` 在 Electron 内置 Node（ABI139）运行 Vitest；接入 GitHub Actions `macos-latest` CI（`.github/workflows/check.yml`）；
   2. **隔离桌面端 E2E（71 项开发态 + 3 项打包态）**：Playwright 驱动真实 Electron（独立临时 `userData`、假密钥后端、阻断真实外网），外加 Retina 双主题视觉探针截图审查；
   3. **第 3 层真实模型实测**：通过 `pnpm trial` 在完全隔离的数据目录中用真实国产模型 Key 端到端核验。
