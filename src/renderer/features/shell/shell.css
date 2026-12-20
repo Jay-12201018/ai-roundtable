@@ -196,15 +196,15 @@
 .sb-foot .sb-item { color: var(--text-2); font-size: 13px; }
 .warn-text { color: var(--warn) !important; }
 
-/* Borderless topbar with soft 22px downward feather fade */
+/* Borderless compact topbar aligned with macOS traffic lights (D195) */
 .topbar {
   position: relative; z-index: 6;
-  display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 10px 18px 8px 20px;
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 16px 6px 18px;
   border-bottom: 0; background: var(--island-bg); flex: none;
 }
 .topbar::after {
   content: "";
-  position: absolute; left: 0; right: 0; top: 100%; height: 22px;
+  position: absolute; left: 0; right: 0; top: 100%; height: 16px;
   background: linear-gradient(to bottom, var(--island-bg), transparent);
   pointer-events: none;
 }
@@ -214,40 +214,39 @@
 :root[data-platform="mac"] .topbar :is(button, a, input, textarea, [role="button"], .tb-rename-form, .export-menu-wrap, .tb-seats, .tb-title h1) { -webkit-app-region: no-drag; }
 .tb-title { flex: 1; min-width: 0; }
 .tb-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.tb-title h1 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-title h1 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 14.5px; line-height: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-rename-btn { opacity: .42; color: var(--text-3); transition: opacity .12s ease, background-color .12s ease, color .12s ease; }
 .tb-title-row:hover .tb-rename-btn, .tb-title-row:focus-within .tb-rename-btn, .tb-rename-btn:focus-visible { opacity: 1; color: var(--text); }
 .tb-rename-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.tb-rename-input { flex: 1 1 180px; width: auto; max-width: 440px; min-height: 30px; height: 30px; padding: 3px 10px; font-size: 14.5px; font-weight: 600; }
+.tb-rename-input { flex: 1 1 180px; width: auto; max-width: 440px; min-height: 28px; height: 28px; padding: 2px 10px; font-size: 14px; font-weight: 600; }
 .tb-rename-save { color: var(--accent); }
 .tb-rename-error { flex-basis: 100%; font-size: 12.5px; line-height: 18px; color: var(--danger); }
-.tb-sub { display: flex; align-items: center; gap: 7px; margin-top: 1px; font-size: 12.5px; line-height: 18px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
+.tb-sub { display: flex; align-items: center; gap: 6px; margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
 .tb-detail { overflow: hidden; text-overflow: ellipsis; }
-.tb-actions { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.tb-actions { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
 
-/* Interactive Roundtable Seat Pills in Topbar */
-.tb-seats { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+/* Interactive Roundtable Seat Pills in Topbar (adapted to 10A sm 18px frosted badge) */
+.tb-seats { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; }
 .tb-seat {
   position: relative; overflow: visible;
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; padding: 0 10px 0 6px;
-  border: 0; border-radius: var(--r-pill);
-  background: var(--card-mist); color: var(--text-2);
-  font-size: 12.5px; line-height: 18px; font-weight: 500; white-space: nowrap;
-  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .14s cubic-bezier(.16, 1, .3, 1);
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 8px 0 4px;
+  border: 1px solid var(--hairline); border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface-2) 68%, transparent); color: var(--text-2);
+  font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease;
 }
 .tb-seat.is-interactive:hover {
-  background: var(--surface-2); color: var(--text);
-  box-shadow: var(--shadow-1);
-  transform: translateY(-1px);
+  background: var(--surface-2);
+  border-color: var(--hairline-hover);
+  color: var(--text);
 }
 .tb-seat.is-speaking {
   background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline));
   color: var(--text);
   font-weight: 600;
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent),
-    0 2px 10px -2px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 [data-theme="dark"] .tb-seat.is-speaking {
   background: var(--surface-2);
@@ -256,8 +255,8 @@
 .tb-seat-extra { font-size: 11.5px; color: var(--text-3); font-weight: 500; padding: 0 4px; }
 .app:has(.app-artifact) .topbar,
 .app[data-layout="medium"] .topbar {
-  padding: 10px 14px 8px 16px;
-  gap: 8px;
+  padding: 8px 12px 6px 14px;
+  gap: 6px;
 }
 .app:has(.app-artifact) .tb-actions,
 .app[data-layout="medium"] .tb-actions {
@@ -265,9 +264,11 @@
 }
 .app:has(.app-artifact) .tb-seat,
 .app[data-layout="medium"] .tb-seat {
-  width: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   justify-content: center;
+  border-color: transparent;
   background: transparent;
 }
 .app:has(.app-artifact) .tb-seat + .tb-seat,
@@ -277,7 +278,8 @@
 .app:has(.app-artifact) .tb-seat.is-speaking,
 .app[data-layout="medium"] .tb-seat.is-speaking {
   background: var(--surface);
-  box-shadow: 0 0 0 1.5px var(--accent), 0 2px 8px -2px color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--hairline));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .app:has(.app-artifact) .tb-seat-name,
 .app[data-layout="medium"] .tb-seat-name {

@@ -185,29 +185,40 @@ export function ArtifactReader({
   const notice = commands.notice; const error = commands.error && !commands.error.key.startsWith('edit:') && commands.error.key !== 'generate' ? commands.error : undefined;
 
   const footer = editing ? undefined : <>
-    <div className="art-foot-group">
-      {version.status === 'generating' && <Button icon={Square} disabled={host.pending !== undefined}
+    <div className="art-foot-group is-manage">
+      {version.status === 'generating' && <Button size="sm" icon={Square} disabled={host.pending !== undefined}
         onClick={() => void host.send('abort', { kind: 'abortGeneration' }, '已中止生成，已收到的部分保留。')}>中止生成</Button>}
       {version.status !== 'generating' && <>
-        {version.status === 'empty' && <Button icon={FilePen} disabled={busy || !shown} onClick={() => { setEditing(true); setView('content'); }}>自己写一版…</Button>}
+        {version.status === 'empty' && <Button size="sm" icon={FilePen} disabled={busy || !shown} onClick={() => { setEditing(true); setView('content'); }}>自己写一版…</Button>}
         {/* A failed request is fixed by asking again; an invalid output by editing what came back. */}
-        <Button variant={version.status === 'empty' || version.status === 'failed' ? 'primary' : 'quiet'} icon={RefreshCw} disabled={busy} onClick={onRegenerate}>重新生成</Button>
-        {onChoose && <Button variant="quiet" disabled={busy} onClick={onChoose}>换人…</Button>}
-        {version.status !== 'empty' && <Button variant={version.status === 'invalid' ? 'primary' : 'secondary'} icon={FilePen} disabled={busy || !shown}
+        <Button size="sm" variant={version.status === 'empty' || version.status === 'failed' ? 'primary' : 'quiet'} icon={RefreshCw} disabled={busy} onClick={onRegenerate}>重新生成</Button>
+        {onChoose && <Button size="sm" variant="quiet" disabled={busy} onClick={onChoose}>换人…</Button>}
+        {version.status !== 'empty' && <Button size="sm" variant={version.status === 'invalid' ? 'primary' : 'quiet'} icon={FilePen} disabled={busy || !shown}
           onClick={() => { setEditing(true); setView('content'); }}>{version.status === 'invalid' || version.status === 'failed' ? '修改为有效版本…' : '修改…'}</Button>}
       </>}
     </div>
     {effective && <div className="art-foot-group is-export">
-      <Button icon={Copy} disabled={busy} onClick={() => void commands.copy(version.versionId, 'markdown')}>复制 Markdown</Button>
-      <Button icon={Copy} disabled={busy} onClick={() => void commands.copy(version.versionId, 'json')}>复制 JSON</Button>
-      {artifact.kind === 'code' && commands.codeExport && <Button className="art-write-btn" variant="danger" icon={FolderInput} disabled={busy || !writable || shown?.content?.kind !== 'code'}
+      {artifact.kind === 'code' && commands.codeExport && <Button size="sm" className="art-write-btn" variant="danger" icon={FolderInput} disabled={busy || !writable || shown?.content?.kind !== 'code'}
         onClick={() => setExporting(true)}>写入文件夹…</Button>}
-      {artifact.kind !== 'code' && <span className="art-save" ref={saveWrapRef}>
-        <Button ref={saveBtnRef} icon={Download} disabled={busy} aria-expanded={saveMenu} onClick={() => setSaveMenu(value => !value)}>另存为…</Button>
-        {saveMenu && <span className="art-save-menu" role="group" aria-label="另存为">
-          <Button size="sm" onClick={() => { setSaveMenu(false); void commands.save(version.versionId, 'markdown'); }}>Markdown 文件（.md）</Button>
-          <Button size="sm" onClick={() => { setSaveMenu(false); void commands.save(version.versionId, 'json'); }}>JSON 文件（.json）</Button></span>}
-      </span>}
+      <div className="art-export-seg">
+        <button type="button" className="art-seg-btn" disabled={busy} aria-label="复制 Markdown" title="复制 Markdown" onClick={() => void commands.copy(version.versionId, 'markdown')}>
+          <Copy aria-hidden size={13} strokeWidth={1.8} />
+          <span>MD</span>
+        </button>
+        <button type="button" className="art-seg-btn" disabled={busy} aria-label="复制 JSON" title="复制 JSON" onClick={() => void commands.copy(version.versionId, 'json')}>
+          <span>JSON</span>
+        </button>
+        {artifact.kind !== 'code' && <span className="art-save" ref={saveWrapRef}>
+          <button ref={saveBtnRef} type="button" className="art-seg-btn" disabled={busy} aria-expanded={saveMenu} onClick={() => setSaveMenu(value => !value)}>
+            <Download aria-hidden size={13} strokeWidth={1.8} />
+            <span>另存为…</span>
+          </button>
+          {saveMenu && <span className="art-save-menu" role="group" aria-label="另存为">
+            <Button size="sm" variant="quiet" onClick={() => { setSaveMenu(false); void commands.save(version.versionId, 'markdown'); }}>Markdown 文件（.md）</Button>
+            <Button size="sm" variant="quiet" onClick={() => { setSaveMenu(false); void commands.save(version.versionId, 'json'); }}>JSON 文件（.json）</Button>
+          </span>}
+        </span>}
+      </div>
     </div>}
   </>;
 
