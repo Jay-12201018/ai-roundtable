@@ -243,6 +243,54 @@ describe('v1.1 外观定制、流光光球与圆桌席位 (7G-1)', () => {
     expect(orbs[0]!.querySelector('.member-orb-wave')).toBeNull();
   });
 
+  it('differentiates MemberOrb across 4 sizes with zero DOM text nodes and linear role icon / glyph fallbacks (D195)', () => {
+    const { container } = render(
+      <div>
+        <MemberOrb name="产品" size="xs" />
+        <MemberOrb name="工程" size="sm" />
+        <MemberOrb name="总结" size="md" />
+        <MemberOrb name="产品" size="lg" />
+        <MemberOrb name="林舟" size="lg" />
+        <MemberOrb name="顾问甲" size="lg" />
+        <MemberOrb name="   " size="md" />
+      </div>,
+    );
+
+    const orbs = [...container.querySelectorAll('.member-orb')];
+    expect(orbs).toHaveLength(7);
+
+    // xs / sm: no glyph attribute, no icon svg, no text node
+    for (const smallOrb of orbs.slice(0, 2)) {
+      const core = smallOrb.querySelector('.member-orb-core')!;
+      expect(core.getAttribute('data-orb-glyph')).toBeNull();
+      expect(core.querySelector('svg.member-orb-icon')).toBeNull();
+      expect(smallOrb.textContent).toBe('');
+    }
+
+    // md: glyph stored purely in data-orb-glyph (rendered via CSS ::after), DOM textContent stays empty
+    const mdCore = orbs[2]!.querySelector('.member-orb-core')!;
+    expect(mdCore.getAttribute('data-orb-glyph')).toBe('总');
+    expect(mdCore.querySelector('svg.member-orb-icon')).toBeNull();
+    expect(orbs[2]!.textContent).toBe('');
+
+    // lg built-in role & legacy role name: render lucide linear icon and omit data-orb-glyph
+    for (const iconOrb of orbs.slice(3, 5)) {
+      const core = iconOrb.querySelector('.member-orb-core')!;
+      expect(core.querySelector('svg.member-orb-icon')).not.toBeNull();
+      expect(core.getAttribute('data-orb-glyph')).toBeNull();
+      expect(iconOrb.textContent).toBe('');
+    }
+
+    // lg custom role name: no icon svg, falls back to data-orb-glyph first char
+    const customCore = orbs[5]!.querySelector('.member-orb-core')!;
+    expect(customCore.querySelector('svg.member-orb-icon')).toBeNull();
+    expect(customCore.getAttribute('data-orb-glyph')).toBe('顾');
+    expect(orbs[5]!.textContent).toBe('');
+
+    // Blank name md: omits empty data-orb-glyph safely
+    expect(orbs[6]!.querySelector('.member-orb-core')!.getAttribute('data-orb-glyph')).toBeNull();
+  });
+
   it('renders Topbar RoundtableSeats and triggers onPickSeat when a member seat capsule is clicked', () => {
     const onPickSeat = vi.fn();
     render(

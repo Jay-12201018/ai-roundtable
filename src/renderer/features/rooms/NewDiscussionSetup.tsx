@@ -144,11 +144,6 @@ export function NewDiscussionSetup({ api, roomId, members, draft, mode, provider
   return <section className={cx('setup', !expanded && 'is-collapsed')} aria-label="这场讨论怎么进行">
     <div className="setup-head">
       <div className="setup-summary">
-        {memberRows.length > 0 && (
-          <span className="member-orb-stack setup-avatars" aria-hidden>
-            {memberRows.slice(0, 5).map(({ agent }, index) => <MemberOrb key={agent.id} name={agent.displayName} size="sm" index={index} />)}
-          </span>
-        )}
         <span className="setup-summary-text">
           <span className="setup-summary-mode">{templateLabel(template)}</span>
           <span className="setup-summary-dot" aria-hidden>·</span>

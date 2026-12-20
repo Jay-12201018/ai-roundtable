@@ -1,6 +1,6 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { MotionConfig, motion } from 'motion/react';
-import { ArchiveRestore, Check, GitBranch, Plus } from 'lucide-react';
+import { ArchiveRestore, Check, ChevronDown, GitBranch, Plus, SlidersHorizontal } from 'lucide-react';
 import { Button, Drawer, MemberOrb, Pill, SPRING_POP, SpringPresence, Tooltip } from './components/ui';
 import { EASE_EMIL, isJsdomEnv } from './components/ui/Motion';
 import { ArtifactReader, ArtifactsPanel, GenerateDialog } from './features/artifacts';
@@ -225,19 +225,25 @@ export function App() {
         : <p role="status">正在准备新讨论…</p>}</div></div>;
     return <div className="discussion-empty is-new"><div className="empty-room">
       {heroSpeakers.length > 0 && <div className="hero-roundtable" aria-label="圆桌成员">
-        <div className="hero-roundtable-aura" aria-hidden="true" /><div className="hero-roundtable-ring" aria-hidden="true" />
-        <div className="hero-roundtable-arc">{heroSpeakers.map((member, index) => {
-          const t = heroSpeakers.length <= 1 ? 0 : (index / (heroSpeakers.length - 1)) * 2 - 1;
-          const lift = Math.round(t * t * 10 - 5);
+        <div className="hero-roundtable-seats">{heroSpeakers.map((member, index) => {
           const seatRole = member.roleTemplateId.trim() ? roleShown(member) : '成员';
           return <Tooltip key={member.id} content={formatHeroOrbTip(member, providersState.providers)} side="top">
-            <button type="button" className="hero-seat" style={{ '--seat-lift': `${lift}px` } as CSSProperties}
+            <button type="button" className="hero-seat"
               aria-label={seatRole ? `${member.displayName}（${seatRole}，查看阵容）` : `${member.displayName}（查看阵容）`}
               onClick={() => nav.setSetupExpandNonce(n => n + 1)}>
               <MemberOrb name={member.displayName} size="lg" interactive index={index} /><span className="hero-seat-name">{member.displayName}</span>
             </button>
           </Tooltip>;
         })}</div>
+        <span className="hero-roundtable-sep" aria-hidden="true" />
+        <Tooltip content="配置圆桌阵容与讨论方式" side="top">
+          <button type="button" className="hero-config-btn" aria-label="配置圆桌阵容与讨论方式"
+            onClick={() => nav.setSetupExpandNonce(n => n + 1)}>
+            <SlidersHorizontal aria-hidden size={13} strokeWidth={1.75} />
+            <span>阵容</span>
+            <ChevronDown aria-hidden size={12} strokeWidth={1.75} />
+          </button>
+        </Tooltip>
       </div>}
       <div className="empty-head"><h2>{workflow.chatting ? '想和大家聊点什么？' : '这场讨论要解决什么？'}</h2>
         <p className="empty-sub"><span>{formatHeroSub(workflow.roomMembers, heroSpeakers, workflow.room, workflow.workflowLabel)}</span></p></div>

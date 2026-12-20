@@ -1,6 +1,7 @@
 /*
- * D189 Liquid-Island Roundtable UI — Zero-yellow pure neutral white & obsidian dark dual themes,
- * plus user-customizable accent palettes (data-accent) and surface tones (data-surface).
+ * D189 / D195 Liquid-Glass Roundtable UI — Zero-yellow pure neutral white & obsidian dark dual themes,
+ * three-tier material system (Tint Veil control layer, opaque crisp content islands, restrained glass overlays),
+ * concentric corner ladder (20px -> 16px -> 10px), plus user-customizable accents & surface tones.
  * Base :root, :root[data-theme="dark"], and the primary @media (prefers-color-scheme: dark) block
  * strictly satisfy contrast.test.ts (WCAG AA >= 4.5:1 text, >= 3:1 control borders).
  */
@@ -18,8 +19,8 @@
   --text-3: #666670;
   --line: #E4E4E7;
   --line-strong: #76767F;
-  --hairline: rgba(24, 24, 27, 0.07);
-  --hairline-hover: rgba(24, 24, 27, 0.14);
+  --hairline: rgba(24, 24, 27, 0.08);
+  --hairline-hover: rgba(24, 24, 27, 0.15);
   --accent: #B8421B;
   --accent-hover: #9A3412;
   --on-accent: #FFFFFF;
@@ -34,22 +35,33 @@
   --info-soft: #EFF6FF;
   --success: #15803D;
   --focus: #B8421B;
-  --scrim: rgba(15, 23, 42, 0.24);
+  --scrim: rgba(15, 23, 42, 0.20);
 
-  /* Liquid-island surfaces, frosted layers & pointer spotlights */
-  --mac-backdrop: rgba(244, 244, 245, 0.92);
+  /* Tier 1 (control veil), Tier 2 (opaque island), Tier 3 (restrained Liquid Glass overlays) */
+  --mac-backdrop: rgba(246, 246, 248, 0.75);
+  --mac-sidebar-veil: rgba(246, 246, 248, 0.75);
   --island-bg: var(--surface);
-  --island-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 12px 36px -8px rgba(15, 23, 42, 0.06);
-  --card-mist: rgba(244, 244, 246, 0.92);
+  --island-border: rgba(24, 24, 27, 0.08);
+  --island-inset: rgba(255, 255, 255, 0.90);
+  --island-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -4px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--island-inset);
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(24, 24, 27, 0.10);
+  --glass-inset: rgba(255, 255, 255, 0.84);
+  --glass-filter: blur(18px) saturate(160%);
+  --card-mist: rgba(244, 244, 246, 0.94);
   --card-mist-hover: var(--surface);
-  --composer-glass: rgba(255, 255, 255, 0.82);
-  --composer-highlight: rgba(255, 255, 255, 0.72);
+  --composer-glass: rgba(255, 255, 255, 0.86);
+  --composer-highlight: rgba(255, 255, 255, 0.78);
   --spot-tint: rgba(255, 255, 255, 0.90);
-  --spot-accent: color-mix(in srgb, var(--accent) 8%, rgba(255, 255, 255, 0.76));
-  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
-  --shadow-composer: 0 4px 16px -4px rgba(15, 23, 42, 0.06), 0 14px 36px -10px rgba(15, 23, 42, 0.08);
-  --shadow-pop: 0 4px 14px rgba(15, 23, 42, 0.06), 0 18px 44px -10px rgba(15, 23, 42, 0.14);
+  --spot-accent: color-mix(in srgb, var(--accent) 6%, rgba(255, 255, 255, 0.72));
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-composer: 0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 8px 20px -6px rgba(15, 23, 42, 0.07);
+  --shadow-pop: 0 2px 6px rgba(15, 23, 42, 0.05), 0 14px 32px -8px rgba(15, 23, 42, 0.14);
 
+  /* Concentric corner ladder (D195): island 20px -> overlay/composer/setup 16px -> inner card/btn/item 10px */
+  --r-island: 20px;
+  --r-overlay: 16px;
+  --r-inner: 10px;
   --r-xs: 6px;
   --r-sm: 8px;
   --r-md: 12px;
@@ -79,8 +91,8 @@
   --text-3: #9898A3;
   --line: #2C2C33;
   --line-strong: #858590;
-  --hairline: rgba(244, 244, 245, 0.08);
-  --hairline-hover: rgba(244, 244, 245, 0.16);
+  --hairline: rgba(244, 244, 245, 0.09);
+  --hairline-hover: rgba(244, 244, 245, 0.17);
   --accent: #F0835A;
   --accent-hover: #F69A76;
   --on-accent: #1A0E0A;
@@ -95,20 +107,27 @@
   --info-soft: #1A2942;
   --success: #86EFAC;
   --focus: #F0835A;
-  --scrim: rgba(0, 0, 0, 0.50);
+  --scrim: rgba(0, 0, 0, 0.44);
 
-  --mac-backdrop: rgba(16, 16, 19, 0.90);
+  --mac-backdrop: rgba(24, 24, 28, 0.76);
+  --mac-sidebar-veil: rgba(24, 24, 28, 0.76);
   --island-bg: var(--surface);
-  --island-shadow: 0 1px 2px rgba(0, 0, 0, 0.26), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
-  --card-mist: rgba(34, 34, 39, 0.96);
+  --island-border: rgba(255, 255, 255, 0.09);
+  --island-inset: rgba(255, 255, 255, 0.07);
+  --island-shadow: 0 1px 3px rgba(0, 0, 0, 0.34), 0 6px 16px -6px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--island-inset);
+  --glass-bg: rgba(27, 27, 31, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-inset: rgba(255, 255, 255, 0.08);
+  --glass-filter: blur(18px) saturate(160%);
+  --card-mist: rgba(34, 34, 39, 0.94);
   --card-mist-hover: rgba(42, 42, 49, 1);
-  --composer-glass: rgba(27, 27, 31, 0.82);
+  --composer-glass: rgba(27, 27, 31, 0.86);
   --composer-highlight: rgba(255, 255, 255, 0.08);
-  --spot-tint: rgba(255, 255, 255, 0.06);
-  --spot-accent: color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.04));
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.22);
-  --shadow-composer: 0 6px 20px -4px rgba(0, 0, 0, 0.36), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
-  --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.38), 0 18px 48px -8px rgba(0, 0, 0, 0.56);
+  --spot-tint: rgba(255, 255, 255, 0.05);
+  --spot-accent: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, 0.04));
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-composer: 0 4px 14px -4px rgba(0, 0, 0, 0.36), 0 10px 24px -8px rgba(0, 0, 0, 0.38);
+  --shadow-pop: 0 4px 10px rgba(0, 0, 0, 0.32), 0 16px 36px -8px rgba(0, 0, 0, 0.52);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -123,8 +142,8 @@
     --text-3: #9898A3;
     --line: #2C2C33;
     --line-strong: #858590;
-    --hairline: rgba(244, 244, 245, 0.08);
-    --hairline-hover: rgba(244, 244, 245, 0.16);
+    --hairline: rgba(244, 244, 245, 0.09);
+    --hairline-hover: rgba(244, 244, 245, 0.17);
     --accent: #F0835A;
     --accent-hover: #F69A76;
     --on-accent: #1A0E0A;
@@ -139,20 +158,27 @@
     --info-soft: #1A2942;
     --success: #86EFAC;
     --focus: #F0835A;
-    --scrim: rgba(0, 0, 0, 0.50);
+    --scrim: rgba(0, 0, 0, 0.44);
 
-    --mac-backdrop: rgba(16, 16, 19, 0.90);
+    --mac-backdrop: rgba(24, 24, 28, 0.76);
+    --mac-sidebar-veil: rgba(24, 24, 28, 0.76);
     --island-bg: var(--surface);
-    --island-shadow: 0 1px 2px rgba(0, 0, 0, 0.26), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
-    --card-mist: rgba(34, 34, 39, 0.96);
+    --island-border: rgba(255, 255, 255, 0.09);
+    --island-inset: rgba(255, 255, 255, 0.07);
+    --island-shadow: 0 1px 3px rgba(0, 0, 0, 0.34), 0 6px 16px -6px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--island-inset);
+    --glass-bg: rgba(27, 27, 31, 0.86);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-inset: rgba(255, 255, 255, 0.08);
+    --glass-filter: blur(18px) saturate(160%);
+    --card-mist: rgba(34, 34, 39, 0.94);
     --card-mist-hover: rgba(42, 42, 49, 1);
-    --composer-glass: rgba(27, 27, 31, 0.82);
+    --composer-glass: rgba(27, 27, 31, 0.86);
     --composer-highlight: rgba(255, 255, 255, 0.08);
-    --spot-tint: rgba(255, 255, 255, 0.06);
-    --spot-accent: color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.04));
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.22);
-    --shadow-composer: 0 6px 20px -4px rgba(0, 0, 0, 0.36), 0 16px 40px -10px rgba(0, 0, 0, 0.44);
-    --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.38), 0 18px 48px -8px rgba(0, 0, 0, 0.56);
+    --spot-tint: rgba(255, 255, 255, 0.05);
+    --spot-accent: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, 0.04));
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.24);
+    --shadow-composer: 0 4px 14px -4px rgba(0, 0, 0, 0.36), 0 10px 24px -8px rgba(0, 0, 0, 0.38);
+    --shadow-pop: 0 4px 10px rgba(0, 0, 0, 0.32), 0 16px 36px -8px rgba(0, 0, 0, 0.52);
     color-scheme: dark;
   }
 }
@@ -265,10 +291,12 @@
   --surface-2: #EEF2F7;
   --surface-3: #E2E8F0;
   --line: #DCE3EE;
-  --mac-backdrop: rgba(232, 237, 245, 0.82);
+  --mac-backdrop: rgba(232, 237, 245, 0.76);
+  --mac-sidebar-veil: rgba(232, 237, 245, 0.76);
+  --glass-bg: rgba(248, 250, 252, 0.86);
   --card-mist: rgba(238, 242, 249, 0.94);
   --card-mist-hover: #FFFFFF;
-  --composer-glass: rgba(248, 250, 252, 0.84);
+  --composer-glass: rgba(248, 250, 252, 0.86);
 }
 :root[data-surface="deep"] {
   --bg: #E4E4E7;
@@ -278,7 +306,9 @@
   --surface-3: #D4D4D8;
   --text-3: #5E5E67;
   --line: #DCDCE0;
-  --mac-backdrop: rgba(228, 228, 231, 0.82);
+  --mac-backdrop: rgba(228, 228, 231, 0.78);
+  --mac-sidebar-veil: rgba(228, 228, 231, 0.78);
+  --glass-bg: rgba(255, 255, 255, 0.86);
   --card-mist: rgba(244, 244, 246, 0.94);
   --card-mist-hover: #FFFFFF;
   --composer-glass: rgba(255, 255, 255, 0.86);
@@ -291,10 +321,12 @@
   --surface-2: #1E2533;
   --surface-3: #283144;
   --line: #273042;
-  --mac-backdrop: rgba(13, 17, 25, 0.84);
-  --card-mist: rgba(28, 35, 49, 0.96);
+  --mac-backdrop: rgba(13, 17, 25, 0.78);
+  --mac-sidebar-veil: rgba(13, 17, 25, 0.78);
+  --glass-bg: rgba(22, 27, 38, 0.86);
+  --card-mist: rgba(28, 35, 49, 0.94);
   --card-mist-hover: #222A3A;
-  --composer-glass: rgba(22, 27, 38, 0.84);
+  --composer-glass: rgba(22, 27, 38, 0.86);
 }
 :root[data-theme="dark"][data-surface="deep"] {
   --bg: #08080A;
@@ -303,8 +335,10 @@
   --surface-2: #1A1A1F;
   --surface-3: #25252C;
   --line: #23232A;
-  --mac-backdrop: rgba(8, 8, 10, 0.86);
-  --card-mist: rgba(24, 24, 29, 0.96);
+  --mac-backdrop: rgba(12, 12, 15, 0.80);
+  --mac-sidebar-veil: rgba(12, 12, 15, 0.80);
+  --glass-bg: rgba(18, 18, 21, 0.86);
+  --card-mist: rgba(24, 24, 29, 0.94);
   --card-mist-hover: #1E1E24;
   --composer-glass: rgba(18, 18, 21, 0.86);
 }
@@ -313,11 +347,29 @@
   :root[data-theme="system"][data-surface="cool"],
   :root:not([data-theme="light"]):not([data-theme="dark"])[data-surface="cool"] {
     --bg: #0D1119; --sidebar: #0D1119; --surface: #161B26; --surface-2: #1E2533; --surface-3: #283144; --line: #273042;
-    --mac-backdrop: rgba(13, 17, 25, 0.84); --card-mist: rgba(28, 35, 49, 0.96); --card-mist-hover: #222A3A; --composer-glass: rgba(22, 27, 38, 0.84);
+    --mac-backdrop: rgba(13, 17, 25, 0.78); --mac-sidebar-veil: rgba(13, 17, 25, 0.78); --glass-bg: rgba(22, 27, 38, 0.86); --card-mist: rgba(28, 35, 49, 0.94); --card-mist-hover: #222A3A; --composer-glass: rgba(22, 27, 38, 0.86);
   }
   :root[data-theme="system"][data-surface="deep"],
   :root:not([data-theme="light"]):not([data-theme="dark"])[data-surface="deep"] {
     --bg: #08080A; --sidebar: #08080A; --surface: #121215; --surface-2: #1A1A1F; --surface-3: #25252C; --line: #23232A;
-    --mac-backdrop: rgba(8, 8, 10, 0.86); --card-mist: rgba(24, 24, 29, 0.96); --card-mist-hover: #1E1E24; --composer-glass: rgba(18, 18, 21, 0.86);
+    --mac-backdrop: rgba(12, 12, 15, 0.80); --mac-sidebar-veil: rgba(12, 12, 15, 0.80); --glass-bg: rgba(18, 18, 21, 0.86); --card-mist: rgba(24, 24, 29, 0.94); --card-mist-hover: #1E1E24; --composer-glass: rgba(18, 18, 21, 0.86);
+  }
+}
+
+/* System accessibility: fall back to 100% opaque solid surfaces when reduced transparency is requested. */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="dark"],
+  :root[data-surface="cool"],
+  :root[data-surface="deep"],
+  :root[data-theme="dark"][data-surface="cool"],
+  :root[data-theme="dark"][data-surface="deep"],
+  :root[data-theme="system"][data-surface="cool"],
+  :root[data-theme="system"][data-surface="deep"] {
+    --mac-backdrop: var(--bg);
+    --mac-sidebar-veil: var(--sidebar);
+    --glass-bg: var(--surface);
+    --glass-filter: none;
+    --composer-glass: var(--surface);
   }
 }
