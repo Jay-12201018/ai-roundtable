@@ -14,7 +14,8 @@
 
 ## 当前状态（2026-12-20）
 
-- **D195 macOS 原生通透风视觉精修 · Batch A（任务 10A：三阶材质分层与 Tint Veil、四档 `MemberOrb` 磨砂几何徽标、首页单行席位玻璃条与 `2×2` 场景宽网格，0 Main/IPC/migration）：merged / verified（第 1、2 层通过；第 3 层不适用）。** 分支 `codex/v12-10a-liquid-glass`（`1565f3f`，19 文件）经用户验收 8 张 `2560×1600` 双主题实操截图（`docs/verification/v12-10a-screens/`）后 `--ff-only` 合入 `main`；合入后主线回归（`typecheck`、180 文件 / 2,472 单测、`build`、ABI139）一次全退 0，分支全量 E2E 70/71 一次过（`#66 v12-context-inspector.spec.ts` 因 macOS 临时目录 `rmSync` `ENOTEMPTY` 抖动，独立复跑 1/1 过），已清理 `v12-10a-liquid-glass` Worktree。现按用户授权启动 **Batch B（任务 10B：时间线去框化、盲答与分歧矩阵减重、ADR 去色噪与产物单行 `36px` 紧凑底栏、输入框与顶栏原生精修）**。
+- **D195 macOS 原生通透风视觉精修 · Batch B（任务 10B：时间线去框化、盲答与分歧矩阵减重、ADR 去色噪与产物单行紧凑底栏、输入框与顶栏精修，0 Main/IPC/migration）及整个 D195 专项全面收官：merged / verified（第 1、2 层通过；第 3 层不适用）。** 分支 `codex/v12-10b-workspace-polish`（`58bab78`，15 文件）经用户验收 8 张 `2560×1600` 双主题实操截图（`docs/verification/v12-10b-screens/`）后 `--ff-only` 合入 `main`；分支全量 `pnpm e2e` 71/71 一次全绿，合入后主线回归（`typecheck`、181 文件 / 2,477 单测含新增 `v12FooterLayout.test.tsx`、`build`、ABI139）全部退 0，已清理 `v12-10b-workspace-polish` Worktree。至此 **D195（10A + 10B，16 张双主题实拍、0 契约/迁移变动）全部合入 `main`**，待用户按需决定是否启动隔离 `pnpm trial` 体验真实壁纸下 macOS `vibrancy` 效果，或推送/打包发布 `v1.2.1`。
+- **D195 macOS 原生通透风视觉精修 · Batch A（任务 10A：三阶材质分层与 Tint Veil、四档 `MemberOrb` 磨砂几何徽标、首页单行席位玻璃条与 `2×2` 场景宽网格，0 Main/IPC/migration）：merged / verified（第 1、2 层通过；第 3 层不适用）。** 分支 `codex/v12-10a-liquid-glass`（`1565f3f`，19 文件）经用户验收 8 张 `2560×1600` 双主题实操截图（`docs/verification/v12-10a-screens/`）后 `--ff-only` 合入 `main`；合入后主线回归（`typecheck`、180 文件 / 2,472 单测、`build`、ABI139）一次全退 0，分支全量 E2E 70/71 一次过（`#66 v12-context-inspector.spec.ts` 因 macOS 临时目录 `rmSync` `ENOTEMPTY` 抖动，独立复跑 1/1 过），已清理 `v12-10a-liquid-glass` Worktree。
 
 ## 当前状态（2026-12-19）
 
